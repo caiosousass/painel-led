@@ -1,9 +1,13 @@
-/* Tela: Manutenção — controle semanal do que foi feito nos módulos dos painéis de LED.
- * Em cima o registro rápido; no meio o resumo da semana (para o supervisor); embaixo a fila do que
- * voltou com avaria dos eventos e ainda espera conserto (essas peças ficam fora do estoque). */
+/* Tela: Manutenção — o que foi feito nos módulos dos painéis de LED.
+ * Em cima o registro rápido; no meio o acompanhamento (dia, semana ou mês): os números comparados com o período
+ * anterior, a produção da equipe dia a dia por técnico, por técnico, por painel, defeitos, os dias sem registro e
+ * os registros; embaixo a fila do que voltou com avaria dos eventos e ainda espera conserto. */
 import { abrirRelatorio } from './relatorio.js';
+import { COR, colunas, barras, legenda, n } from './graficos.js';
 
-let semana = 0;           // 0 = esta semana, -1 = anterior…
+let escala = 'semana';    // o acompanhamento: 'dia' | 'semana' | 'mes'
+let ref = null;           // a data do período mostrado (null = hoje)
+let verRegistros = null;  // lista de registros aberta (null = automático: fechada no mês)
 let acaoSel = 'troca_modulo';
 let defeitoSel = 'pixel';
 let painelSel = null;
@@ -14,9 +18,89 @@ const nomeAcao = (ctx, a) => (ctx.ACOES_MANUT.find(x => x[0] === a) || [a, a])[1
 const curto = n => String(n || '').replace('Case de Led ', '');
 
 function periodo(ctx) {
-  const { M } = ctx;
-  const de = M.D.mais(M.D.inicioSemana(ctx.hoje()), semana * 7);
-  return { de, ate: M.D.mais(de, 6) };
+  return ctx.M.periodoVista(escala, ref || ctx.hoje());
+}
+const NOME_ESC = { dia: 'Dia', semana: 'Semana', mes: 'Mês' };
+const MESES_L = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+const CORES_PESSOA = [COR.azul, COR.laranja, COR.agua, COR.violeta, '#c2417a', '#8a6d1f'];
+
+/* O acompanhamento do período: números (vs período anterior), produção da equipe, por técnico, por painel,
+ * defeitos, dias sem registro e os registros. Os gráficos são os do relatório (impressos iguais). */
+function acompanhamentoHtml(ctx, { de, ate }) {
+  const { B, M } = ctx;
+  const hoje = ctx.hoje();
+  const r = M.relatorioManutencao({ manutlog: ctx.est.manutlog, manutencoes: ctx.est.manutencoes }, { de, ate, hoje });
+  const res = r.resumo;
+  // com o que comparar: o dia útil anterior; na semana/mês em andamento, o mesmo trecho do período anterior
+  let antP, rotAnt;
+  if (escala === 'dia') {
+    let d = M.D.mais(de, -1);
+    while ([0, 6].includes(M.D.diaSemana(d))) d = M.D.mais(d, -1);
+    antP = { de: d, ate: d }; rotAnt = 'vs ' + B.dataSemana(d);
+  } else {
+    const p = M.periodoVista(escala, M.deslocarVista(escala, de, -1)), qual = escala === 'semana' ? 'da semana anterior' : 'do mês anterior';
+    if (de <= hoje && hoje <= ate) { const fim = M.D.mais(p.de, M.D.dif(de, hoje)); antP = { de: p.de, ate: fim > p.ate ? p.ate : fim }; rotAnt = 'vs o mesmo trecho ' + qual; }
+    else { antP = p; rotAnt = 'vs ' + (escala === 'semana' ? 'a semana anterior' : 'o mês anterior'); }
+  }
+  const ant = (() => { const x = M.resumoManutencao(ctx.est.manutlog.filter(e => e.data >= antP.de && e.data <= antP.ate)), t = (x.porAcao.get('troca_modulo') || { modulos: 0 }).modulos; return { trocados: t, reparados: x.modulos - t, cases: x.cases }; })();
+  const titulo = escala === 'dia' ? B.dataSemana(de) + (de === hoje ? ' (hoje)' : '')
+    : escala === 'semana' ? `Semana de ${B.dataBR(de)} a ${B.dataBR(ate)}${de <= hoje && hoje <= ate ? ' (esta)' : ''}`
+    : MESES_L[+de.slice(5, 7) - 1] + ' de ' + de.slice(0, 4);
+  const naoPassa = de > hoje || (escala === 'dia' ? de === hoje : ate >= hoje);
+  const comp = (v, a) => {
+    const d = v - a;
+    return `<div class="sub ${d > 0 ? 'verde' : d < 0 ? 'vermelho' : ''}">${d === 0 ? '= ' : d > 0 ? '▲ ' + n(d) + ' ' : '▼ ' + n(-d) + ' '}${rotAnt} (${n(a)})</div>`;
+  };
+  const stats = [
+    ['Módulos trocados', r.trocados, ant.trocados],
+    ['Módulos reparados', r.reparados, ant.reparados],
+    ['Cases revisados / limpos', res.cases, ant.cases]
+  ].map(([rot, v, a]) => `<div class="stat"><div class="rot">${rot}</div><b>${n(v)}</b>${comp(v, a)}</div>`).join('')
+    + `<div class="stat"><div class="rot">Registros</div><b>${n(res.registros)}</b><div class="sub">${res.diasComRegistro} dia${res.diasComRegistro === 1 ? '' : 's'} com registro${r.horas ? ' · ' + n(r.horas) + ' h' : ''}</div></div>`
+    + `<div class="stat"><div class="rot">Consertos da fila</div><b>${n(r.fila.consertadas)}</b><div class="sub">peças consertadas${r.fila.descartadas ? ' · ' + n(r.fila.descartadas) + ' descartadas' : ''}</div></div>`;
+
+  // produção da equipe dia a dia, cada técnico com a sua cor (no dia: só o "por técnico")
+  const pe = M.producaoEquipe(ctx.est.manutlog, { de, ate });
+  const vis = pe.pessoas.slice(0, CORES_PESSOA.length), outros = pe.pessoas.slice(CORES_PESSOA.length);
+  const series = vis.map((p, i) => ({ nome: p, cor: CORES_PESSOA[i], valores: pe.dias.map(d => d.porPessoa.get(p) || 0) }))
+    .concat(outros.length ? [{ nome: 'Outros', cor: '#9ca3af', valores: pe.dias.map(d => outros.reduce((a, p) => a + (d.porPessoa.get(p) || 0), 0)) }] : []);
+  const DS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+  const rot = pe.dias.map(d => (escala === 'semana' ? DS[M.D.diaSemana(d.data)] + ' ' + d.data.slice(8, 10) : String(+d.data.slice(8, 10))));
+  const producao = escala === 'dia' ? '' : `<section class="mn-sec"><h3>Produção da equipe <small>peças por dia (módulos + cases)</small></h3>
+    ${pe.total ? legenda(series) + `<div class="g-quadro">${colunas({ rotulos: rot, series, dicas: pe.dias.map(d => B.dataSemana(d.data)), apagadas: pe.dias.map(d => d.data > hoje), altura: 190, largura: 720 })}</div>`
+      : '<p class="muted" style="margin:0">Nada produzido no período.</p>'}</section>`;
+
+  // por técnico (trocados / reparados) com cases, horas e registros
+  const S_T = { nome: 'Trocados', cor: COR.azul }, S_R = { nome: 'Reparados', cor: COR.laranja };
+  const trocaPessoa = new Map();
+  for (const e of r.registros) if (e.acao === 'troca_modulo' && (e.unidade || 'modulos') === 'modulos') trocaPessoa.set(e.tecnico || '—', (trocaPessoa.get(e.tecnico || '—') || 0) + (+e.qtd || 0));
+  const pessoas = [...res.porPessoa.entries()].sort((a, b) => (b[1].modulos + b[1].cases) - (a[1].modulos + a[1].cases));
+  const porTecnico = `<section class="mn-sec"><h3>Por técnico <small>módulos (e cases, horas, registros)</small></h3>
+    ${pessoas.length ? legenda([S_T, S_R]) + `<div class="g-quadro">${barras({ linhas: pessoas.map(([p, v]) => ({ rotulo: p, valores: [trocaPessoa.get(p) || 0, v.modulos - (trocaPessoa.get(p) || 0)], extra: [v.cases ? n(v.cases) + ' cases' : '', v.minutos ? n(v.minutos / 60) + ' h' : '', v.registros + ' reg.'].filter(Boolean).join(' · ') })), series: [S_T, S_R], rotuloLarg: 130, extraLarg: 150, largura: 720 })}</div>`
+      : '<p class="muted" style="margin:0">Ninguém registrou manutenção no período.</p>'}</section>`;
+
+  // por painel e defeitos
+  const paineis = [...res.porPainel.entries()].sort((a, b) => (b[1].modulos + b[1].cases) - (a[1].modulos + a[1].cases));
+  const defeitos = [...res.porDefeito.entries()].sort((a, b) => b[1].modulos - a[1].modulos);
+  const painelDef = res.registros ? `<div class="mn-duas">
+    <section class="mn-sec"><h3>Por painel <small>módulos</small></h3><div class="g-quadro">${barras({ linhas: paineis.map(([p, v]) => ({ rotulo: curto(ctx.nomeItem(p)), valores: [v.modulos], extra: v.cases ? n(v.cases) + ' cases' : '' })), series: [{ nome: 'Módulos', cor: COR.azul }], largura: 420, rotuloLarg: 150, extraLarg: 60 })}</div></section>
+    <section class="mn-sec"><h3>Defeitos <small>módulos</small></h3>${defeitos.length ? `<div class="g-quadro">${barras({ linhas: defeitos.map(([d, v]) => ({ rotulo: ctx.DEFEITOS_MANUT[d] || d, valores: [v.modulos] })), series: [{ nome: 'Módulos', cor: COR.violeta }], largura: 420, rotuloLarg: 150 })}</div>` : '<p class="muted" style="margin:0">Nenhum defeito registrado.</p>'}</section>
+  </div>` : '';
+
+  // dias sem registro (semana e mês): dia útil que já passou sem nenhum registro fica em vermelho
+  let cobertura = '';
+  if (escala !== 'dia') {
+    const cel = pe.dias.map(d => {
+      const ds = M.D.diaSemana(d.data), util = ds >= 1 && ds <= 5, futuro = d.data > hoje;
+      const cls = futuro ? 'fut' : d.registros ? 'tem' : util && d.data < hoje ? 'falta' : 'vazio';
+      return `<span class="mn-dia ${cls}" title="${B.esc(B.dataSemana(d.data))}: ${d.registros} registro(s)">${escala === 'semana' ? DS[ds] + ' ' : ''}${+d.data.slice(8, 10)}</span>`;
+    }).join('');
+    const faltam = pe.dias.filter(d => { const ds = M.D.diaSemana(d.data); return ds >= 1 && ds <= 5 && d.data < hoje && !d.registros; }).length;
+    cobertura = `<section class="mn-sec"><h3>Registro dia a dia ${faltam ? `<span class="pill vermelho">${faltam} dia${faltam === 1 ? '' : 's'} útil${faltam === 1 ? '' : 'eis'} sem registro</span>` : pe.dias.some(d => d.data < hoje) ? '<span class="pill verde">todos os dias úteis com registro</span>' : ''}</h3>
+      <div class="mn-dias">${cel}</div></section>`;
+  }
+
+  return { titulo, naoPassa, html: `<div class="stats">${stats}</div>${producao}${porTecnico}${painelDef}${cobertura}`, regs: r.registros };
 }
 
 export function render(ctx) {
@@ -24,6 +108,8 @@ export function render(ctx) {
   const leds = ctx.est.catalogo.filter(c => c.cat === 'led' && c.ativo !== false);
   if (!painelSel || !leds.some(c => c.id === painelSel)) painelSel = (leds.find(c => c.id === 'led-v10') || leds[0] || {}).id;
   const { de, ate } = periodo(ctx);
+  const ac = acompanhamentoHtml(ctx, { de, ate });
+  const abreRegs = verRegistros == null ? escala !== 'mes' : verRegistros;
   const regs = ctx.est.manutlog.filter(e => e.data >= de && e.data <= ate)
     .sort((a, b) => (b.data + (b.criado_em || '')).localeCompare(a.data + (a.criado_em || '')));
   const res = M.resumoManutencao(regs);
@@ -37,7 +123,7 @@ export function render(ctx) {
   const concluidas = ctx.est.manutencoes.filter(m => !M.STATUS_MANUT_ABERTA.includes(m.status)).sort((a, b) => String(b.concluida_em || '').localeCompare(String(a.concluida_em || ''))).slice(0, 30);
 
   return `
-  <div class="cab"><div class="cresce"><h1>Manutenção</h1><div class="sub">O que foi feito nos módulos dos painéis — semana a semana.</div></div>
+  <div class="cab"><div class="cresce"><h1>Manutenção</h1><div class="sub">O que foi feito nos módulos dos painéis — por dia, semana e mês, e quanto a equipe produziu.</div></div>
     <div class="acoes"><button class="btn relatorio">${B.ico('print')} Gerar relatório</button></div></div>
 
   ${ctx.pode('manutencao') ? `<div class="card"><h2>${B.ico('manut')} Registrar manutenção</h2>
@@ -61,26 +147,20 @@ export function render(ctx) {
     </div>
   </div>
 ` : ''}
-  <div class="card"><h2>Semana de ${B.dataBR(de)} a ${B.dataBR(ate)}
-    <span class="dir"><button class="btn sm sem" data-d="-1">‹ anterior</button>${semana < 0 ? ' <button class="btn sm sem" data-d="1">próxima ›</button>' : ''} <button class="btn sm imprimir">${B.ico('print')}</button></span></h2>
-    <div class="stats">
-      <div class="stat"><div class="rot">Módulos trocados</div><b>${B.num(trocados)}</b></div>
-      <div class="stat"><div class="rot">Módulos reparados</div><b>${B.num(reparados)}</b><div class="sub">LED, fonte, receiving, cabo, cor</div></div>
-      <div class="stat"><div class="rot">Cases revisados / limpos</div><b>${B.num(res.cases)}</b></div>
-      <div class="stat ${regs.length ? '' : 'vermelho'}"><div class="rot">Dias com registro</div><b>${res.diasComRegistro}</b><div class="sub">${res.minutos ? B.num(res.minutos / 60, 1) + ' h registradas' : res.registros + ' registro(s)'}</div></div>
-    </div>
-    ${regs.length ? `
-      <table class="tab" style="margin-bottom:10px"><thead><tr><th>Painel</th><th class="n">Módulos</th><th class="n">Cases</th><th class="n">Registros</th></tr></thead><tbody>
-        ${[...res.porPainel.entries()].sort((a, b) => b[1].modulos - a[1].modulos).map(([p, v]) => `<tr><td>${B.esc(curto(ctx.nomeItem(p)))}</td><td class="n">${B.num(v.modulos)}</td><td class="n">${B.num(v.cases)}</td><td class="n">${v.registros}</td></tr>`).join('')}</tbody></table>
-      ${res.porDefeito.size ? `<div class="chips" style="margin-bottom:6px">${[...res.porDefeito.entries()].sort((a, b) => b[1].modulos - a[1].modulos).map(([d, v]) => `<span class="pill">${B.esc(ctx.DEFEITOS_MANUT[d] || d)}: ${B.num(v.modulos)}</span>`).join('')}</div>` : ''}
-      ${res.porPessoa.size > 1 ? `<div class="chips" style="margin-bottom:6px">${[...res.porPessoa.entries()].map(([p, v]) => `<span class="pill azul">${B.esc(p)}: ${v.registros} reg.${v.modulos ? ' · ' + B.num(v.modulos) + ' módulos' : ''}</span>`).join('')}</div>` : ''}
+  <div class="card mn-acomp"><h2>${B.ico('manut')} ${B.esc(ac.titulo)}
+    <span class="dir"><span class="abas mn-esc">${['dia', 'semana', 'mes'].map(k => `<button data-esc="${k}" class="${escala === k ? 'on' : ''}">${NOME_ESC[k]}</button>`).join('')}</span>
+      <button class="btn sm vista-nav" data-d="-1" title="Anterior">‹</button>${ac.naoPassa ? '' : '<button class="btn sm vista-nav" data-d="1" title="Próximo">›</button>'}
+      ${ref && ref !== ctx.hoje() ? '<button class="btn sm vista-hoje">Hoje</button>' : ''}
+      <button class="btn sm imprimir" title="Relatório deste período (imprimir ou PDF)">${B.ico('print')} Relatório</button></span></h2>
+    ${ac.html}
+    <section class="mn-sec"><h3>Registros <small>${regs.length}</small> ${regs.length && escala === 'mes' ? `<button class="link ver-regs">${abreRegs ? 'esconder' : 'mostrar'}</button>` : ''}</h3>
+    ${!regs.length ? '<p class="muted" style="margin:0">Nenhuma manutenção registrada no período.</p>' : abreRegs ? `
       ${[...porDia.entries()].map(([d, es]) => `<h3 class="ck-cat" style="margin:12px 0 4px">${B.dataSemana(d)}</h3>${es.map(e => `
         <div class="linha-flex" style="padding:8px 0;border-bottom:1px solid var(--line)" data-e="${B.esc(e.id)}">
           <span class="cresce"><b>${B.esc(nomeAcao(ctx, e.acao))}</b> · ${B.esc(curto(ctx.nomeItem(e.painel)))}${e.case ? ' · case ' + B.esc(e.case) : ''} · <b>${B.num(e.qtd)} ${B.esc(ctx.UNIDADES_MANUT[e.unidade] || e.unidade || '')}</b>
             <br><span class="peq muted">${B.esc(ctx.DEFEITOS_MANUT[e.defeito] || '')}${e.obs ? ' — ' + B.esc(e.obs) : ''}</span> <span class="peq mut2">· ${B.esc(e.tecnico || '')}${e.minutos ? ' · ' + e.minutos + ' min' : ''}</span></span>
           ${ctx.admin() || (e.tecnico === ctx.quem() && ctx.pode('manutencao')) ? `<button class="icon-btn sm apagar" title="Apagar">${B.ico('trash')}</button>` : ''}
-        </div>`).join('')}`).join('')}`
-    : `<p class="muted" style="margin:0">Nenhuma manutenção registrada nesta semana.</p>`}
+        </div>`).join('')}`).join('')}` : ''}</section>
   </div>
 
   <div class="card ${abertas.length ? 'aviso' : ''}"><h2>Aguardando conserto <span class="conta">${abertas.length}</span>
@@ -137,9 +217,12 @@ export function ligar(el, ctx) {
     B.toast('Manutenção registrada.');
     ctx.atualizar();
   };
-  el.querySelectorAll('.sem').forEach(b => { b.onclick = () => { semana = Math.min(0, semana + +b.dataset.d); ctx.atualizar(); }; });
-  // relatório da semana que está na tela: geral para o administrador; para os outros, o próprio
-  q('.imprimir').onclick = () => { const p = periodo(ctx); abrirRelatorio(ctx, { de: p.de, ate: p.ate, titulo: 'Semana', tecnico: ctx.admin() ? null : ctx.quem() }); };
+  el.querySelectorAll('[data-esc]').forEach(b => { b.onclick = () => { escala = b.dataset.esc; verRegistros = null; ctx.atualizar(); }; });
+  el.querySelectorAll('.vista-nav').forEach(b => { b.onclick = () => { ref = ctx.M.deslocarVista(escala, ref || ctx.hoje(), +b.dataset.d); if (ref > ctx.hoje()) ref = null; ctx.atualizar(); }; });
+  if (q('.vista-hoje')) q('.vista-hoje').onclick = () => { ref = null; ctx.atualizar(); };
+  if (q('.ver-regs')) q('.ver-regs').onclick = () => { verRegistros = !(verRegistros == null ? escala !== 'mes' : verRegistros); ctx.atualizar(); };
+  // relatório do período que está na tela: geral para o administrador; para os outros, o próprio
+  q('.imprimir').onclick = () => { const p = periodo(ctx); abrirRelatorio(ctx, { de: p.de, ate: p.ate, titulo: NOME_ESC[escala], tecnico: ctx.admin() ? null : ctx.quem() }); };
   q('.relatorio').onclick = () => escolherRelatorio(ctx);
   el.querySelectorAll('[data-e] .apagar').forEach(b => {
     b.onclick = async () => {
@@ -251,7 +334,7 @@ async function concluir(ctx, m) {
 async function escolherRelatorio(ctx) {
   const { B, M } = ctx;
   const hoje = ctx.hoje();
-  const tipos = [['semana', 'Esta semana'], ['semana_passada', 'Semana passada'], ['mes', 'Este mês'], ['mes_passado', 'Mês passado'], ['tres_meses', 'Últimos 3 meses']];
+  const tipos = [['hoje', 'Hoje'], ['ontem', 'Ontem'], ['semana', 'Esta semana'], ['semana_passada', 'Semana passada'], ['mes', 'Este mês'], ['mes_passado', 'Mês passado'], ['tres_meses', 'Últimos 3 meses']];
   const per = Object.fromEntries(tipos.map(([k]) => [k, M.periodoRelatorio(k, hoje)]));
   // o administrador gera o geral e o de qualquer técnico; os outros, só o próprio
   const admin = ctx.admin();
@@ -260,7 +343,7 @@ async function escolherRelatorio(ctx) {
     titulo: 'Relatório de manutenção',
     corpo: `<label class="campo"><span>Relatório de</span><select class="f-quem">${admin ? '<option value="">Equipe toda (geral)</option>' : ''}${pessoas.map(p => `<option value="${B.esc(p)}">${B.esc(p)}</option>`).join('')}</select></label>
       <p class="dica">Indicadores, gráficos por semana, por painel, defeitos, ${admin ? 'por técnico, ' : ''}semanas sem registro, fila de conserto e os registros. Abre na tela; dali imprime ou salva em PDF.</p>
-      <div class="lista-escolha">${tipos.map(([k, t], i) => `<label class="escolha linha-flex"><input type="radio" name="per" value="${k}" ${i === 2 ? 'checked' : ''} style="width:18px;height:18px">
+      <div class="lista-escolha">${tipos.map(([k, t], i) => `<label class="escolha linha-flex"><input type="radio" name="per" value="${k}" ${k === 'semana' ? 'checked' : ''} style="width:18px;height:18px">
         <span class="cresce"><b>${t}</b><small>${B.dataBR(per[k].de, true)} a ${B.dataBR(per[k].ate, true)}</small></span></label>`).join('')}
         <label class="escolha linha-flex"><input type="radio" name="per" value="datas" style="width:18px;height:18px"> <span class="cresce"><b>Escolher as datas</b></span></label></div>
       <div class="grade g2 m1" style="margin-top:8px"><label class="campo"><span>De</span><input type="date" class="f-de" value="${per.mes.de}"></label>

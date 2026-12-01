@@ -992,6 +992,38 @@ export function relatorioManutencao({ manutlog, manutencoes }, { de, ate, hoje, 
   };
 }
 
+/* O período que a tela de Manutenção mostra: o dia, a semana (seg–dom) ou o mês de uma data de referência */
+export function periodoVista(escala, ref) {
+  if (escala === 'dia') return { de: ref, ate: ref };
+  if (escala === 'mes') {
+    const [a, m] = ref.split('-').map(Number), de = ref.slice(0, 8) + '01';
+    return { de, ate: D.mais(new Date(Date.UTC(a, m, 1)).toISOString().slice(0, 10), -1) };
+  }
+  const de = D.inicioSemana(ref);
+  return { de, ate: D.mais(de, 6) };
+}
+/* andar k dias, semanas ou meses a partir da referência */
+export function deslocarVista(escala, ref, k) {
+  if (escala === 'dia') return D.mais(ref, k);
+  if (escala === 'semana') return D.mais(ref, 7 * k);
+  const [a, m] = ref.split('-').map(Number);
+  return new Date(Date.UTC(a, m - 1 + k, 1)).toISOString().slice(0, 10);
+}
+/* Produção da equipe dia a dia: em cada dia do período, quanto cada técnico fez (peças = módulos + cases + gabinetes).
+ * pessoas vem do que mais produziu ao que menos. */
+export function producaoEquipe(manutlog, { de, ate }) {
+  const regs = (manutlog || []).filter(e => e.data >= de && e.data <= ate);
+  const tot = new Map(), dias = [];
+  const pecas = r => r.modulos + r.cases + r.gabinetes;
+  for (let d = de; d <= ate && dias.length < 400; d = D.mais(d, 1)) {
+    const r = resumoManutencao(regs.filter(e => e.data === d)), porPessoa = new Map();
+    for (const [p, v] of r.porPessoa) { porPessoa.set(p, pecas(v)); tot.set(p, (tot.get(p) || 0) + pecas(v)); }
+    dias.push({ data: d, porPessoa, registros: r.registros, total: pecas(r) });
+  }
+  const pessoas = [...tot.entries()].sort((a, b) => b[1] - a[1]).map(([p]) => p);
+  return { pessoas, dias, total: [...tot.values()].reduce((a, b) => a + b, 0) };
+}
+
 /* Quem já registrou manutenção (para o administrador escolher o relatório de cada um), do mais ativo ao menos */
 export function tecnicosDaManutencao(manutlog) {
   const n = new Map();
@@ -1004,6 +1036,8 @@ export function periodoRelatorio(tipo, hoje) {
   const ini = D.inicioSemana(hoje);
   const mes = (iso, k) => { const [a, m] = iso.split('-').map(Number); const d = new Date(Date.UTC(a, m - 1 + k, 1)); return d.toISOString().slice(0, 10); };
   const m0 = hoje.slice(0, 8) + '01';
+  if (tipo === 'hoje') return { de: hoje, ate: hoje };
+  if (tipo === 'ontem') return { de: D.mais(hoje, -1), ate: D.mais(hoje, -1) };
   if (tipo === 'semana') return { de: ini, ate: D.mais(ini, 6) };
   if (tipo === 'semana_passada') return { de: D.mais(ini, -7), ate: D.mais(ini, -1) };
   if (tipo === 'mes') return { de: m0, ate: D.mais(mes(m0, 1), -1) };

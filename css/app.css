@@ -525,3 +525,22 @@ body.cheio-mt .mt-quadro{max-height:calc(100vh - 150px)}
 .mt-portas td.n{text-align:right;white-space:nowrap}
 .mt-portas tr.passa td{color:var(--danger,#dc2626);font-weight:700}
 .mt-cor{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+
+/* Manutenção: o acompanhamento (dia / semana / mês) */
+.mn-acomp h2 .dir{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.mn-esc button{font-size:12.5px}
+.mn-sec{margin-top:16px}
+.mn-sec h3{font-size:13.5px;margin:0 0 6px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.mn-sec h3 small{font-weight:500;color:var(--mut2);font-size:12px}
+.mn-duas{display:grid;grid-template-columns:1fr;gap:0 16px}
+@media (min-width:900px){.mn-duas{grid-template-columns:1fr 1fr}}
+.g-quadro{background:#fcfcfb;border-radius:10px;padding:8px 10px;border:1px solid var(--line)}
+.g-quadro svg.g{width:100%;height:auto;display:block}
+.mn-acomp .g-leg{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--mut);margin:0 0 6px}
+.mn-acomp .g-leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.mn-dias{display:flex;flex-wrap:wrap;gap:4px}
+.mn-dia{min-width:30px;padding:4px 6px;border-radius:8px;font-size:12px;text-align:center;background:var(--sutil);border:1px solid var(--line);color:var(--mut)}
+.mn-dia.tem{background:rgba(12,163,12,.14);border-color:rgba(12,163,12,.45);color:var(--txt)}
+.mn-dia.falta{background:rgba(208,59,59,.16);border-color:rgba(208,59,59,.55);color:var(--txt);font-weight:700}
+.mn-dia.fut{opacity:.45}
+.stat .sub.verde{color:#16a34a}.stat .sub.vermelho{color:#dc2626}

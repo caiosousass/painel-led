@@ -185,13 +185,22 @@ painel — o NT 50×100 usa 3); a régua junta circuitos até **7,5 kW**; até 4
 réguas Steck/Powercon, racks da sala, camlocks (5 por rack trifásico, 3 por rack de 5), controladoras (+ 1 de
 reserva por lista) e o cabo USB AB. Mão francesa e pesos vêm da estrutura (palco).
 
-## Manutenção (controle semanal dos módulos)
+## Manutenção (acompanhamento por dia, semana e mês)
 
 O técnico registra o que fez nos painéis: **painel, case (opcional), o que foi feito** (troca de módulo,
-reparo, fonte, receiving card, cabo interno, calibração, limpeza, revisão de case), **defeito** e
-**quantidade**. A tela mostra a semana (segunda a domingo): módulos trocados, reparados, cases revisados,
-dias com registro, por painel e por defeito — e imprime o relatório da semana. Se chegar quinta-feira
-sem nenhum registro, o Início avisa.
+reparo, fonte, receiving card, cabo interno, calibração, limpeza, revisão de case), **defeito**, **quantidade** e,
+se quiser, o tempo. O **acompanhamento** mostra o **Dia**, a **Semana** ou o **Mês** (com ‹ › para andar e *Hoje*):
+
+- os números — módulos trocados, reparados, cases, registros/horas e consertos da fila — comparados com o dia útil
+  anterior, ou com **o mesmo trecho** da semana/mês anterior quando o período ainda está andando;
+- **Produção da equipe**: peças por dia (módulos + cases), cada técnico com a sua cor;
+- **Por técnico** (trocados/reparados, cases, horas, registros), **por painel** e **defeitos**;
+- **Registro dia a dia**: dia útil que já passou sem nenhum registro fica em vermelho;
+- os registros do período (no mês, abre com *mostrar*).
+
+**Relatório** (no acompanhamento ou em *Gerar relatório*): o do período na tela, ou hoje, ontem, semana, mês,
+últimos 3 meses ou datas à escolha — geral ou de um técnico; abre na tela e imprime/salva em PDF (com a produção
+da equipe por dia). Se chegar quinta-feira sem nenhum registro na semana, o Início avisa.
 
 Embaixo fica a fila **Aguardando conserto**: o que voltou com avaria de um evento cai ali sozinho e fica
 fora do estoque até ser concluído (o conserto de painel entra também no controle da semana).
@@ -259,4 +268,4 @@ banco de verdade — exclusão vira marcação, para todos os aparelhos ficarem 
 | `js/ui/*.js` | as telas |
 | `js/permissoes.js` | quem pode o quê (módulos, níveis, modelos prontos) — o banco usa a mesma tabela |
 | `supabase-led.sql` | banco, permissões por pessoa (RLS), tempo real e o administrador |
-| `test/` | `node --test` dentro de `led/` — 77 testes (cabeamento, portas à mão, energia, processamento e projeto técnico, critérios de aceite, Honda 6 × 3,5 m, Syngenta, Borges e Costa, sincronização offline) |
+| `test/` | `node --test` dentro de `led/` — 78 testes (cabeamento, portas à mão, energia, processamento e projeto técnico, critérios de aceite, Honda 6 × 3,5 m, Syngenta, Borges e Costa, sincronização offline) |

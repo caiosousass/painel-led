@@ -613,3 +613,26 @@ test('circuito: bloco que passa do limite se divide em colunas inteiras (P3.9 39
   const lo = M.planoProjeto({ painel: 'led-nt-50x100', modo: 'medida', largura_m: 6, altura_m: 3 }, nt2);
   assert.equal(lo.energia.circuitos.length, 12);
 });
+
+test('manutenção: período do dia / semana / mês e a produção da equipe dia a dia por técnico', () => {
+  assert.deepEqual(M.periodoVista('dia', '2026-12-01'), { de: '2026-12-01', ate: '2026-12-01' });
+  assert.deepEqual(M.periodoVista('semana', '2026-12-01'), { de: '2026-11-30', ate: '2026-12-06' });   // seg a dom
+  assert.deepEqual(M.periodoVista('mes', '2026-02-10'), { de: '2026-02-01', ate: '2026-02-28' });
+  assert.equal(M.deslocarVista('mes', '2026-01-20', -1), '2025-12-01');
+  assert.equal(M.deslocarVista('semana', '2026-12-01', 1), '2026-12-08');
+  assert.deepEqual(M.periodoRelatorio('hoje', '2026-12-01'), { de: '2026-12-01', ate: '2026-12-01' });
+  assert.deepEqual(M.periodoRelatorio('ontem', '2026-12-01'), { de: '2026-11-30', ate: '2026-11-30' });
+  const log = [
+    { data: '2026-11-30', tecnico: 'Ana', acao: 'troca_modulo', qtd: 3, unidade: 'modulos' },
+    { data: '2026-11-30', tecnico: 'Bruno', acao: 'limpeza', qtd: 2, unidade: 'cases' },
+    { data: '2026-12-01', tecnico: 'Ana', acao: 'reparo_modulo', qtd: 5, unidade: 'modulos' },
+    { data: '2026-12-09', tecnico: 'Bruno', acao: 'troca_modulo', qtd: 9, unidade: 'modulos' }   // fora da semana
+  ];
+  const p = M.producaoEquipe(log, M.periodoVista('semana', '2026-12-01'));
+  assert.deepEqual(p.pessoas, ['Ana', 'Bruno']);                     // quem produziu mais primeiro
+  assert.equal(p.total, 10);
+  assert.equal(p.dias.length, 7);
+  assert.equal(p.dias[0].porPessoa.get('Ana'), 3);
+  assert.equal(p.dias[0].porPessoa.get('Bruno'), 2);
+  assert.equal(p.dias[1].porPessoa.get('Ana'), 5);
+});

@@ -48,6 +48,16 @@ export function htmlRelatorioManutencao(ctx, { de, ate, titulo, tecnico } = {}) 
   const graficoCases = colunas({ rotulos: rotEv, dicas: dicaEv, apagadas: ev.map(p => p.futuro), altura: 150, largura: 400,
     series: [{ nome: 'Cases', cor: COR.agua, valores: ev.map(p => p.cases) }] });
 
+  // ---- produção da equipe dia a dia (geral, até 2 meses): cada técnico com a sua cor ----
+  let producaoEquipe = '';
+  if (!tecnico && M.D.dif(de, ate) <= 62) {
+    const pe = M.producaoEquipe(ctx.est.manutlog, { de, ate }), CP = [COR.azul, COR.laranja, COR.agua, COR.violeta, '#c2417a', '#8a6d1f'];
+    const vis = pe.pessoas.slice(0, CP.length), outros = pe.pessoas.slice(CP.length);
+    const series = vis.map((p, i) => ({ nome: p, cor: CP[i], valores: pe.dias.map(x => x.porPessoa.get(p) || 0) }))
+      .concat(outros.length ? [{ nome: 'Outros', cor: '#9ca3af', valores: pe.dias.map(x => outros.reduce((a, p) => a + (x.porPessoa.get(p) || 0), 0)) }] : []);
+    if (pe.total && pe.dias.length > 1) producaoEquipe = `<section class="rel-sec"><h2>Produção da equipe por dia <small>peças (módulos + cases), por técnico</small></h2>${legenda(series)}${colunas({ rotulos: pe.dias.map(x => x.data.slice(8, 10)), dicas: pe.dias.map(x => B.dataSemana(x.data)), apagadas: pe.dias.map(x => x.data > ctx.hoje()), series })}</section>`;
+  }
+
   // ---- por painel / defeitos / por técnico ----
   const trocaDe = mapa => k => { const x = mapa.get(k); return x ? x.modulos : 0; };
   const porPainelTroca = new Map();
@@ -127,6 +137,8 @@ export function htmlRelatorioManutencao(ctx, { de, ate, titulo, tecnico } = {}) 
   <div class="tiles">${tiles.map(t => `<div class="tile">${t.cor ? `<i style="background:${t.cor}"></i>` : ''}<small>${t.rot}</small><b>${t.val}</b>${t.sub}</div>`).join('')}</div>
 
   <section class="rel-sec"><h2>Módulos ${porQuando}</h2>${legenda([S_TROCA, S_REPARO])}${graficoModulos}</section>
+
+  ${producaoEquipe}
 
   <div class="duas">
     <section class="rel-sec"><h2>Cases revisados / limpos ${porQuando}</h2>${graficoCases}</section>
