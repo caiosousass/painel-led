@@ -193,7 +193,8 @@ se quiser, o tempo. O **acompanhamento** mostra o **Dia**, a **Semana** ou o **M
 
 - os números — módulos trocados, reparados, cases, registros/horas e consertos da fila — comparados com o dia útil
   anterior, ou com **o mesmo trecho** da semana/mês anterior quando o período ainda está andando;
-- **Produção da equipe**: peças por dia (módulos + cases), cada técnico com a sua cor;
+- **Produção da equipe**: peças por dia — manutenção (módulos + cases) **+ bancada** —, cada técnico com a sua cor;
+  o quadro *Bancada* soma as peças, tarefas e horas da bancada no período;
 - **Por técnico** (trocados/reparados, cases, horas, registros), **por painel** e **defeitos**;
 - **Registro dia a dia**: dia útil que já passou sem nenhum registro fica em vermelho;
 - os registros do período (no mês, abre com *mostrar*).
@@ -204,6 +205,14 @@ da equipe por dia). Se chegar quinta-feira sem nenhum registro na semana, o Iní
 
 Embaixo fica a fila **Aguardando conserto**: o que voltou com avaria de um evento cai ali sozinho e fica
 fora do estoque até ser concluído (o conserto de painel entra também no controle da semana).
+
+## Bancada (acompanhamento por dia, semana e mês)
+
+O técnico registra o que fez no galpão (montagem e reparo de cabo, organização de case, estrutura, limpeza do
+galpão, contagem…), com quantidade e tempo opcionais. O acompanhamento é o mesmo da Manutenção: **Dia / Semana /
+Mês**, peças e tarefas comparadas com o período anterior (o mesmo trecho, se ainda estiver andando), a produção da
+bancada por dia e por técnico, por técnico e por tipo de trabalho, e os dias úteis sem registro em vermelho. A
+bancada também entra na *Produção da equipe* da Manutenção e no relatório geral (seção *Bancada*).
 
 ## De onde vieram os números
 
@@ -268,4 +277,4 @@ banco de verdade — exclusão vira marcação, para todos os aparelhos ficarem 
 | `js/ui/*.js` | as telas |
 | `js/permissoes.js` | quem pode o quê (módulos, níveis, modelos prontos) — o banco usa a mesma tabela |
 | `supabase-led.sql` | banco, permissões por pessoa (RLS), tempo real e o administrador |
-| `test/` | `node --test` dentro de `led/` — 78 testes (cabeamento, portas à mão, energia, processamento e projeto técnico, critérios de aceite, Honda 6 × 3,5 m, Syngenta, Borges e Costa, sincronização offline) |
+| `test/` | `node --test` dentro de `led/` — 79 testes (cabeamento, portas à mão, energia, processamento e projeto técnico, critérios de aceite, Honda 6 × 3,5 m, Syngenta, Borges e Costa, sincronização offline) |

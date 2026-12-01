@@ -51,11 +51,23 @@ export function htmlRelatorioManutencao(ctx, { de, ate, titulo, tecnico } = {}) 
   // ---- produção da equipe dia a dia (geral, até 2 meses): cada técnico com a sua cor ----
   let producaoEquipe = '';
   if (!tecnico && M.D.dif(de, ate) <= 62) {
-    const pe = M.producaoEquipe(ctx.est.manutlog, { de, ate }), CP = [COR.azul, COR.laranja, COR.agua, COR.violeta, '#c2417a', '#8a6d1f'];
+    const pe = M.producaoEquipe(ctx.est.manutlog, { de, ate }, ctx.est.producao), CP = [COR.azul, COR.laranja, COR.agua, COR.violeta, '#c2417a', '#8a6d1f'];
     const vis = pe.pessoas.slice(0, CP.length), outros = pe.pessoas.slice(CP.length);
     const series = vis.map((p, i) => ({ nome: p, cor: CP[i], valores: pe.dias.map(x => x.porPessoa.get(p) || 0) }))
       .concat(outros.length ? [{ nome: 'Outros', cor: '#9ca3af', valores: pe.dias.map(x => outros.reduce((a, p) => a + (x.porPessoa.get(p) || 0), 0)) }] : []);
-    if (pe.total && pe.dias.length > 1) producaoEquipe = `<section class="rel-sec"><h2>Produção da equipe por dia <small>peças (módulos + cases), por técnico</small></h2>${legenda(series)}${colunas({ rotulos: pe.dias.map(x => x.data.slice(8, 10)), dicas: pe.dias.map(x => B.dataSemana(x.data)), apagadas: pe.dias.map(x => x.data > ctx.hoje()), series })}</section>`;
+    if (pe.total && pe.dias.length > 1) producaoEquipe = `<section class="rel-sec"><h2>Produção da equipe por dia <small>peças por técnico — manutenção (módulos + cases) + bancada</small></h2>${legenda(series)}${colunas({ rotulos: pe.dias.map(x => x.data.slice(8, 10)), dicas: pe.dias.map(x => B.dataSemana(x.data)), apagadas: pe.dias.map(x => x.data > ctx.hoje()), series })}</section>`;
+  }
+
+  // ---- bancada do período (geral): por técnico e por tipo de trabalho ----
+  let blocoBancada = '';
+  if (!tecnico) {
+    const rb = M.resumoProducao((ctx.est.producao || []).filter(e => e.data >= de && e.data <= ate));
+    if (rb.registros) {
+      const pp = [...rb.porPessoa.entries()].sort((a, b) => b[1].pecas - a[1].pecas), tt = [...rb.porTipo.entries()].sort((a, b) => b[1].registros - a[1].registros);
+      blocoBancada = `<section class="rel-sec"><h2>Bancada <small>${n(rb.pecas)} peças · ${rb.registros} tarefas${rb.minutos ? ' · ' + n(rb.minutos / 60) + ' h' : ''}</small></h2>
+        <div class="duas"><div>${barras({ linhas: pp.map(([p, v]) => ({ rotulo: p, valores: [v.pecas], extra: v.registros + ' tarefa' + (v.registros === 1 ? '' : 's') + (v.minutos ? ' · ' + n(v.minutos / 60) + ' h' : '') })), series: [{ nome: 'Peças', cor: COR.agua }], largura: 400, rotuloLarg: 110, extraLarg: 110 })}</div>
+        <div>${barras({ linhas: tt.map(([t, v]) => ({ rotulo: ctx.TIPOS_PRODUCAO[t] || t, valores: [v.registros], extra: v.pecas ? n(v.pecas) + ' pç' : '' })), series: [{ nome: 'Tarefas', cor: COR.violeta }], largura: 400, rotuloLarg: 170, extraLarg: 60 })}</div></div></section>`;
+    }
   }
 
   // ---- por painel / defeitos / por técnico ----
@@ -148,6 +160,7 @@ export function htmlRelatorioManutencao(ctx, { de, ate, titulo, tecnico } = {}) 
   <section class="rel-sec"><h2>Por painel</h2>${paineis.length ? legenda([S_TROCA, S_REPARO]) + graficoPainel : '<p class="vazio">Nada registrado.</p>'}</section>
 
   ${blocoPessoas}
+  ${blocoBancada}
   ${cobertura}
   ${fila}
   ${registros}

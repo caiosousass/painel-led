@@ -1009,19 +1009,36 @@ export function deslocarVista(escala, ref, k) {
   const [a, m] = ref.split('-').map(Number);
   return new Date(Date.UTC(a, m - 1 + k, 1)).toISOString().slice(0, 10);
 }
-/* Produção da equipe dia a dia: em cada dia do período, quanto cada técnico fez (peças = módulos + cases + gabinetes).
- * pessoas vem do que mais produziu ao que menos. */
-export function producaoEquipe(manutlog, { de, ate }) {
+/* Produção da equipe dia a dia: em cada dia do período, quanto cada técnico fez. Peças da manutenção = módulos +
+ * cases + gabinetes; da bancada (se vier) = a quantidade de cada registro. pessoas vem de quem mais produziu. */
+export function producaoEquipe(manutlog, { de, ate }, bancada) {
   const regs = (manutlog || []).filter(e => e.data >= de && e.data <= ate);
+  const banc = (bancada || []).filter(e => e.data >= de && e.data <= ate);
   const tot = new Map(), dias = [];
   const pecas = r => r.modulos + r.cases + r.gabinetes;
+  let totManut = 0, totBanc = 0;
   for (let d = de; d <= ate && dias.length < 400; d = D.mais(d, 1)) {
-    const r = resumoManutencao(regs.filter(e => e.data === d)), porPessoa = new Map();
-    for (const [p, v] of r.porPessoa) { porPessoa.set(p, pecas(v)); tot.set(p, (tot.get(p) || 0) + pecas(v)); }
-    dias.push({ data: d, porPessoa, registros: r.registros, total: pecas(r) });
+    const r = resumoManutencao(regs.filter(e => e.data === d)), b = resumoProducao(banc.filter(e => e.data === d)), porPessoa = new Map();
+    const soma = (p, v) => { porPessoa.set(p, (porPessoa.get(p) || 0) + v); tot.set(p, (tot.get(p) || 0) + v); };
+    for (const [p, v] of r.porPessoa) soma(p, pecas(v));
+    for (const [p, v] of b.porPessoa) soma(p, v.pecas);
+    totManut += pecas(r); totBanc += b.pecas;
+    dias.push({ data: d, porPessoa, registros: r.registros + b.registros, total: pecas(r) + b.pecas });
   }
   const pessoas = [...tot.entries()].sort((a, b) => b[1] - a[1]).map(([p]) => p);
-  return { pessoas, dias, total: [...tot.values()].reduce((a, b) => a + b, 0) };
+  return { pessoas, dias, total: totManut + totBanc, manutencao: totManut, bancada: totBanc };
+}
+/* Só a bancada, dia a dia (peças = a quantidade de cada registro; tarefas = registros) */
+export function producaoBancada(producao, { de, ate }) {
+  const banc = (producao || []).filter(e => e.data >= de && e.data <= ate);
+  const tot = new Map(), dias = [];
+  for (let d = de; d <= ate && dias.length < 400; d = D.mais(d, 1)) {
+    const b = resumoProducao(banc.filter(e => e.data === d)), porPessoa = new Map();
+    for (const [p, v] of b.porPessoa) { porPessoa.set(p, v.pecas); tot.set(p, (tot.get(p) || 0) + v.pecas + v.registros * 1e-6); }
+    dias.push({ data: d, porPessoa, registros: b.registros, total: b.pecas });
+  }
+  const pessoas = [...tot.entries()].sort((a, b) => b[1] - a[1]).map(([p]) => p);
+  return { pessoas, dias, total: dias.reduce((a, x) => a + x.total, 0) };
 }
 
 /* Quem já registrou manutenção (para o administrador escolher o relatório de cada um), do mais ativo ao menos */

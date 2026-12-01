@@ -31,6 +31,7 @@ function acompanhamentoHtml(ctx, { de, ate }) {
   const hoje = ctx.hoje();
   const r = M.relatorioManutencao({ manutlog: ctx.est.manutlog, manutencoes: ctx.est.manutencoes }, { de, ate, hoje });
   const res = r.resumo;
+  const rb = M.resumoProducao((ctx.est.producao || []).filter(e => e.data >= de && e.data <= ate));   // a bancada do período
   // com o que comparar: o dia útil anterior; na semana/mês em andamento, o mesmo trecho do período anterior
   let antP, rotAnt;
   if (escala === 'dia') {
@@ -57,16 +58,17 @@ function acompanhamentoHtml(ctx, { de, ate }) {
     ['Cases revisados / limpos', res.cases, ant.cases]
   ].map(([rot, v, a]) => `<div class="stat"><div class="rot">${rot}</div><b>${n(v)}</b>${comp(v, a)}</div>`).join('')
     + `<div class="stat"><div class="rot">Registros</div><b>${n(res.registros)}</b><div class="sub">${res.diasComRegistro} dia${res.diasComRegistro === 1 ? '' : 's'} com registro${r.horas ? ' · ' + n(r.horas) + ' h' : ''}</div></div>`
-    + `<div class="stat"><div class="rot">Consertos da fila</div><b>${n(r.fila.consertadas)}</b><div class="sub">peças consertadas${r.fila.descartadas ? ' · ' + n(r.fila.descartadas) + ' descartadas' : ''}</div></div>`;
+    + `<div class="stat"><div class="rot">Consertos da fila</div><b>${n(r.fila.consertadas)}</b><div class="sub">peças consertadas${r.fila.descartadas ? ' · ' + n(r.fila.descartadas) + ' descartadas' : ''}</div></div>`
+    + `<div class="stat"><div class="rot">Bancada</div><b>${n(rb.pecas)}</b><div class="sub">peças · ${rb.registros} tarefa${rb.registros === 1 ? '' : 's'}${rb.minutos ? ' · ' + n(rb.minutos / 60) + ' h' : ''}</div></div>`;
 
   // produção da equipe dia a dia, cada técnico com a sua cor (no dia: só o "por técnico")
-  const pe = M.producaoEquipe(ctx.est.manutlog, { de, ate });
+  const pe = M.producaoEquipe(ctx.est.manutlog, { de, ate }, ctx.est.producao);
   const vis = pe.pessoas.slice(0, CORES_PESSOA.length), outros = pe.pessoas.slice(CORES_PESSOA.length);
   const series = vis.map((p, i) => ({ nome: p, cor: CORES_PESSOA[i], valores: pe.dias.map(d => d.porPessoa.get(p) || 0) }))
     .concat(outros.length ? [{ nome: 'Outros', cor: '#9ca3af', valores: pe.dias.map(d => outros.reduce((a, p) => a + (d.porPessoa.get(p) || 0), 0)) }] : []);
   const DS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
   const rot = pe.dias.map(d => (escala === 'semana' ? DS[M.D.diaSemana(d.data)] + ' ' + d.data.slice(8, 10) : String(+d.data.slice(8, 10))));
-  const producao = escala === 'dia' ? '' : `<section class="mn-sec"><h3>Produção da equipe <small>peças por dia (módulos + cases)</small></h3>
+  const producao = escala === 'dia' ? '' : `<section class="mn-sec"><h3>Produção da equipe <small>peças por dia — manutenção (módulos + cases) + bancada</small></h3>
     ${pe.total ? legenda(series) + `<div class="g-quadro">${colunas({ rotulos: rot, series, dicas: pe.dias.map(d => B.dataSemana(d.data)), apagadas: pe.dias.map(d => d.data > hoje), altura: 190, largura: 720 })}</div>`
       : '<p class="muted" style="margin:0">Nada produzido no período.</p>'}</section>`;
 
@@ -74,10 +76,14 @@ function acompanhamentoHtml(ctx, { de, ate }) {
   const S_T = { nome: 'Trocados', cor: COR.azul }, S_R = { nome: 'Reparados', cor: COR.laranja };
   const trocaPessoa = new Map();
   for (const e of r.registros) if (e.acao === 'troca_modulo' && (e.unidade || 'modulos') === 'modulos') trocaPessoa.set(e.tecnico || '—', (trocaPessoa.get(e.tecnico || '—') || 0) + (+e.qtd || 0));
-  const pessoas = [...res.porPessoa.entries()].sort((a, b) => (b[1].modulos + b[1].cases) - (a[1].modulos + a[1].cases));
-  const porTecnico = `<section class="mn-sec"><h3>Por técnico <small>módulos (e cases, horas, registros)</small></h3>
-    ${pessoas.length ? legenda([S_T, S_R]) + `<div class="g-quadro">${barras({ linhas: pessoas.map(([p, v]) => ({ rotulo: p, valores: [trocaPessoa.get(p) || 0, v.modulos - (trocaPessoa.get(p) || 0)], extra: [v.cases ? n(v.cases) + ' cases' : '', v.minutos ? n(v.minutos / 60) + ' h' : '', v.registros + ' reg.'].filter(Boolean).join(' · ') })), series: [S_T, S_R], rotuloLarg: 130, extraLarg: 150, largura: 720 })}</div>`
-      : '<p class="muted" style="margin:0">Ninguém registrou manutenção no período.</p>'}</section>`;
+  const vazio = { modulos: 0, cases: 0, minutos: 0, registros: 0 };
+  const nomes = [...new Set([...res.porPessoa.keys(), ...rb.porPessoa.keys()])];
+  const pessoas = nomes.map(p => [p, res.porPessoa.get(p) || vazio, rb.porPessoa.get(p)])
+    .sort((a, b) => (b[1].modulos + b[1].cases + ((b[2] || {}).pecas || 0)) - (a[1].modulos + a[1].cases + ((a[2] || {}).pecas || 0)));
+  const porTecnico = `<section class="mn-sec"><h3>Por técnico <small>módulos (e cases, bancada, horas)</small></h3>
+    ${pessoas.length ? legenda([S_T, S_R]) + `<div class="g-quadro">${barras({ linhas: pessoas.map(([p, v, b]) => ({ rotulo: p, valores: [trocaPessoa.get(p) || 0, v.modulos - (trocaPessoa.get(p) || 0)],
+        extra: [v.cases ? n(v.cases) + ' cases' : '', b ? 'bancada ' + n(b.pecas) + ' pç' : '', (v.minutos + (b ? b.minutos : 0)) ? n((v.minutos + (b ? b.minutos : 0)) / 60) + ' h' : ''].filter(Boolean).join(' · ') })), series: [S_T, S_R], rotuloLarg: 130, extraLarg: 210, largura: 720 })}</div>`
+      : '<p class="muted" style="margin:0">Ninguém registrou manutenção nem bancada no período.</p>'}</section>`;
 
   // por painel e defeitos
   const paineis = [...res.porPainel.entries()].sort((a, b) => (b[1].modulos + b[1].cases) - (a[1].modulos + a[1].cases));
@@ -87,16 +93,17 @@ function acompanhamentoHtml(ctx, { de, ate }) {
     <section class="mn-sec"><h3>Defeitos <small>módulos</small></h3>${defeitos.length ? `<div class="g-quadro">${barras({ linhas: defeitos.map(([d, v]) => ({ rotulo: ctx.DEFEITOS_MANUT[d] || d, valores: [v.modulos] })), series: [{ nome: 'Módulos', cor: COR.violeta }], largura: 420, rotuloLarg: 150 })}</div>` : '<p class="muted" style="margin:0">Nenhum defeito registrado.</p>'}</section>
   </div>` : '';
 
-  // dias sem registro (semana e mês): dia útil que já passou sem nenhum registro fica em vermelho
+  // dias sem registro de manutenção (semana e mês): dia útil que já passou sem nenhum fica em vermelho (a bancada não conta aqui)
   let cobertura = '';
   if (escala !== 'dia') {
-    const cel = pe.dias.map(d => {
+    const peM = M.producaoEquipe(ctx.est.manutlog, { de, ate });
+    const cel = peM.dias.map(d => {
       const ds = M.D.diaSemana(d.data), util = ds >= 1 && ds <= 5, futuro = d.data > hoje;
       const cls = futuro ? 'fut' : d.registros ? 'tem' : util && d.data < hoje ? 'falta' : 'vazio';
       return `<span class="mn-dia ${cls}" title="${B.esc(B.dataSemana(d.data))}: ${d.registros} registro(s)">${escala === 'semana' ? DS[ds] + ' ' : ''}${+d.data.slice(8, 10)}</span>`;
     }).join('');
-    const faltam = pe.dias.filter(d => { const ds = M.D.diaSemana(d.data); return ds >= 1 && ds <= 5 && d.data < hoje && !d.registros; }).length;
-    cobertura = `<section class="mn-sec"><h3>Registro dia a dia ${faltam ? `<span class="pill vermelho">${faltam} dia${faltam === 1 ? '' : 's'} útil${faltam === 1 ? '' : 'eis'} sem registro</span>` : pe.dias.some(d => d.data < hoje) ? '<span class="pill verde">todos os dias úteis com registro</span>' : ''}</h3>
+    const faltam = peM.dias.filter(d => { const ds = M.D.diaSemana(d.data); return ds >= 1 && ds <= 5 && d.data < hoje && !d.registros; }).length;
+    cobertura = `<section class="mn-sec"><h3>Registro de manutenção dia a dia ${faltam ? `<span class="pill vermelho">${faltam} dia${faltam === 1 ? '' : 's'} útil${faltam === 1 ? '' : 'eis'} sem registro</span>` : peM.dias.some(d => d.data < hoje) ? '<span class="pill verde">todos os dias úteis com registro</span>' : ''}</h3>
       <div class="mn-dias">${cel}</div></section>`;
   }
 

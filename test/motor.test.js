@@ -636,3 +636,21 @@ test('manutenção: período do dia / semana / mês e a produção da equipe dia
   assert.equal(p.dias[0].porPessoa.get('Bruno'), 2);
   assert.equal(p.dias[1].porPessoa.get('Ana'), 5);
 });
+
+test('produção da equipe soma a bancada; produção só da bancada', () => {
+  const sem = M.periodoVista('semana', '2026-12-01');
+  const log = [{ data: '2026-11-30', tecnico: 'Ana', acao: 'troca_modulo', qtd: 3, unidade: 'modulos' }];
+  const banc = [
+    { data: '2026-11-30', tecnico: 'Bruno', tipo: 'cabo_montado', qtd: 12 },
+    { data: '2026-12-01', tecnico: 'Ana', tipo: 'limpeza', qtd: null },          // tarefa sem quantidade: conta como tarefa, não peça
+    { data: '2026-12-20', tecnico: 'Bruno', tipo: 'cabo_montado', qtd: 50 }       // fora da semana
+  ];
+  const p = M.producaoEquipe(log, sem, banc);
+  assert.deepEqual(p.pessoas, ['Bruno', 'Ana']);
+  assert.deepEqual([p.total, p.manutencao, p.bancada], [15, 3, 12]);
+  assert.equal(p.dias[1].registros, 1);                                          // a limpeza da Ana conta como registro do dia
+  assert.equal(M.producaoEquipe(log, sem).total, 3);                             // sem a bancada, só a manutenção
+  const b = M.producaoBancada(banc, sem);
+  assert.equal(b.total, 12);
+  assert.deepEqual(b.pessoas, ['Bruno', 'Ana']);
+});
