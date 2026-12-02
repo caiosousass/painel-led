@@ -1,4 +1,6 @@
-/* Tela: Estoque — quanto tem, quanto está em evento, em manutenção e livre; detalhe por item. */
+/* Tela: Estoque — quanto tem, quanto está em evento, em manutenção e livre; detalhe por item (com o histórico do que
+ * sumiu dele). O histórico geral do que sumiu fica na tela Perdas (perdas.js). */
+import { marcarApareceu } from './perdas.js';
 
 let dia = null;
 let cenario = false; // com rascunhos
@@ -28,8 +30,10 @@ function renderLista(ctx) {
     .sort((a, b) => (a.c.ordem || 0) - (b.c.ordem || 0));
   const negativos = [...disp.values()].filter(x => x.dias[0] && x.dias[0].livre != null && x.dias[0].livre < 0).length;
   const semConta = ctx.est.catalogo.filter(c => c.ativo !== false && (c.qtd == null || c.qtd === '')).length;
+  const sumidas = M.historicoSumicos(ctx.est.movimentos).resta;
   return `
-  <div class="cab"><div><h1>Estoque</h1><div class="sub">Inventário − manutenção − o que está reservado em listas no dia.</div></div></div>
+  <div class="cab"><div><h1>Estoque</h1><div class="sub">Inventário − manutenção − o que está reservado em listas no dia.</div></div>
+    <div class="acoes"><button class="btn" data-ir="perdas">${B.ico('alerta')} Perdas${sumidas ? ` <span class="pill vermelho">${B.num(sumidas)} sumidas</span>` : ''}</button></div></div>
   <div class="card">
     <div class="grade g3 m1">
       <label class="campo"><span>Disponível no dia</span><input type="date" class="f-dia" value="${d}"></label>
@@ -59,6 +63,7 @@ function renderLista(ctx) {
 }
 
 function ligarLista(el, ctx) {
+  el.querySelectorAll('[data-ir]').forEach(b => { b.onclick = () => ctx.ir(b.dataset.ir); });
   el.querySelector('.f-dia').onchange = e => { dia = e.target.value || null; ctx.atualizar(); };
   el.querySelector('.f-cat').onchange = e => { catFiltro = e.target.value; ctx.atualizar(); };
   const b = el.querySelector('.f-busca');
@@ -80,6 +85,7 @@ function renderItem(ctx, id) {
   const disp = M.disponibilidade(ctx.estadoEstoque(), { ini: hoje, fim, hoje, itens: [id], comRascunhos: cenario }).get(id);
   const atual = M.estoqueAtual([c], ctx.est.movimentos).get(id);
   const movs = ctx.est.movimentos.filter(m => m.item === id).sort((a, b) => String(b.data || '').localeCompare(String(a.data || '')));
+  const hs = M.historicoSumicos(ctx.est.movimentos, { item: id }), hi = hs.porItem.get(id);
   const recup = new Map();
   for (const m of ctx.est.movimentos) if (m.tipo === 'recuperado' && m.ref) recup.set(m.ref, (recup.get(m.ref) || 0) + +m.qtd);
   const listasUso = new Map();
@@ -103,15 +109,18 @@ function renderItem(ctx, id) {
     ${listasUso.size ? [...listasUso.entries()].map(([lid, q]) => { const l = ctx.lista(lid) || {}; return `<button class="alerta-it" data-ir="lista/${B.esc(lid)}">${B.ico('listas')}<span>${B.esc(B.nomeLista(l))} — ${B.num(q)}<small>${B.dataBR(l.ida)} → ${B.dataBR(l.volta)} · ${(B.STATUS_LISTA[l.status] || [l.status])[0]}</small></span></button>`; }).join('') : '<p class="muted" style="margin:0">Nenhuma lista nos próximos 45 dias.</p>'}
   </div>
   ${mans.length ? `<div class="card"><h2>Em manutenção</h2>${mans.map(m => `<div class="peq" style="margin:4px 0">${B.num(+m.qtd - (+m.consertadas || 0) - (+m.descartadas || 0))} — ${B.esc(m.defeito || '')} <span class="mut2">desde ${B.dataBR(m.aberta_em)}</span></div>`).join('')}<button class="btn sm" data-ir="manutencao" style="margin-top:6px">Abrir manutenção</button></div>` : ''}
-  <div class="card"><h2>Movimentos</h2>
+  <div class="card"><h2>Histórico do item <span class="dir"><button class="btn sm" data-ir="perdas">Todas as perdas</button></span></h2>
+    ${hi ? `<div class="card ${hi.resta ? 'alerta' : 'dica'}" style="margin:0 0 10px"><b class="${hi.resta ? 'vermelho' : ''}">Já sumiram ${B.num(hi.qtd)}</b>${hi.listas.size ? ` em ${hi.listas.size} evento${hi.listas.size === 1 ? '' : 's'}` : ''}${hi.vezes - hi.listas.size > 0 ? ` · ${hi.vezes - hi.listas.size} ajuste${hi.vezes - hi.listas.size === 1 ? '' : 's'} de inventário` : ''}
+      · ${B.num(hi.apareceu)} apareceram · <b class="${hi.resta ? 'vermelho' : 'verde'}">${B.num(hi.resta)} ainda sumid${hi.resta === 1 ? 'o' : 'os'}</b> <span class="mut2">· última vez ${B.dataBR(hi.ultima, true)}</span></div>` : ''}
     ${movs.length ? movs.map(m => {
       const t = TIPO_MOV[m.tipo] || [m.tipo, ''];
-      const resta = m.tipo === 'perda' ? Math.abs(+m.qtd) - (recup.get(m.id) || 0) : 0;
+      const resta = M.ehSumico(m) ? Math.abs(+m.qtd) - (recup.get(m.id) || 0) : 0;
       const l = m.lista ? ctx.lista(m.lista) : null;
       return `<div class="linha-flex" style="padding:8px 0;border-bottom:1px solid var(--line)"><span class="cresce peq">${B.pill(t[0], t[1])} <b class="${+m.qtd < 0 ? 'vermelho' : 'verde'}">${+m.qtd > 0 ? '+' : ''}${B.num(m.qtd)}</b>
-        ${l ? ' · ' + B.esc(B.nomeLista(l)) : ''}${m.obs ? ' · ' + B.esc(m.obs) : ''}<br><span class="mut2">${B.dataBR(m.data, true)} · ${B.esc(m.por || '—')}</span></span>
+        ${l ? ' · ' + B.esc(B.nomeLista(l)) : m.origem && m.lista ? ' · ' + B.esc(B.nomeLista(m.origem)) + ' <span class="mut2">(lista excluída)</span>' : ''}${m.obs ? ' · ' + B.esc(m.obs) : ''}${m.ref ? ' <span class="mut2">(do sumiço de ' + B.dataBR(((ctx.est.movimentos.find(x => x.id === m.ref)) || {}).data) + ')</span>' : ''}<br><span class="mut2">${B.dataBR(m.data, true)} · ${B.esc(m.por || '—')}</span></span>
         ${resta > 0 && (ctx.pode('estoque') || ctx.pode('retorno')) ? `<button class="btn sm apareceu" data-id="${B.esc(m.id)}" data-resta="${resta}">Apareceu</button>` : ''}</div>`;
     }).join('') : '<p class="muted" style="margin:0">Nenhuma perda, descarte ou ajuste registrado.</p>'}
+    ${movs.length ? '<p class="dica">Nada aqui se apaga: o que aparecer depois entra como outro registro, com quem e quando.</p>' : ''}
   </div>`;
 }
 
@@ -136,15 +145,5 @@ function ligarItem(el, ctx, id) {
     }
     ctx.atualizar();
   };
-  el.querySelectorAll('.apareceu').forEach(b => {
-    b.onclick = async () => {
-      const perda = ctx.est.movimentos.find(m => m.id === b.dataset.id);
-      const v = await B.pedirNumero('Quantos apareceram?', { rotulo: c.nome, valor: b.dataset.resta, max: +b.dataset.resta });
-      if (!v) return;
-      const mv = M.recuperarPerda(perda, { novoId: ctx.novoId, hoje: ctx.hoje(), por: ctx.quem(), qtd: Math.min(v, +b.dataset.resta) });
-      await ctx.D.salvar('movimentos', mv, { silencioso: true });
-      await ctx.D.registrar('perda_recuperada', `registrou que ${mv.qtd} × ${c.nome} apareceram`, id);
-      ctx.atualizar();
-    };
-  });
+  el.querySelectorAll('.apareceu').forEach(b => { b.onclick = () => marcarApareceu(ctx, b.dataset.id, +b.dataset.resta); });
 }

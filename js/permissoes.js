@@ -58,7 +58,7 @@ export const podeEditar = (u, modulo) => nivel(u, modulo) === 'editar';
  * (é por ela que se chega na separação), mas só edita quem tem "Listas: editar". */
 export const MODULO_DA_ROTA = {
   inicio: ['inicio'], listas: ['listas', 'separacao', 'retorno'], lista: ['listas', 'separacao', 'retorno'], evento: ['listas', 'separacao', 'retorno'], projeto: ['listas', 'separacao', 'retorno'], receber: ['listas'],
-  separar: ['separacao'], retorno: ['retorno'], estoque: ['estoque'], item: ['estoque'],
+  separar: ['separacao'], retorno: ['retorno'], estoque: ['estoque'], item: ['estoque'], perdas: ['estoque'],
   manutencao: ['manutencao'], bancada: ['bancada'], regras: ['regras'], catalogo: ['catalogo']
 };
 export function podeAbrir(u, rota) {

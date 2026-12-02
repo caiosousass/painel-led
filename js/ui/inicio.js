@@ -61,7 +61,7 @@ export function render(ctx) {
     <div class="stat clic" data-ir="listas"><div class="rot">Listas abertas</div><b>${abertas.length}</b><div class="sub">${proximas.filter(l => M.D.dif(hoje, l.ida) <= 7).length} saem em 7 dias</div></div>
     <div class="stat clic" data-ir="listas"><div class="rot">No evento</div><b>${noEvento.length}</b><div class="sub">aguardando retorno</div></div>
     <div class="stat clic" data-ir="manutencao"><div class="rot">Manutenção na semana</div><b>${B.num(manSem.modulos)}</b><div class="sub">módulos (${B.num(trocSem)} trocados)${manutAb.length ? ' · ' + manutAb.length + ' esperando conserto' : ''}</div></div>
-    <div class="stat clic ${perdas30 ? 'vermelho' : ''}" data-ir="estoque"><div class="rot">Perdas 30 dias</div><b>${B.num(perdas30)}</b><div class="sub">peças que não voltaram</div></div>
+    <div class="stat clic ${perdas30 ? 'vermelho' : ''}" data-ir="perdas"><div class="rot">Perdas 30 dias</div><b>${B.num(perdas30)}</b><div class="sub">peças que não voltaram</div></div>
   </div>
 
   <div class="card ${alertas.some(a => a.nivel === 'alto') ? 'alerta' : alertas.length ? 'aviso' : ''}"><h2>${B.ico('alerta')} Atenção <span class="conta">${alertas.length}</span></h2>

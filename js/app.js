@@ -14,6 +14,7 @@ import * as Receber from './ui/receber.js';
 import * as Separar from './ui/separar.js';
 import * as Retorno from './ui/retorno.js';
 import * as Estoque from './ui/estoque.js';
+import * as Perdas from './ui/perdas.js';
 import * as Manutencao from './ui/manutencao.js';
 import * as Bancada from './ui/bancada.js';
 import * as Regras from './ui/regras.js';
@@ -27,7 +28,7 @@ const raiz = document.getElementById('raiz');
 
 const ROTAS = {
   inicio: Inicio, listas: Listas, lista: Lista, evento: Evento, projeto: Projsala, receber: Receber, separar: Separar, retorno: Retorno,
-  estoque: Estoque, item: Estoque, manutencao: Manutencao, bancada: Bancada,
+  estoque: Estoque, item: Estoque, perdas: Perdas, manutencao: Manutencao, bancada: Bancada,
   regras: Regras, catalogo: Catalogo, ajustes: Ajustes, equipe: Equipe
 };
 const NAV = [
@@ -416,7 +417,7 @@ function renderizar({ manterRolagem } = {}) {
   const sel = focoK && ativo.selectionStart != null ? [ativo.selectionStart, ativo.selectionEnd] : null;
 
   const mod = ROTAS[nome];
-  raiz.querySelectorAll('[data-r]').forEach(b => b.classList.toggle('on', b.dataset.r === (nome === 'lista' || nome === 'evento' || nome === 'projeto' || nome === 'receber' || nome === 'separar' || nome === 'retorno' ? 'listas' : nome === 'item' ? 'estoque' : nome)));
+  raiz.querySelectorAll('[data-r]').forEach(b => b.classList.toggle('on', b.dataset.r === (nome === 'lista' || nome === 'evento' || nome === 'projeto' || nome === 'receber' || nome === 'separar' || nome === 'retorno' ? 'listas' : nome === 'item' || nome === 'perdas' ? 'estoque' : nome)));
   try {
     if (!Perm.podeAbrir(D.usuario, nome)) {
       main.innerHTML = `<div class="card vazio">${ico('lock')}<div><b>Sem acesso a esta tela.</b><br>Peça ao administrador para liberar.</div><button class="btn" style="margin-top:12px" onclick="location.hash='#/${Perm.telaInicial(D.usuario)}'">Voltar</button></div>`;

@@ -656,8 +656,10 @@ export function fecharRetorno(lista, linhas, { novoId, hoje, por }) {
     const x = linhaRetorno(l);
     if (!x.enviado) continue;
     if (!x.respondido) { semResposta.push(l.id); continue; }
+    // origem: o nome do evento fica gravado na perda — o histórico continua dizendo de onde sumiu mesmo se a lista for excluída
     if (x.falta > 0) movimentos.push({
-      id: novoId(), item: l.item, qtd: -x.falta, tipo: 'perda', lista: lista.id, linha: l.id, data: hoje, por: por || null, obs: ''
+      id: novoId(), item: l.item, qtd: -x.falta, tipo: 'perda', lista: lista.id, linha: l.id, data: hoje, por: por || null, obs: '',
+      origem: { os: lista.os || '', evento: lista.evento || '', sala: lista.sala || '', cliente: lista.cliente || '', ida: lista.ida || null, volta: lista.volta || null }
     });
     if (x.avaria > 0) manutencoes.push({
       id: novoId(), item: l.item, qtd: x.avaria, status: 'aberta', defeito: '', origem_lista: lista.id,
@@ -671,6 +673,40 @@ export function fecharRetorno(lista, linhas, { novoId, hoje, por }) {
 export function recuperarPerda(perda, { novoId, hoje, por, qtd }) {
   const q = Math.min(Math.abs(num(perda.qtd)), qtd == null ? Math.abs(num(perda.qtd)) : Math.max(0, num(qtd)));
   return { id: novoId(), item: perda.item, qtd: q, tipo: 'recuperado', ref: perda.id, lista: perda.lista || null, data: hoje, por: por || null, obs: '' };
+}
+
+/* Histórico do que sumiu: o que não voltou de evento (perda) e o ajuste de inventário para menos ("sumiu no galpão").
+ * Nada disso se apaga: o que aparecer depois entra como outro movimento (recuperado, ref = o sumiço).
+ * registros: do mais novo ao mais velho; porItem / porLista / porMes com qtd, apareceu e resta (ainda sumido). */
+export const ehSumico = mv => !!mv && (mv.tipo === 'perda' || (mv.tipo === 'ajuste' && num(mv.qtd) < 0));
+export function historicoSumicos(movimentos, { de, ate, item } = {}) {
+  const recup = new Map();
+  for (const mv of movimentos || []) if (mv.tipo === 'recuperado' && mv.ref) recup.set(mv.ref, (recup.get(mv.ref) || 0) + num(mv.qtd));
+  const registros = (movimentos || []).filter(ehSumico)
+    .filter(mv => (!de || String(mv.data || '') >= de) && (!ate || String(mv.data || '') <= ate) && (!item || mv.item === item))
+    .map(mv => {
+      const qtd = Math.abs(num(mv.qtd)), apareceu = Math.min(qtd, recup.get(mv.id) || 0);
+      return { mov: mv, item: mv.item, data: mv.data || '', qtd, apareceu, resta: qtd - apareceu, deEvento: mv.tipo === 'perda', lista: mv.lista || null };
+    })
+    .sort((a, b) => b.data.localeCompare(a.data));
+  const soma = (m, k, r, extra) => {
+    if (!m.has(k)) m.set(k, Object.assign({ qtd: 0, apareceu: 0, resta: 0, vezes: 0, ultima: '' }, extra && extra()));
+    const x = m.get(k);
+    x.qtd += r.qtd; x.apareceu += r.apareceu; x.resta += r.resta; x.vezes++;
+    if (r.data > x.ultima) x.ultima = r.data;
+    return x;
+  };
+  const porItem = new Map(), porLista = new Map(), porMes = new Map();
+  for (const r of registros) {
+    const i = soma(porItem, r.item, r, () => ({ listas: new Set() }));
+    if (r.deEvento) i.listas.add(r.lista || r.mov.id);
+    if (r.deEvento) soma(porLista, r.lista || r.mov.id, r, () => ({ origem: r.mov.origem || null, itens: [] })).itens.push(r);
+    if (r.data) soma(porMes, r.data.slice(0, 7), r);
+  }
+  const ordem = m => new Map([...m.entries()].sort((a, b) => b[1].resta - a[1].resta || b[1].qtd - a[1].qtd || b[1].ultima.localeCompare(a[1].ultima)));
+  const tot = k => registros.reduce((s, r) => s + r[k], 0);
+  return { registros, porItem: ordem(porItem), porLista: new Map([...porLista.entries()].sort((a, b) => b[1].ultima.localeCompare(a[1].ultima))), porMes,
+    qtd: tot('qtd'), apareceu: tot('apareceu'), resta: tot('resta') };
 }
 
 /* ============================================================

@@ -20,6 +20,8 @@ export function render(ctx, [id]) {
     if (q && !norm(ctx.nomeItem(l.item)).includes(q)) return false;
     return true;
   });
+  // "Marcar todos": só os que ainda não têm nada (parcial, faltou e não se aplica foram decisão de alguém — ficam)
+  const aMarcar = visiveis.filter(l => M.statusSeparacao(l) === 'pendente').length;
   let grupo = null;
   const rows = visiveis.map(l => {
     const c = cat.get(l.item);
@@ -46,10 +48,11 @@ export function render(ctx, [id]) {
       <div class="chips"><button class="chip ${filtro === 'pendentes' ? 'on' : ''}" data-f="pendentes">Falta separar (${prog.total - prog.resolvidos})</button><button class="chip ${filtro === 'todos' ? 'on' : ''}" data-f="todos">Todos (${todas.length})</button></div>
       ${desfazer.length && !fechada ? `<button class="btn sm desfazer">${B.ico('undo')} Desfazer</button>` : ''}
     </div>
+    ${aMarcar && !fechada ? `<button class="btn ok cheio marcar-todos" style="margin-top:8px">${B.ico('check')} ${q ? `Marcar os ${aMarcar} encontrados` : `Marcar todos como separados (${aMarcar})`}</button>` : ''}
     <input type="search" class="buscar" placeholder="Buscar item…" value="${B.esc(busca)}" style="margin-top:8px">
   </div>
   ${fechada ? `<div class="card dica">Separação fechada${lista.sep && lista.sep.por ? ' por <b>' + B.esc(lista.sep.por) + '</b> ' + B.quando(lista.sep.em, ctx.hoje()) : ''}. ${lista.sep && lista.sep.justificativa ? '<br><b>Pendência justificada:</b> ' + B.esc(lista.sep.justificativa) : ''}</div>` : ''}
-  <div class="checklist">${rows || `<div class="card vazio">${filtro === 'pendentes' && todas.length ? '🎉 Tudo separado! Feche a separação abaixo.' : 'Nenhum item.'}</div>`}</div>
+  <div class="checklist">${rows || `<div class="card vazio">${q ? 'Nada ' + (filtro === 'pendentes' ? 'para separar ' : '') + 'com essa busca.' : filtro === 'pendentes' && todas.length ? '🎉 Tudo separado! Feche a separação abaixo.' : 'Nenhum item.'}</div>`}</div>
   ${!fechada ? `<div style="height:16px"></div><button class="btn ${prog.pct === 100 ? 'ok' : 'pri'} grande cheio fechar">${B.ico('check')} Fechar separação</button>
     <p class="dica" style="text-align:center">Tudo é salvo no aparelho na hora — pode separar sem sinal.</p>` : ''}`;
 }
@@ -116,11 +119,25 @@ export function ligar(el, ctx, [id]) {
     };
   });
 
+  const todos = el.querySelector('.marcar-todos');
+  if (todos) todos.onclick = async () => {
+    const sem = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+    const q = sem(busca);
+    const alvo = M.ordenarParaSeparar(ctx.linhasDa(id).filter(M.linhaAtiva), ctx.est.catalogo)
+      .filter(l => M.statusSeparacao(l) === 'pendente')
+      .filter(l => !q || sem(ctx.nomeItem(l.item)).includes(q));
+    if (!alvo.length) return;
+    if (!(await B.confirmar(`Marcar ${alvo.length} ${alvo.length === 1 ? 'item' : 'itens'} como separados?`,
+      'Cada um fica com a quantidade toda da lista. Os que já estão parciais, em falta ou "não se aplica" não mudam. Dá para desfazer.', { sim: 'Marcar todos' }))) return;
+    gravar(alvo.map(l => M.marcarSeparado(l, quem())), alvo.map(l => Object.assign({}, l)));
+    if (navigator.vibrate) navigator.vibrate(25);
+  };
+
   const d = el.querySelector('.desfazer');
   if (d) d.onclick = async () => {
     const u = desfazer.pop();
     if (!u) return;
-    await ctx.D.salvar('linhas', Object.assign({}, u.antes), { silencioso: true });
+    await ctx.D.salvar('linhas', Array.isArray(u.antes) ? u.antes.map(x => Object.assign({}, x)) : Object.assign({}, u.antes), { silencioso: true });
     ctx.atualizar();
   };
 

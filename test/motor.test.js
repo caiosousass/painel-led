@@ -240,6 +240,33 @@ test('retorno: o que faltou vira baixa (reversível) e o que voltou quebrado vir
   assert.equal(M.estoqueAtual(CAT, r.movimentos.concat([volta])).get('pc'), 1998);
 });
 
+test('perdas: histórico do que sumiu (evento e inventário), o que apareceu e de onde — mesmo com a lista excluída', () => {
+  const lista = { id: 'L9', evento: 'Congresso X', sala: 'Plenária', os: '34000', ida: '2026-10-01', volta: '2026-10-05' };
+  const linhas = [{ id: 'a', lista: 'L9', item: 'rj', qtd: 30, origem: 'regra' }, { id: 'b', lista: 'L9', item: 'pc', qtd: 30, origem: 'regra' }]
+    .map(l => M.marcarSeparado(l, {}));
+  linhas[0].ret_ok = 27; linhas[1].ret_ok = 30;
+  const r = M.fecharRetorno(lista, linhas, { novoId, hoje: '2026-10-06', por: 'Zé' });
+  assert.deepEqual(r.movimentos[0].origem, { os: '34000', evento: 'Congresso X', sala: 'Plenária', cliente: '', ida: '2026-10-01', volta: '2026-10-05' });
+  const movs = r.movimentos.concat([
+    M.recuperarPerda(r.movimentos[0], { novoId, hoje: '2026-10-09', por: 'Caio', qtd: 1 }),
+    { id: 'aj1', item: 'rj', qtd: -4, tipo: 'ajuste', data: '2026-11-03', por: 'Caio', obs: 'sumiu no galpão' },
+    { id: 'aj2', item: 'pc', qtd: 10, tipo: 'entrada', data: '2026-11-04', por: 'Caio', obs: 'compra' },
+    { id: 'p2', item: 'pc', qtd: -2, tipo: 'perda', lista: 'L-apagada', data: '2026-11-20', por: 'Zé' }
+  ]);
+  const h = M.historicoSumicos(movs);
+  assert.equal(h.registros.length, 3);                     // a entrada não é sumiço
+  assert.deepEqual(h.registros.map(x => x.data), ['2026-11-20', '2026-11-03', '2026-10-06']);
+  assert.deepEqual([h.qtd, h.apareceu, h.resta], [9, 1, 8]);
+  const rj = h.porItem.get('rj');
+  assert.deepEqual([rj.qtd, rj.apareceu, rj.resta, rj.vezes, rj.listas.size, rj.ultima], [7, 1, 6, 2, 1, '2026-11-03']);
+  assert.deepEqual([...h.porItem.keys()], ['rj', 'pc']);   // o que mais está sumido primeiro
+  assert.deepEqual([...h.porLista.keys()], ['L-apagada', 'L9']);
+  assert.equal(h.porLista.get('L9').origem.evento, 'Congresso X');
+  assert.deepEqual([...h.porMes.entries()].map(([k, v]) => [k, v.qtd]).sort(), [['2026-10', 3], ['2026-11', 6]]);
+  assert.equal(M.historicoSumicos(movs, { de: '2026-11-01', item: 'rj' }).qtd, 4);
+  assert.equal(M.ehSumico({ tipo: 'ajuste', qtd: 3 }), false);
+});
+
 test('estoque: outra lista no mesmo período + manutenção → falta acusada no dia certo', () => {
   const estado = {
     catalogo: CAT,

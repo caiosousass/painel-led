@@ -1,6 +1,7 @@
 /* Tela: retorno do evento — o que voltou bom, o que voltou com avaria e o que faltou.
  * Ao fechar: falta sai do inventário (reversível) e avaria abre manutenção. */
 import { imprimirLista } from './imprimir.js';
+import { marcarApareceu } from './perdas.js';
 
 let filtro = 'pendentes';
 
@@ -42,6 +43,7 @@ export function render(ctx, [id]) {
     <div class="prog-txt"><span>${res.falta ? `<span class="vermelho">${B.num(res.falta)} faltando</span>` : 'Conferidos'}${res.avaria ? ` · <span class="amarelo">${B.num(res.avaria)} avaria</span>` : ''}</span><b>${res.respondidas} de ${res.linhas}</b></div>
     ${B.barra(res.pct, res.pct === 100 ? 'verde grossa' : 'grossa')}
     <div class="chips" style="margin-top:10px"><button class="chip ${filtro === 'pendentes' ? 'on' : ''}" data-f="pendentes">Falta conferir (${res.linhas - res.respondidas})</button><button class="chip ${filtro === 'todos' ? 'on' : ''}" data-f="todos">Todos (${res.linhas})</button></div>
+    ${podeConferir && res.linhas - res.respondidas ? `<button class="btn ok cheio resto" style="margin-top:8px">${B.ico('check')} ${res.respondidas ? `Marcar os ${res.linhas - res.respondidas} que faltam: voltou tudo` : `Voltou tudo — marcar todos (${res.linhas})`}</button>` : ''}
   </div>
   ${!podeConferir ? `<div class="card aviso">${ctx.pode('retorno') ? 'O retorno só pode ser conferido depois que a lista sai para o evento.' : 'Você pode ver o retorno, mas não conferir.'}</div>` : ''}
   <p class="dica" style="margin:0 0 10px">✓ = voltou tudo bom. Toque em <b>voltou</b> para informar menos, ou em <b>avaria</b> para o que voltou quebrado (vai para a manutenção).</p>
@@ -112,13 +114,14 @@ export function ligar(el, ctx, [id]) {
     };
   });
 
-  const resto = el.querySelector('.resto');
-  if (resto) resto.onclick = async () => {
+  el.querySelectorAll('.resto').forEach(resto => { resto.onclick = async () => {
     const pend = ctx.linhasDa(id).filter(M.linhaAtiva).filter(l => M.quantidadeEnviada(l) > 0 && l.ret_ok == null);
-    if (!(await B.confirmar('Marcar o restante?', `${pend.length} itens ficam como "voltou tudo bom". Só faça isso depois de olhar.`, { sim: 'Marcar' }))) return;
+    if (!pend.length) return;
+    if (!(await B.confirmar(`Marcar ${pend.length} ${pend.length === 1 ? 'item' : 'itens'} como "voltou tudo"?`, 'Cada um fica com tudo o que foi, bom. Os que você já respondeu não mudam. Depois, se faltou ou quebrou algo, toque em <b>voltou</b> ou <b>avaria</b> no item.', { sim: 'Marcar todos' }))) return;
     await ctx.D.salvar('linhas', pend.map(l => Object.assign({}, l, { ret_ok: M.quantidadeEnviada(l), ret_avaria: 0, ret_por: ctx.quem(), ret_em: ctx.agora() })), { silencioso: true });
+    filtro = 'todos';   // mostra tudo, para ajustar o que faltou ou quebrou
     ctx.atualizar();
-  };
+  }; });
 
   const fechar = el.querySelector('.fechar');
   if (fechar) fechar.onclick = async () => {
@@ -146,15 +149,5 @@ export function ligar(el, ctx, [id]) {
     ctx.atualizar();
   };
 
-  el.querySelectorAll('.apareceu').forEach(b => {
-    b.onclick = async () => {
-      const perda = ctx.est.movimentos.find(m => m.id === b.dataset.id);
-      const v = await B.pedirNumero('Quantos apareceram?', { rotulo: ctx.nomeItem(perda.item), valor: b.dataset.resta, max: +b.dataset.resta });
-      if (!v) return;
-      const mv = M.recuperarPerda(perda, { novoId: ctx.novoId, hoje: ctx.hoje(), por: ctx.quem(), qtd: Math.min(v, +b.dataset.resta) });
-      await ctx.D.salvar('movimentos', mv, { silencioso: true });
-      await ctx.D.registrar('perda_recuperada', `registrou que ${mv.qtd} × ${ctx.nomeItem(perda.item)} apareceram (lista ${B.nomeLista(lista)})`, lista.id);
-      ctx.atualizar();
-    };
-  });
+  el.querySelectorAll('.apareceu').forEach(b => { b.onclick = () => marcarApareceu(ctx, b.dataset.id, +b.dataset.resta); });
 }

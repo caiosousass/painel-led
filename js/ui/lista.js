@@ -258,7 +258,8 @@ export function render(ctx, [id]) {
     <span class="dir peq mut2">${pode ? 'mude a quantidade e ela fica fixa ' : ''}${verSep ? `<button class="btn sm ver-sep ${sepOn ? 'on' : ''}" title="Mostrar a coluna para ir ticando o que já foi separado">${B.ico('check')} Separado</button>` : ''}</span></h2>
     ${sepOn ? `<div class="prog-txt"><span>${prog.parcial ? `<span class="amarelo">${prog.parcial} parcia${prog.parcial === 1 ? 'l' : 'is'}</span>` : 'Separado'}${prog.faltou ? ` · <span class="vermelho">${prog.faltou} faltaram</span>` : ''}${s === 'rascunho' && prog.resolvidos ? ' <span class="mut2">· lista ainda em rascunho</span>' : ''}</span><b>${prog.resolvidos} de ${prog.total} · ${prog.pct}%</b></div>
       ${B.barra(prog.pct, prog.pct === 100 ? 'verde' : '')}
-      <p class="dica" style="margin:6px 0 10px">${sep && sep.pode ? 'Toque no quadrado quando o item estiver separado. Separou só uma parte? Toque no número e diga quantos.' : 'Só para ver — a separação desta lista está fechada ou você não tem acesso à separação.'}</p>` : ''}
+      <p class="dica" style="margin:6px 0 10px">${sep && sep.pode ? 'Toque no quadrado quando o item estiver separado. Separou só uma parte? Toque no número e diga quantos.' : 'Só para ver — a separação desta lista está fechada ou você não tem acesso à separação.'}</p>
+      ${sep && sep.pode && ativas.some(l => M.statusSeparacao(l) === 'pendente') ? `<button class="btn ok sm sep-todos" style="margin:0 0 10px">${B.ico('check')} Marcar todos como separados (${ativas.filter(l => M.statusSeparacao(l) === 'pendente').length})</button>` : ''}` : ''}
     ${itensHtml || '<p class="muted">Os itens aparecem aqui assim que houver uma tela com medida.</p>'}
     ${pode ? `<button class="btn add-item" style="margin-top:8px">${B.ico('add')} Adicionar item à mão</button>` : ''}
     ${removidas.length ? `<div style="margin-top:12px"><button class="link ver-removidos">${mostrarRemovidos ? 'Esconder' : 'Ver'} itens tirados da lista (${removidas.length})</button>
@@ -454,6 +455,14 @@ export function ligar(el, ctx, [id]) {
       await ctx.D.registrar('separacao_iniciada', `começou a separar a lista ${B.nomeLista(lista)} (ainda em rascunho)`, lista.id);
     }
     ctx.atualizar();
+  };
+  const sepTodos = el.querySelector('.sep-todos');
+  if (sepTodos) sepTodos.onclick = async () => {
+    const alvo = ctx.linhasDa(lista.id).filter(M.linhaAtiva).filter(l => M.statusSeparacao(l) === 'pendente');
+    if (!alvo.length) return;
+    if (!(await B.confirmar(`Marcar ${alvo.length} ${alvo.length === 1 ? 'item' : 'itens'} como separados?`,
+      'Cada um fica com a quantidade toda da lista. Os que já estão parciais, em falta ou "não se aplica" não mudam.', { sim: 'Marcar todos' }))) return;
+    gravarSep(alvo.map(l => M.marcarSeparado(l, { por: ctx.quem(), em: ctx.agora() })));
   };
   el.querySelectorAll('.lin.com-sep[data-id]').forEach(row => {
     const l = ctx.est.linhas.find(x => x.id === row.dataset.id);

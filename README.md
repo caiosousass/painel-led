@@ -58,11 +58,19 @@ equipe usar junto — e o administrador ver de qualquer lugar — ligue o modo o
    - **Falta no estoque**: cruza com as outras listas nas mesmas datas e com o que está na manutenção.
 2. **Liberar para separação** — o sistema avisa antes o que parece esquecido.
 3. **Separação** (celular, no galpão) — um toque = separado; toque no número = parcial; ⋯ = faltou / não se
-   aplica / observação; *Desfazer*. Ordem do galpão. Fechar com pendência exige justificativa.
+   aplica / observação; **Marcar todos** (só os que ainda não têm nada; com a busca, só os encontrados) e
+   *Desfazer* (desfaz o "marcar todos" inteiro). Ordem do galpão. Fechar com pendência exige justificativa.
+   A coluna *Separado* na própria lista também tem **Marcar todos**.
 4. **Conferência** — outra pessoa confere; fica registrado quem.
 5. **Saiu para o evento.**
-6. **Retorno** — ✓ voltou tudo, ou quanto voltou e quanto com avaria. Ao fechar: **o que faltou sai do
-   inventário** (com botão *Apareceu* se surgir depois) e **o que voltou quebrado abre manutenção**.
+6. **Retorno** — **Voltou tudo — marcar todos** no topo, depois ajusta só o que faltou (*voltou*) ou quebrou
+   (*avaria*). Ao fechar: **o que faltou sai do inventário** (com botão *Apareceu* se surgir depois) e **o que
+   voltou quebrado abre manutenção**.
+7. **Perdas** (Estoque → *Perdas*) — o histórico de tudo o que sumiu: o que não voltou de evento e o ajuste de
+   inventário para menos. **Nunca se apaga**: o que aparecer depois entra como outro registro, e a perda guarda o
+   nome do evento mesmo se a lista for excluída. Por mês, o que mais some, onde sumiu (eventos) e tudo em ordem de
+   data; filtros de período, origem, item e "só o que ainda está sumido". No item do estoque: "já sumiram N em K
+   eventos".
 
 Tudo o que acontece vai para o **registro de atividade** (quem, o quê, quando) que aparece no Início.
 
@@ -277,4 +285,4 @@ banco de verdade — exclusão vira marcação, para todos os aparelhos ficarem 
 | `js/ui/*.js` | as telas |
 | `js/permissoes.js` | quem pode o quê (módulos, níveis, modelos prontos) — o banco usa a mesma tabela |
 | `supabase-led.sql` | banco, permissões por pessoa (RLS), tempo real e o administrador |
-| `test/` | `node --test` dentro de `led/` — 79 testes (cabeamento, portas à mão, energia, processamento e projeto técnico, critérios de aceite, Honda 6 × 3,5 m, Syngenta, Borges e Costa, sincronização offline) |
+| `test/` | `node --test` dentro de `led/` — 80 testes (perdas, cabeamento, portas à mão, energia, processamento e projeto técnico, critérios de aceite, Honda 6 × 3,5 m, Syngenta, Borges e Costa, sincronização offline) |
