@@ -1,7 +1,7 @@
 /* Tela: montar a lista de um evento — telas (painéis) em cima, itens sugeridos embaixo. */
 import { novaTela } from './listas.js';
 import { imprimirLista } from './imprimir.js';
-import { novaSala } from './evento.js';
+import { novaSala, barraSalas, ligarBarraSalas } from './evento.js';
 import { abrir3D } from './tres.js';
 import { HISTORICO } from '../historico.js';
 import { exportarProjeto } from './projeto.js';
@@ -173,10 +173,10 @@ export function render(ctx, [id]) {
         <span>${B.num(b.potencia_max_w / 1000, 1)} kW máx</span><span>${B.num(b.peso_painel_kg, 1)} kg</span>`;
     }
     return `<div class="tela" data-t="${B.esc(t.id)}">
-      <div class="linha-flex" style="margin-bottom:10px"><input class="inp cresce" data-tc="nome" data-k="${k('n')}" placeholder="Nome da tela (ex.: Plenária, Foyer)" value="${B.esc(t.nome || '')}" ${ro}>
-        ${pode ? `<button class="icon-btn sm rm-tela" title="Tirar esta tela">${B.ico('trash')}</button>` : ''}</div>
+      <div class="linha-flex" style="margin-bottom:10px"><input class="inp cresce" data-tc="nome" data-k="${k('n')}" placeholder="Nome do painel (ex.: Central, Lateral esq., Testeira)" value="${B.esc(t.nome || '')}" ${ro}>
+        ${pode ? `<button class="icon-btn sm rm-tela" title="Tirar este painel">${B.ico('trash')}</button>` : ''}</div>
       <div class="grade g2 m1">
-        <label class="campo"><span>Painel</span><select data-tc="painel" ${ro} class="${t.painel ? '' : 'erro'}">${t.painel ? '' : '<option value="" selected>— escolher o painel —</option>'}${leds.map(c => `<option value="${B.esc(c.id)}" ${c.id === t.painel ? 'selected' : ''}>${B.esc(c.nome.replace('Case de Led ', ''))}</option>`).join('')}</select></label>
+        <label class="campo"><span>Modelo</span><select data-tc="painel" ${ro} class="${t.painel ? '' : 'erro'}">${t.painel ? '' : '<option value="" selected>— escolher o modelo —</option>'}${leds.map(c => `<option value="${B.esc(c.id)}" ${c.id === t.painel ? 'selected' : ''}>${B.esc(c.nome.replace('Case de Led ', ''))}</option>`).join('')}</select></label>
         <label class="campo"><span>Montagem</span><select data-tc="montagem" ${ro}>${Object.entries(B.MONTAGEM).map(([kk, vv]) => `<option value="${kk}" ${kk === (t.montagem || 'chao') ? 'selected' : ''}>${vv}</option>`).join('')}</select></label>
       </div>
       <div class="abas" style="margin:10px 0">${Object.entries({ medida: 'L × A', grade: 'Col × lin', m2: 'm²', gabinetes: 'Gab.' }).map(([kk, vv]) => `<button data-modo="${kk}" class="${(t.modo || 'medida') === kk ? 'on' : ''}" ${ro}>${vv}</button>`).join('')}</div>
@@ -247,9 +247,11 @@ export function render(ctx, [id]) {
     <label class="campo" style="margin-top:10px"><span>Observações</span><textarea data-lc="obs" data-k="l-obs" rows="2">${B.esc(lista.obs || '')}</textarea></label>
   </details>
 
-  <div class="card"><h2>Telas de LED <span class="conta">${(lista.telas || []).length}</span><span class="dir"><button class="btn sm ir-projeto">${B.ico('painel')} Projeto da sala</button></span></h2>
-    ${telasHtml || '<p class="muted">Nenhuma tela. Adicione o painel e a medida — o sistema monta a lista.</p>'}
-    ${pode ? `<button class="btn add-tela">${B.ico('add')} Adicionar tela</button>` : ''}
+  ${barraSalas(ctx, lista, 'lista')}
+
+  <div class="card"><h2>Painéis de LED <span class="conta">${(lista.telas || []).length}</span><span class="dir"><button class="btn sm ir-projeto">${B.ico('painel')} Projeto da sala</button></span></h2>
+    ${telasHtml || '<p class="muted">Nenhum painel. Adicione o modelo e a medida — o sistema monta a lista.</p>'}
+    ${pode ? `<button class="btn add-tela">${B.ico('add')} Adicionar painel</button>` : ''}
   </div>
 
   ${avisos.join('')}
@@ -260,7 +262,7 @@ export function render(ctx, [id]) {
       ${B.barra(prog.pct, prog.pct === 100 ? 'verde' : '')}
       <p class="dica" style="margin:6px 0 10px">${sep && sep.pode ? 'Toque no quadrado quando o item estiver separado. Separou só uma parte? Toque no número e diga quantos.' : 'Só para ver — a separação desta lista está fechada ou você não tem acesso à separação.'}</p>
       ${sep && sep.pode && ativas.some(l => M.statusSeparacao(l) === 'pendente') ? `<button class="btn ok sm sep-todos" style="margin:0 0 10px">${B.ico('check')} Marcar todos como separados (${ativas.filter(l => M.statusSeparacao(l) === 'pendente').length})</button>` : ''}` : ''}
-    ${itensHtml || '<p class="muted">Os itens aparecem aqui assim que houver uma tela com medida.</p>'}
+    ${itensHtml || '<p class="muted">Os itens aparecem aqui assim que houver um painel com medida.</p>'}
     ${pode ? `<button class="btn add-item" style="margin-top:8px">${B.ico('add')} Adicionar item à mão</button>` : ''}
     ${removidas.length ? `<div style="margin-top:12px"><button class="link ver-removidos">${mostrarRemovidos ? 'Esconder' : 'Ver'} itens tirados da lista (${removidas.length})</button>
       ${mostrarRemovidos ? removidas.map(l => `<div class="linha-flex peq" style="margin:6px 0"><span class="cresce mut2"><s>${B.esc(ctx.nomeItem(l.item))}</s> — a regra sugere ${B.num(l.sug)}</span>${pode ? `<button class="btn sm devolver" data-id="${B.esc(l.id)}">Devolver</button>` : ''}</div>`).join('') : ''}</div>` : ''}
@@ -316,6 +318,7 @@ export function ligar(el, ctx, [id]) {
   const lista = ctx.lista(id);
   el.querySelectorAll('[data-ir]').forEach(b => { b.onclick = () => ctx.ir(b.dataset.ir); });
   if (!lista) return;
+  ligarBarraSalas(el, ctx, lista, 'lista');
 
   // lista sem nada separado acompanha regras novas sozinha
   const plano = planoDeRecalculo(ctx, lista);
@@ -396,7 +399,7 @@ export function ligar(el, ctx, [id]) {
     });
     const rm = box.querySelector('.rm-tela');
     if (rm) rm.onclick = async () => {
-      if (!(await B.confirmar('Tirar esta tela?', `Os itens que vieram só dela saem da lista.`, { sim: 'Tirar', perigo: true }))) return;
+      if (!(await B.confirmar('Tirar este painel?', `Os itens que vieram só dele saem da lista.`, { sim: 'Tirar', perigo: true }))) return;
       lista.telas = lista.telas.filter(x => x.id !== t.id);
       salvarLista({ telas: lista.telas }, { recalc: true });
     };
@@ -561,7 +564,7 @@ async function adicionarManual(ctx, lista, item, qtd, perguntarRegra) {
 async function liberarLista(ctx, lista) {
   const { B, M } = ctx;
   const linhas = ctx.linhasDa(lista.id);
-  if (!linhas.some(M.linhaAtiva)) return B.toast('A lista está vazia — adicione uma tela com medida.');
+  if (!linhas.some(M.linhaAtiva)) return B.toast('A lista está vazia — adicione um painel com medida.');
   const { freq } = ctx.frequencias(lista);
   const esq = M.esquecidos(linhas, freq, { limiar: 0.6, catalogo: ctx.est.catalogo });
   const faltas = M.faltasDeEstoque(lista, linhas, ctx.estadoEstoque(), { hoje: ctx.hoje() });
@@ -602,7 +605,7 @@ export async function menuLista(ctx, lista, { fora } = {}) {
   if (lista.grupo) {
     ops.unshift(['evento', 'Abrir o evento (todas as salas)']);
     if (ctx.pode('listas')) ops.push(['nova-sala', 'Nova sala neste evento']);
-    if (podeMexerTelas && (lista.telas || []).length) ops.push(['mover', 'Mover telas para outra sala']);
+    if (podeMexerTelas && (lista.telas || []).length) ops.push(['mover', 'Mover painéis para outra sala']);
     if (ctx.pode('listas')) ops.push(['sair-evento', 'Tirar esta sala do evento']);
   } else if (podeMexerTelas && (lista.telas || []).length) ops.push(['mover', 'Dividir em salas (uma lista por sala)']);
   if (ctx.pode('listas')) ops.push(['duplicar', 'Duplicar esta lista']);
@@ -630,7 +633,7 @@ export async function menuLista(ctx, lista, { fora } = {}) {
   if (v === 'evento') ctx.ir('evento/' + lista.grupo);
   if (v === 'nova-sala') novaSala(ctx, lista.grupo);
   if (v === 'mover') moverTelas(ctx, lista);
-  if (v === 'sair-evento' && await B.confirmar('Tirar esta sala do evento?', `"${B.esc(lista.sala || 'Esta sala')}" vira uma lista solta (continua com as telas e os itens).`, { sim: 'Tirar do evento' })) {
+  if (v === 'sair-evento' && await B.confirmar('Tirar esta sala do evento?', `"${B.esc(lista.sala || 'Esta sala')}" vira uma lista solta (continua com os painéis e os itens).`, { sim: 'Tirar do evento' })) {
     const grupo = lista.grupo;
     lista.grupo = null;
     await ctx.D.salvar('listas', lista);
@@ -667,13 +670,13 @@ async function moverTelas(ctx, lista) {
   const destinos = solta ? [] : M.salasDoEvento(ctx.est.listas, lista.grupo)
     .filter(l => l.id !== lista.id && ['rascunho', 'pronta'].includes(l.status) && !ctx.linhasDa(l.id).some(M.temSeparacao));
   const res = await B.modal({
-    titulo: solta ? 'Dividir em salas' : 'Mover telas para outra sala',
+    titulo: solta ? 'Dividir em salas' : 'Mover painéis para outra sala',
     corpo: `<p class="dica" style="margin-top:0">${solta
       ? 'A lista vira um <b>evento</b> com uma lista por sala: cada sala é separada, conferida e carregada à parte (bom para hotel grande ou mais de um hotel).'
-      : 'As telas marcadas vão para a outra sala; os itens das duas salas são refeitos pelas regras.'}</p>
-      ${solta ? `<label class="campo"><span>Nome desta sala (fica com as telas não marcadas)</span><input class="f-esta" value="${B.esc(lista.sala || '')}" placeholder="Ex.: Plenária"></label>` : ''}
-      <div class="h2" style="margin:12px 0 6px;font-size:13px">Telas que mudam de sala</div>
-      ${(lista.telas || []).map(t => `<label class="linha-flex" style="margin:6px 0"><input type="checkbox" class="f-t" value="${B.esc(t.id)}" style="width:20px;height:20px"> <span class="cresce">${B.esc(t.nome || 'Tela sem nome')}</span>
+      : 'Os painéis marcados vão para a outra sala; os itens das duas salas são refeitos pelas regras.'}</p>
+      ${solta ? `<label class="campo"><span>Nome desta sala (fica com os painéis não marcados)</span><input class="f-esta" value="${B.esc(lista.sala || '')}" placeholder="Ex.: Plenária"></label>` : ''}
+      <div class="h2" style="margin:12px 0 6px;font-size:13px">Painéis que mudam de sala</div>
+      ${(lista.telas || []).map(t => `<label class="linha-flex" style="margin:6px 0"><input type="checkbox" class="f-t" value="${B.esc(t.id)}" style="width:20px;height:20px"> <span class="cresce">${B.esc(t.nome || 'Painel sem nome')}</span>
         <span class="peq mut2">${t.largura_m ? B.num(t.largura_m) + ' × ' + B.num(t.altura_m) + ' m' : ''}</span></label>`).join('')}
       <label class="campo" style="margin-top:12px"><span>Para qual sala</span><select class="f-dest">
         ${destinos.map(l => `<option value="${B.esc(l.id)}">${B.esc(l.sala || 'Sem nome')}</option>`).join('')}
@@ -684,8 +687,8 @@ async function moverTelas(ctx, lista) {
       txt: solta ? 'Dividir' : 'Mover', cls: 'pri',
       validar: el => {
         const ids = [...el.querySelectorAll('.f-t:checked')].map(i => i.value);
-        if (!ids.length) { B.toast('Marque as telas que mudam de sala.'); return false; }
-        if (solta && ids.length === (lista.telas || []).length) { B.toast('Deixe ao menos uma tela nesta sala.'); return false; }
+        if (!ids.length) { B.toast('Marque os painéis que mudam de sala.'); return false; }
+        if (solta && ids.length === (lista.telas || []).length) { B.toast('Deixe ao menos um painel nesta sala.'); return false; }
         if (solta && !el.querySelector('.f-esta').value.trim()) { el.querySelector('.f-esta').classList.add('erro'); B.toast('Dê um nome a esta sala.'); return false; }
         if (el.querySelector('.f-dest').value === '__nova' && !el.querySelector('.f-nova').value.trim()) { el.querySelector('.f-nova').classList.add('erro'); B.toast('Dê um nome à nova sala.'); return false; }
         return true;
@@ -715,7 +718,7 @@ async function moverTelas(ctx, lista) {
   await ctx.D.salvar('listas', r.destino, { silencioso: true });
   await recalcularLista(ctx, lista, { forcar: true });
   await recalcularLista(ctx, ctx.lista(r.destino.id) || r.destino, { forcar: true });
-  await ctx.D.registrar('lista_sala', `${solta ? 'dividiu a lista em salas' : 'moveu telas de sala'}: ${res.ids.length} tela${res.ids.length === 1 ? '' : 's'} de ${lista.sala || ''} para ${r.destino.sala || ''} (${lista.evento || ''})`, lista.id);
-  B.toast(`${res.ids.length} tela${res.ids.length === 1 ? '' : 's'} foram para ${r.destino.sala}.`);
+  await ctx.D.registrar('lista_sala', `${solta ? 'dividiu a lista em salas' : 'moveu painéis de sala'}: ${res.ids.length} pain${res.ids.length === 1 ? 'el' : 'éis'} de ${lista.sala || ''} para ${r.destino.sala || ''} (${lista.evento || ''})`, lista.id);
+  B.toast(`${res.ids.length} pain${res.ids.length === 1 ? 'el foi' : 'éis foram'} para ${r.destino.sala}.`);
   ctx.ir('evento/' + lista.grupo);
 }

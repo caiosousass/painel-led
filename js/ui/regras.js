@@ -54,7 +54,7 @@ export function render(ctx) {
 
   <div class="busca-linha"><input type="search" class="buscar" placeholder="Buscar regra por item…" value="${B.esc(busca)}"></div>
   ${ordem.map(it => {
-    const nome = it === '@painel' ? 'Case do painel (o próprio painel da tela)' : ctx.nomeItem(it);
+    const nome = it === '@painel' ? 'Case do painel (o próprio modelo do painel)' : ctx.nomeItem(it);
     const qSim = it === '@painel' ? (res.itens.get(sim.painel) || {}).qtd : (res.itens.get(it) || {}).qtd;
     return `<div class="card" style="padding:12px"><div class="linha-flex" style="margin-bottom:6px"><b class="cresce">${B.esc(nome)}</b>${qSim ? `<span class="pill azul">simulador: ${B.num(qSim)}</span>` : ''}</div>
       ${porItem.get(it).map(r => {
@@ -115,9 +115,9 @@ async function editarRegra(ctx, r) {
   const v = x => (x == null ? '' : String(x).replace('.', ','));
   const fatorTxt = f => { const t = B.fatorTexto(f); return t.startsWith('÷') ? '1/' + t.slice(2) : v(+(+f).toFixed(4)); };
   const corpo = () => `
-    <p class="modal-txt"><b>${B.esc(reg.item === '@painel' ? 'Case do painel da tela' : ctx.nomeItem(reg.item))}</b></p>
+    <p class="modal-txt"><b>${B.esc(reg.item === '@painel' ? 'Case do próprio painel' : ctx.nomeItem(reg.item))}</b></p>
     <div class="grade g2 m1">
-      <label class="campo"><span>Calcula</span><select class="f-esc"><option value="tela" ${reg.escopo !== 'lista' ? 'selected' : ''}>Para cada tela</option><option value="lista" ${reg.escopo === 'lista' ? 'selected' : ''}>Uma vez por lista</option></select></label>
+      <label class="campo"><span>Calcula</span><select class="f-esc"><option value="tela" ${reg.escopo !== 'lista' ? 'selected' : ''}>Para cada painel</option><option value="lista" ${reg.escopo === 'lista' ? 'selected' : ''}>Uma vez por lista</option></select></label>
       <label class="campo"><span>A partir de</span><select class="f-base">${baseOpts(reg.escopo)}</select></label>
     </div>
     <div class="f-itens-box" ${ehBaseItem(reg.base) ? '' : 'hidden'} style="margin-top:8px"><span class="peq muted">Item(ns): </span><b class="f-itens-txt">${B.esc(ehBaseItem(reg.base) ? B.nomeBase(reg.base, ctx.catIdx()) : '')}</b> <button class="link f-itens">escolher</button></div>

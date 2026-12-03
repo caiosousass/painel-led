@@ -9,6 +9,7 @@ import { abrir3D } from './tres.js';
 import { folhasDaLista, svgDaFolha, exportarProjeto, NOME_FOLHA, FORMATOS, formatoDaLista } from './projeto.js';
 import { planoDeRecalculo, recalcularLista, editavel } from './lista.js';
 import { htmlMontagem, ligarMontagem } from './montagem.js';
+import { barraSalas, ligarBarraSalas } from './evento.js';
 import * as Cab from '../cabeamento.js';
 
 const folhaVista = new Map(); // lista → folha mostrada
@@ -50,10 +51,10 @@ function telaHtml(ctx, lista, t, i, n, it, pode, leds) {
       <input class="inp cresce" data-tc="nome" data-k="${k('n')}" placeholder="Nome (ex.: Lateral esq., Central)" value="${B.esc(t.nome || '')}" ${ro}>
       ${pode ? `<button class="icon-btn sm mv" data-d="-1" title="Mais para a esquerda" ${i === 0 ? 'disabled' : ''}>‹</button><button class="icon-btn sm mv" data-d="1" title="Mais para a direita" ${i === n - 1 ? 'disabled' : ''}>›</button>` : ''}
       ${it && it.pl ? `<button class="icon-btn sm ver-3d" title="Ver em 3D">${B.ico('painel')}</button>` : ''}
-      ${pode ? `<button class="icon-btn sm rm-tela" title="Tirar esta tela">${B.ico('trash')}</button>` : ''}
+      ${pode ? `<button class="icon-btn sm rm-tela" title="Tirar este painel">${B.ico('trash')}</button>` : ''}
     </div>
     <div class="grade g4 m1">
-      <label class="campo"><span>Painel</span><select data-tc="painel" ${ro} class="${t.painel ? '' : 'erro'}">${t.painel ? '' : '<option value="" selected>— escolher —</option>'}${leds.map(c => `<option value="${B.esc(c.id)}" ${c.id === t.painel ? 'selected' : ''}>${B.esc(c.nome.replace('Case de Led ', ''))}</option>`).join('')}</select></label>
+      <label class="campo"><span>Modelo</span><select data-tc="painel" ${ro} class="${t.painel ? '' : 'erro'}">${t.painel ? '' : '<option value="" selected>— escolher —</option>'}${leds.map(c => `<option value="${B.esc(c.id)}" ${c.id === t.painel ? 'selected' : ''}>${B.esc(c.nome.replace('Case de Led ', ''))}</option>`).join('')}</select></label>
       ${medida}
       <label class="campo"><span>Montagem</span><select data-tc="montagem" ${ro}>${Object.entries(B.MONTAGEM).map(([kk, vv]) => `<option value="${kk}" ${kk === (t.montagem || 'chao') ? 'selected' : ''}>${vv}</option>`).join('')}</select></label>
     </div>
@@ -155,7 +156,7 @@ const saidaLivre = (pr, ctrlId, cap, menos) => { for (let i = 1; i <= cap; i++) 
 function selecaoHtml(ctx, ps, sel) {
   const { B, M } = ctx;
   if (!sel) return '';
-  const nomeTela = ti => (ps.telas[ti] && ps.telas[ti].nome) || 'Tela';
+  const nomeTela = ti => (ps.telas[ti] && ps.telas[ti].nome) || 'Painel';
   const C = M.CONTROLADORAS, lista = ps.processamento.ctrls;
   const fechar = `<button class="icon-btn sm pj-sel-x" title="Fechar" aria-label="Fechar">${B.ico('x')}</button>`;
   if (sel.tipo === 'porta') {
@@ -172,12 +173,12 @@ function selecaoHtml(ctx, ps, sel) {
     return `<div class="pj-sel"><div class="pj-sel-t"><b>Cabo ${p.n} · ${B.esc(nomeTela(p.ti))}</b> <span class="mut2">${solta ? 'solto, sem ligação' : c ? 'ligado em ' + C[c.tipo].nome + ' ' + c.n + ', saída ' + (k + 1) : ''}</span>${fechar}</div>
       <div class="grade g3 m1"><label class="campo"><span>Ligado em</span><select data-ps="ctrl">${opC}</select></label>
       ${c ? `<label class="campo"><span>Saída</span><select data-ps="saida">${opS}</select></label>` : '<div></div>'}
-      <div class="pj-sel-b">${c ? `<button class="btn sm pj-tela-toda">Toda a ${B.esc(nomeTela(p.ti))} aqui</button>` : ''}${solta ? '' : '<button class="btn sm pj-soltar">Desligar</button>'}</div></div></div>`;
+      <div class="pj-sel-b">${c ? `<button class="btn sm pj-tela-toda">Todas as portas de ${B.esc(nomeTela(p.ti))} aqui</button>` : ''}${solta ? '' : '<button class="btn sm pj-soltar">Desligar</button>'}</div></div></div>`;
   }
   if (sel.tipo === 'tela') {
     const it = ps.telas.find(x => x.tela && 'tela:' + x.tela.id === sel.chave);
     if (!it) return '';
-    return `<div class="pj-sel"><div class="pj-sel-t"><b>${B.esc(it.nome || 'Tela')}</b> <span class="mut2">${it.pl ? B.num(it.pl.largura_m) + ' × ' + B.num(it.pl.altura_m) + ' m' : ''} · Ctrl+C / Ctrl+V duplica · Delete tira</span>${fechar}</div>
+    return `<div class="pj-sel"><div class="pj-sel-t"><b>${B.esc(it.nome || 'Painel')}</b> <span class="mut2">${it.pl ? B.num(it.pl.largura_m) + ' × ' + B.num(it.pl.altura_m) + ' m' : ''} · Ctrl+C / Ctrl+V duplica · Delete tira</span>${fechar}</div>
       <div class="pj-sel-b"><button class="btn sm pj-tela-dup">Duplicar</button><button class="btn sm pj-tela-tirar">Tirar da sala</button></div></div>`;
   }
   if (sel.tipo === 'ctrl') {
@@ -460,7 +461,7 @@ function ligarPrancha(el, ctx, lista, id) {
       fim = Math.max(fim, pos.get(it) + it.pl.largura_m);
     }
     const c = JSON.parse(JSON.stringify(modelo));
-    c.id = ctx.novoId(); c.nome = (modelo.nome || 'Tela') + ' (cópia)'; delete c.calc_uid;
+    c.id = ctx.novoId(); c.nome = (modelo.nome || 'Painel') + ' (cópia)'; delete c.calc_uid;
     c.pos = { x: +(fim + 1).toFixed(2) };
     telas.push(c);
     return gravar(proj({}), { recalc: true, telas, sel: { tipo: 'tela', chave: 'tela:' + c.id } });
@@ -468,7 +469,7 @@ function ligarPrancha(el, ctx, lista, id) {
   const tirarTela = chave => {
     const tid = idTela(chave), t = (lista.telas || []).find(x => x.id === tid);
     if (!t) return;
-    B.toast(`${t.nome || 'Tela'} saiu da sala — Ctrl+Z desfaz.`);
+    B.toast(`${t.nome || 'Painel'} saiu da sala — Ctrl+Z desfaz.`);
     return gravar(proj({}), { recalc: true, telas: lista.telas.filter(x => x.id !== tid), sel: null });
   };
   bt('.pj-tela-dup', () => { const t = sel && (lista.telas || []).find(x => x.id === idTela(sel.chave)); if (t) colarTela(t); });
@@ -487,9 +488,9 @@ function ligarPrancha(el, ctx, lista, id) {
       const t = (lista.telas || []).find(x => x.id === idTela(sAtual.chave));
       if (!t) return;
       areaTransf = { tipo: 'tela', tela: JSON.parse(JSON.stringify(t)) };
-      return B.toast(`${t.nome || 'Tela'} copiada — Ctrl+V cola uma igual (nesta ou noutra sala).`);
+      return B.toast(`${t.nome || 'Painel'} copiado — Ctrl+V cola um igual (nesta ou noutra sala).`);
     }
-    B.toast('Selecione uma tela ou um aparelho para copiar.');
+    B.toast('Selecione um painel ou um aparelho para copiar.');
   };
   const colar = () => {
     if (!areaTransf) return;
@@ -549,6 +550,7 @@ export function render(ctx, [id]) {
       <label class="campo"><span>Evento</span><input data-lc="evento" data-k="pj-ev" value="${B.esc(lista.evento || '')}"></label>
       <label class="campo"><span>OS</span><input data-lc="os" data-k="pj-os" value="${B.esc(lista.os || '')}"></label>
     </div><p class="dica">Data, cliente e local ficam na lista desta sala.</p></details>` : ''}
+  ${barraSalas(ctx, lista, 'projeto')}
 
   ${htmlMontagem(ctx, lista, ps, pode)}
 
@@ -566,9 +568,9 @@ export function render(ctx, [id]) {
         <button class="btn sm pj-ref" ${h.depois.length ? '' : 'disabled'} title="Refazer (Ctrl+Y)">↷ Refazer</button></div>`
         + `<div class="proj-prev pj-folha pode">${svgDaFolha(ctx, lista, f, { alvos: true, sel: selPrancha.get(id) })}</div>`
         + selecaoHtml(ctx, ps, selPrancha.get(id))
-        + (f.tipo === 'lista' ? '' : `<div class="pj-arraste peq mut2">${B.ico('info')} <span class="cresce">Arraste telas, aparelhos e textos para mudar o lugar · bolinha verde da porta até uma controladora/CVT liga o cabo · toque num texto para escrever por cima · + Texto acrescenta um texto (com seta).</span>
+        + (f.tipo === 'lista' ? '' : `<div class="pj-arraste peq mut2">${B.ico('info')} <span class="cresce">Arraste painéis, aparelhos e textos para mudar o lugar · bolinha verde da porta até uma controladora/CVT liga o cabo · toque num texto para escrever por cima · + Texto acrescenta um texto (com seta).</span>
           ${temLay ? '<button class="btn sm pj-lay-auto">Lugares automáticos</button>' : ''}${temLig ? '<button class="btn sm pj-lig-auto">Ligações automáticas</button>' : ''}${temTxt ? '<button class="btn sm pj-txt-auto">Textos padrão</button>' : ''}</div>`);
-    })() : folhas.length ? `<div class="proj-prev pj-folha">${svgDaFolha(ctx, lista, folhas[fi])}</div>` : '<p class="muted">Ponha uma tela com painel e medida (L × A) — o desenho aparece aqui.</p>'}
+    })() : folhas.length ? `<div class="proj-prev pj-folha">${svgDaFolha(ctx, lista, folhas[fi])}</div>` : '<p class="muted">Ponha um painel com modelo e medida (L × A) — o desenho aparece aqui.</p>'}
     <div class="pj-resumo">
       <span><b>${pl1(ps.portas, 'porta', 'portas')}</b></span><span><b>${pl1(ps.circuitos, 'circuito', 'circuitos')}</b></span>
       <span><b>${pl1(ps.reguas, 'régua', 'réguas')}</b></span><span><b>${racksTxt}</b>${ps.racks.length && sc.racks !== 'tela' && ps.telas.length > 1 ? ' (da sala)' : ''}</span>
@@ -576,14 +578,14 @@ export function render(ctx, [id]) {
     </div>
   </div>
 
-  <div class="card"><h2>Telas da sala <span class="conta">${telas.length}</span><span class="dir peq mut2">na ordem da folha: esquerda → direita</span></h2>
-    ${telas.map((t, i) => telaHtml(ctx, lista, t, i, telas.length, porTela.get(t.id), pode, leds)).join('') || '<p class="muted">Nenhuma tela ainda.</p>'}
-    ${pode ? `<button class="btn add-tela">${B.ico('add')} Adicionar tela</button>` : ''}
+  <div class="card"><h2>Painéis da sala <span class="conta">${telas.length}</span><span class="dir peq mut2">na ordem da folha: esquerda → direita</span></h2>
+    ${telas.map((t, i) => telaHtml(ctx, lista, t, i, telas.length, porTela.get(t.id), pode, leds)).join('') || '<p class="muted">Nenhum painel ainda.</p>'}
+    ${pode ? `<button class="btn add-tela">${B.ico('add')} Adicionar painel</button>` : ''}
   </div>
 
   <details class="card" ${telas.length > 1 ? 'open' : ''}><summary class="h2" style="cursor:pointer;list-style:none">Energia e processamento da sala <span class="dir peq mut2" style="text-transform:none;letter-spacing:0">▾</span></summary>
     <div class="grade g3 m1" style="margin-top:12px">
-      <label class="campo"><span>Racks</span>${sel('racks', [['sala', 'Divididos na sala inteira'], ['tela', 'Um (ou mais) por tela']], sc.racks)}</label>
+      <label class="campo"><span>Racks</span>${sel('racks', [['sala', 'Divididos na sala inteira'], ['tela', 'Um (ou mais) por painel']], sc.racks)}</label>
       <label class="campo"><span>Rack</span>${sel('rack', Object.entries(M.RACKS).map(([r, s]) => [r, s + ' saídas']), sc.rack || cfg0.rack)}</label>
       <label class="campo"><span>Réguas por rack</span><input inputmode="numeric" data-sc="reguas_rack" data-k="pj-rr" value="${v(sc.reguas_rack || cfg0.reguas_rack)}" ${pode ? '' : 'disabled'}></label>
       <label class="campo"><span>Limite por régua (kW)</span><input inputmode="decimal" data-todas="kw_regua" data-k="pj-kr" value="${v(cfg0.kw_regua)}" ${pode ? '' : 'disabled'}></label>
@@ -610,6 +612,7 @@ export function ligar(el, ctx, [id]) {
   el.querySelectorAll('[data-ir]').forEach(b => { b.onclick = () => ctx.ir(b.dataset.ir); });
   const lista = ctx.lista(id);
   if (!lista) return;
+  ligarBarraSalas(el, ctx, lista, 'projeto');
   estadoMostrado.set(id, fotoDa(lista));
   el.querySelectorAll('.tela-cheia-btn').forEach(b => { b.onclick = () => { telaCheia(b.dataset.cheio); ctx.atualizar(); }; });
   el.querySelectorAll('.ir-lista').forEach(b => { b.onclick = () => ctx.ir('lista/' + id); });
@@ -698,7 +701,7 @@ export function ligar(el, ctx, [id]) {
     if (v3) v3.onclick = () => abrir3D(ctx, lista, t);
     const rm = box.querySelector('.rm-tela');
     if (rm) rm.onclick = async () => {
-      if (!(await B.confirmar('Tirar esta tela?', 'Os itens que vieram só dela saem da lista.', { sim: 'Tirar', perigo: true }))) return;
+      if (!(await B.confirmar('Tirar este painel?', 'Os itens que vieram só dele saem da lista.', { sim: 'Tirar', perigo: true }))) return;
       salvar({ telas: lista.telas.filter(x => x.id !== t.id) });
     };
   });

@@ -44,7 +44,7 @@ function limites(its, modo) {
   const u = Math.max(maxX - minX, maxTop * 2.2) / 100;   // unidade de traço e letra
   const mx = Math.max(0.6, u * 6);
   // o nome de cada tela fica em cima dela e não pode sair do quadro
-  const rot = o => ((o.t.nome || 'Tela') + ' · ' + n2(o.w) + ' × ' + n2(o.h) + ' m').length * u * 2.6 * 0.58 / 2 + u * 2;
+  const rot = o => ((o.t.nome || 'Painel') + ' · ' + n2(o.w) + ' × ' + n2(o.h) + ' m').length * u * 2.6 * 0.58 / 2 + u * 2;
   const x0 = Math.min(minX - mx, ...its.map(o => o.x + o.w / 2 - rot(o)));
   const x1 = Math.max(maxX + mx, ...its.map(o => o.x + o.w / 2 + rot(o)));
   return { x0, x1, yT: -(maxTop + Math.max(0.9, u * 9)), yB: modo === 'energia' || modo === 'processamento' ? Math.max(3.2, u * 30) : Math.max(0.7, u * 7), u };
@@ -110,7 +110,7 @@ function cotaV(x, y1, y2, txt, u, lado = -1) {
 
 /* o desenho da sala; temp: { id → plano provisório } enquanto se desenha à mão */
 function svgSala(its, modo, temp, fixo, ps) {
-  if (!its.length) return '<div class="mt-vazio">Ponha uma tela com painel e medida (L × A) para montar a sala.</div>';
+  if (!its.length) return '<div class="mt-vazio">Ponha um painel com modelo e medida (L × A) para montar a sala.</div>';
   const L = fixo || limites(its, modo), u = L.u, out = [];   // fixo: o enquadramento não muda no meio de um arrasto
   // chão e régua em metros
   out.push(`<line x1="${L.x0}" y1="0" x2="${L.x1}" y2="0" stroke="#3a4670" stroke-width="${u * 0.35}"/>`);
@@ -178,7 +178,7 @@ function svgSala(its, modo, temp, fixo, ps) {
     out.push(`<rect x="${o.x}" y="${y0}" width="${o.w}" height="${o.h}" rx="${u * 0.4}" fill="none" stroke="${sel ? '#9db8ff' : '#3d7bff'}" stroke-width="${sel ? u * 0.7 : u * 0.35}"/>`);
     const pxW = pl.colunas * (pl.px_l || 0), pxH = pl.linhas * (pl.px_a || 0);
     out.push(cotaH(y0 - u * 1.6, o.x, o.x + o.w, `${n2(o.w)} m${pxW ? ' — ' + fmt(pxW) + ' px' : ''}`, u));
-    out.push(`<text x="${o.x + o.w / 2}" y="${y0 - u * 5.4}" font-size="${u * 2.5}" font-weight="700" text-anchor="middle" fill="${sel ? '#cfe0ff' : '#e5e9f5'}">${esc(o.t.nome || 'Tela')}</text>`);
+    out.push(`<text x="${o.x + o.w / 2}" y="${y0 - u * 5.4}" font-size="${u * 2.5}" font-weight="700" text-anchor="middle" fill="${sel ? '#cfe0ff' : '#e5e9f5'}">${esc(o.t.nome || 'Painel')}</text>`);
     // altura à esquerda (se o vizinho deixa espaço)
     const viz = its.some(q => q !== o && q.x + q.w > o.x - u * 4.5 && q.x < o.x);
     if (!viz) out.push(cotaV(o.x - u * 1.8, y0, y0 + o.h, `${n2(o.h)} m${pxH ? ' — ' + fmt(pxH) + ' px' : ''}`, u));
@@ -272,21 +272,21 @@ function energiaHtml(ctx, ps, pode) {
   const { B } = ctx;
   const ro = pode ? '' : 'disabled';
   const kw = w => n2((w / 1000).toFixed(2)) + ' kW';
-  const nomeTela = ti => (ps.telas[ti] && ps.telas[ti].nome) || 'Tela';
+  const nomeTela = ti => (ps.telas[ti] && ps.telas[ti].nome) || 'Painel';
   const limReg = r => (ps.telas[r.tela] ? +ps.telas[r.tela].cfg.kw_regua || 7.5 : 7.5) * 1000;
   const opReguas = atual => ps.reguasSala.filter(r => !r.estimada).map(r => `<option value="${B.esc(r.id)}" ${r.id === atual ? 'selected' : ''}>R${r.n} · ${kw(r.w)} · ${B.esc(nomeTela(r.tela))}</option>`).join('') + '<option value="__nova">+ Nova régua</option>';
   const opRacks = atual => ps.racks.map(k => `<option value="${B.esc(k.id)}" ${k.id === atual ? 'selected' : ''}>Rack ${k.n} · ${Cab.RACKS[k.tipo] || 9} saídas</option>`).join('') + '<option value="__novo">+ Novo rack</option>';
   const resumo = `<p class="peq mut2" style="margin:0 0 8px">${ps.circuitos} circuito${ps.circuitos === 1 ? '' : 's'} · ${ps.reguas} régua${ps.reguas === 1 ? '' : 's'} · ${ps.racks.length} rack${ps.racks.length === 1 ? '' : 's'}${ps.energia_manual ? ' · <b>montagem sua</b>' : ' · sugestão do sistema'}</p>`;
   const voltar = ps.energia_manual && pode ? '<button class="btn sm mt-e-auto">Voltar ao automático</button>' : '';
   const sel = est.selE;
-  let corpo = '<p class="dica" style="margin:0">Toque num circuito (na tela) para escolher a régua dele, numa régua azul para escolher o rack, ou num rack para mudar o tipo.</p>';
+  let corpo = '<p class="dica" style="margin:0">Toque num circuito (no painel) para escolher a régua dele, numa régua azul para escolher o rack, ou num rack para mudar o tipo.</p>';
   if (sel && sel.tipo === 'circuito') {
     const r = ps.reguasSala.find(q => q.circuitos.includes(sel.chave));
     const [, n] = sel.chave.split(':');
     const ref = r && r.refs[r.circuitos.indexOf(sel.chave)];
     const it = ref ? ps.telas[ref.ti] : ps.telas.find(t => Cab.chaveCircuito(t, +n) === sel.chave);
     const c = it && it.pl && it.pl.energia.circuitos[+n - 1];
-    if (c) corpo = `<div class="grade g2 m1"><div><b>Circuito ${c.n}</b> — ${B.esc(it.nome || 'Tela')}<div class="peq mut2">${c.gabinetes} gabinetes · ${kw(c.w)} no máximo</div></div>
+    if (c) corpo = `<div class="grade g2 m1"><div><b>Circuito ${c.n}</b> — ${B.esc(it.nome || 'Painel')}<div class="peq mut2">${c.gabinetes} gabinetes · ${kw(c.w)} no máximo</div></div>
       <label class="campo"><span>Entra na régua</span><select data-e="circ-regua" ${ro}>${opReguas(r && r.id)}</select></label></div>`;
   } else if (sel && sel.tipo === 'regua') {
     const r = ps.reguasSala.find(q => q.id === sel.id);
@@ -315,7 +315,7 @@ function processamentoHtml(ctx, ps, pode) {
   const { B } = ctx;
   const ro = pode ? '' : 'disabled';
   const lista = ps.processamento.ctrls;
-  const nomeTela = ti => (ps.telas[ti] && ps.telas[ti].nome) || 'Tela';
+  const nomeTela = ti => (ps.telas[ti] && ps.telas[ti].nome) || 'Painel';
   const tot = Object.entries(ps.controladoras).map(([t, q]) => q + ' × ' + Cab.CONTROLADORAS[t].nome).join(' + ') || 'nenhuma';
   const resumo = `<p class="peq mut2" style="margin:0 0 8px">${ps.portas} porta${ps.portas === 1 ? '' : 's'} · ${tot}${ps.processamento.manual ? ' · <b>montagem sua</b>' : ' · sugestão do sistema'}</p>`;
   const pa = ps.cfg.processadora || '', hs = ['H2', 'H5', 'H9', 'H15'];
@@ -324,7 +324,7 @@ function processamentoHtml(ctx, ps, pode) {
   const opCtrls = atual => lista.map(c => `<option value="${B.esc(c.id)}" ${c.id === atual ? 'selected' : ''}>${Cab.CONTROLADORAS[c.tipo].nome} ${c.n} · ${c.usadas}/${Cab.CONTROLADORAS[c.tipo].portas}</option>`).join('')
     + Object.entries(Cab.CONTROLADORAS).map(([t, C]) => `<option value="__nova:${t}">+ Nova ${C.nome}</option>`).join('');
   const sel = est.selP;
-  let corpo = '<p class="dica" style="margin:0">Toque numa porta (na tela) para escolher a controladora e a saída, numa controladora para o tipo, ou na processadora.</p>';
+  let corpo = '<p class="dica" style="margin:0">Toque numa porta (no painel) para escolher a controladora e a saída, numa controladora para o tipo, ou na processadora.</p>';
   if (sel && sel.tipo === 'porta') {
     const c = lista.find(q => q.saidas.some(p => p && p.chave === sel.chave));
     const k = c ? c.saidas.findIndex(p => p && p.chave === sel.chave) : -1;
@@ -359,7 +359,7 @@ function ladoHtml(ctx, its, ps, pode) {
   const o = its.find(x => x.t.id === est.sel);
   const ro = pode ? '' : 'disabled';
   if (est.modo === 'paineis') {
-    if (!o) return `<p class="dica">Toque numa tela para ver os dados dela. Arraste as telas para o lado para posicionar — a ordem da esquerda para a direita vale para o projeto e para os racks.</p>`;
+    if (!o) return `<p class="dica">Toque num painel para ver os dados dele. Arraste os painéis para o lado para posicionar — a ordem da esquerda para a direita vale para o projeto e para os racks.</p>`;
     return `<div class="grade g4 m1">
         <label class="campo"><span>Nome</span><input data-mf="nome" value="${B.esc(o.t.nome || '')}" ${ro}></label>
         <label class="campo"><span>Largura (m)</span><input inputmode="decimal" data-mf="largura_m" value="${n2(o.t.largura_m != null ? o.t.largura_m : o.w)}" ${ro}></label>
@@ -371,7 +371,7 @@ function ladoHtml(ctx, its, ps, pode) {
         ${pode ? '<button class="btn sm mt-dup">Duplicar</button><button class="btn sm mt-tirar">Tirar da sala</button>' : ''}
       </div>`;
   }
-  if (!o) return '<p class="dica">Toque numa tela para escolher o cabeamento dela.</p>';
+  if (!o) return '<p class="dica">Toque num painel para escolher o cabeamento dele.</p>';
   const pl = o.pl, d = pl.dados, cfg = o.it.cfg;
   const manual = d.manual;
   const pads = PADROES.map(([ini, sen]) => {
@@ -391,7 +391,7 @@ function ladoHtml(ctx, its, ps, pode) {
   }).join(' · ') : 'sem controladora';
   return `<div class="mt-sinal">
     <div>
-      <div class="peq mut2" style="margin-bottom:6px">Padrão do cabo — <b>${B.esc(o.t.nome || 'Tela')}</b></div>
+      <div class="peq mut2" style="margin-bottom:6px">Padrão do cabo — <b>${B.esc(o.t.nome || 'Painel')}</b></div>
       <div class="mt-pads">${pads}</div>
       <div class="linha-flex peq" style="margin-top:8px;gap:12px;flex-wrap:wrap">
         <label class="linha-flex"><input type="checkbox" data-mc="serpentina" ${cfg.serpentina !== false ? 'checked' : ''} ${ro} style="width:18px;height:18px"> Serpentina</label>
@@ -406,7 +406,7 @@ function ladoHtml(ctx, its, ps, pode) {
         ${manual && pode ? '<button class="btn sm mt-auto">Voltar ao automático</button>' : ''}
       </div>
       ${est.mao ? '<p class="dica" style="margin:0 0 6px">Toque num gabinete e passe pelos outros na ordem do cabo. Tocar num gabinete de uma porta continua dali; num livre, abre uma porta nova.</p>' : ''}
-      ${d.manual_invalido ? '<p class="dica amarelo" style="margin:0 0 6px">O desenho à mão não serve mais (a tela mudou de tamanho): voltou ao automático.</p>' : ''}
+      ${d.manual_invalido ? '<p class="dica amarelo" style="margin:0 0 6px">O desenho à mão não serve mais (o painel mudou de tamanho): voltou ao automático.</p>' : ''}
       ${d.sem_porta ? `<p class="dica amarelo" style="margin:0 0 6px">${d.sem_porta} gabinete${d.sem_porta === 1 ? '' : 's'} sem porta.</p>` : ''}
       <table class="mt-portas"><tbody>${linhas}</tbody></table>
       <p class="peq mut2" style="margin:6px 0 0">${d.portas.length} porta${d.portas.length === 1 ? '' : 's'} · ${B.esc(ligacao)}</p>
@@ -425,7 +425,7 @@ export function htmlMontagem(ctx, lista, ps, pode) {
       <div class="abas mt-modos"><button data-mm="paineis" class="${est.modo === 'paineis' ? 'on' : ''}">1 · Painéis</button><button data-mm="sinal" class="${est.modo === 'sinal' ? 'on' : ''}">2 · Sinal</button><button data-mm="energia" class="${est.modo === 'energia' ? 'on' : ''}">3 · Energia</button><button data-mm="processamento" class="${est.modo === 'processamento' ? 'on' : ''}">4 · Processamento</button></div>
       ${(() => { const on = typeof document !== 'undefined' && document.body.classList.contains('cheio-mt'); return `<button class="btn sm tela-cheia-btn" data-cheio="mt" title="${on ? 'Sair da tela cheia (Esc)' : 'Tela cheia'}">${ctx.B.ico(on ? 'cheia_sair' : 'cheia')} ${on ? 'Sair' : 'Tela cheia'}</button>`; })()}
       <div class="linha-flex mt-zoom" style="gap:4px"><button class="btn sm" data-z="-1" title="Afastar">−</button><span class="peq mut2" style="min-width:42px;text-align:center">${Math.round(est.zoom * 100)}%</span><button class="btn sm" data-z="1" title="Aproximar">+</button></div>
-      ${pode && est.modo === 'paineis' ? `<button class="btn sm mt-add">${ctx.B.ico('add')} Tela</button>` : ''}
+      ${pode && est.modo === 'paineis' ? `<button class="btn sm mt-add">${ctx.B.ico('add')} Painel</button>` : ''}
     </div>
     <div class="mt-quadro">${svgSala(its, est.modo, null, null, ps)}</div>
     <div class="mt-lado">${ladoHtml(ctx, its, ps, pode)}</div>
@@ -561,7 +561,7 @@ export function ligarMontagem(el, ctx, lista, ps, salvar, pode) {
   if (add) add.onclick = async () => {
     const { novaTela } = await import('./listas.js');
     const fim = its.length ? Math.max(...its.map(o => o.x + o.w)) + 1 : 0;
-    const t = novaTela(ctx, { nome: 'Tela ' + ((lista.telas || []).length + 1), largura_m: 3, altura_m: 2, pos: { x: +fim.toFixed(2) } });
+    const t = novaTela(ctx, { nome: 'Painel ' + ((lista.telas || []).length + 1), largura_m: 3, altura_m: 2, pos: { x: +fim.toFixed(2) } });
     for (const o of its) if (!o.t.pos) o.t.pos = { x: +o.x.toFixed(2) };
     lista.telas = (lista.telas || []).concat([t]);
     est.sel = t.id;
@@ -581,7 +581,7 @@ export function ligarMontagem(el, ctx, lista, ps, salvar, pode) {
   const dup = card.querySelector('.mt-dup');
   if (dup && o) dup.onclick = () => {
     const t = telaDe(o.t.id), c = JSON.parse(JSON.stringify(t));
-    c.id = ctx.novoId(); c.nome = (t.nome || 'Tela') + ' (cópia)'; delete c.calc_uid;
+    c.id = ctx.novoId(); c.nome = (t.nome || 'Painel') + ' (cópia)'; delete c.calc_uid;
     const fim = Math.max(...its.map(x => x.x + x.w)) + 1;
     for (const x of its) if (!x.t.pos) x.t.pos = { x: +x.x.toFixed(2) };
     c.pos = { x: +fim.toFixed(2) };
@@ -591,7 +591,7 @@ export function ligarMontagem(el, ctx, lista, ps, salvar, pode) {
   };
   const tirar = card.querySelector('.mt-tirar');
   if (tirar && o) tirar.onclick = async () => {
-    if (!(await B.confirmar('Tirar esta tela da sala?', 'Os itens que vieram só dela saem da lista.', { sim: 'Tirar', perigo: true }))) return;
+    if (!(await B.confirmar('Tirar este painel da sala?', 'Os itens que vieram só dela saem da lista.', { sim: 'Tirar', perigo: true }))) return;
     lista.telas = lista.telas.filter(t => t.id !== o.t.id);
     est.sel = null;
     salvarTelas({ recalc: true });

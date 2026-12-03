@@ -33,7 +33,7 @@ export function render(ctx) {
     <p class="dica">O backup leva listas, catálogo, regras, manutenção, bancada e histórico.</p>
   </div>` : ''}
   ${ctx.admin() ? `<div class="card"><h2>Catálogo e regras padrão</h2>
-    ${D.regrasNovas ? '<p class="peq amarelo" style="margin:0 0 10px"><b>Há regras padrão novas</b> (réguas, racks e cabos de dados pelo projeto da tela). Como as regras daqui foram editadas, elas não foram trocadas sozinhas — use "Voltar as regras ao padrão".</p>' : ''}
+    ${D.regrasNovas ? '<p class="peq amarelo" style="margin:0 0 10px"><b>Há regras padrão novas</b> (réguas, racks e cabos de dados pelo projeto do painel). Como as regras daqui foram editadas, elas não foram trocadas sozinhas — use "Voltar as regras ao padrão".</p>' : ''}
     <p class="peq muted" style="margin:0 0 10px">Traz de volta itens e regras do padrão que tenham sido apagados. Não mexe no que você editou.</p>
     <div class="linha-flex"><button class="btn completar">Completar com o padrão</button><button class="btn danger regras-padrao">Voltar as regras ao padrão</button></div>
     <p class="dica">"Voltar as regras ao padrão" troca TODAS as regras pelas originais (as suas alterações em regras se perdem; listas e estoque não mudam).</p></div>` : ''}

@@ -51,7 +51,7 @@ export function render(ctx, [txt]) {
     const larg = (+t.larg_m || 0.5) * t.colunas, alt = (+t.alt_m || 0.5) * t.linhas;
     const pal = t.palco || {};
     return `<div class="tela" data-i="${i}">
-      <div class="linha-flex" style="margin-bottom:6px"><b class="cresce">${B.esc(t.nome || 'Tela ' + (i + 1))}</b><span class="peq mut2">${t.colunas} × ${t.linhas} = ${t.colunas * t.linhas} gab · ${B.num(larg)} × ${B.num(alt)} m</span></div>
+      <div class="linha-flex" style="margin-bottom:6px"><b class="cresce">${B.esc(t.nome || 'Painel ' + (i + 1))}</b><span class="peq mut2">${t.colunas} × ${t.linhas} = ${t.colunas * t.linhas} gab · ${B.num(larg)} × ${B.num(alt)} m</span></div>
       <div class="grade g2 m1">
         <label class="campo"><span>Case (no Calculator: ${B.esc(t.modelo || '—')})</span><select class="r-painel ${c ? '' : 'erro'}">${c ? '' : '<option value="" selected>— escolher o case —</option>'}${leds.map(x => `<option value="${B.esc(x.id)}" ${c && x.id === c.id ? 'selected' : ''}>${B.esc(x.nome.replace('Case de Led ', ''))}</option>`).join('')}</select></label>
         <div class="campo"><span>Estrutura</span><div class="peq" style="padding-top:8px">${B.esc(B.MONTAGEM[t.montagem] || t.montagem || '—')}${pal.sobre ? ` · sobre ${B.num(pal.altura_m)} m${pal.mf === 'palco' ? ' (mão francesa no palco)' : ''}` : ''}</div></div>
@@ -63,7 +63,7 @@ export function render(ctx, [txt]) {
   <button class="voltar" data-ir="listas">${B.ico('back')} Listas</button>
   <div class="cab"><div class="cresce"><h1><span class="sala-tag">CALCULATOR</span>${B.esc(d.sala || d.evento || 'Sala do Calculator')}</h1>
     <div class="sub">${[d.evento, d.os ? 'OS ' + d.os : '', d.cliente].filter(Boolean).map(B.esc).join(' · ') || 'veio do Projetech Calculator'}</div></div></div>
-  <div class="card"><h2>Telas <span class="conta">${d.telas.length}</span><span class="dir peq mut2">da esquerda para a direita</span></h2>${telas}
+  <div class="card"><h2>Painéis <span class="conta">${d.telas.length}</span><span class="dir peq mut2">da esquerda para a direita</span></h2>${telas}
     <p class="dica">O cabeamento (canto, sentido, limite por porta) vem do Calculator; o projeto e a lista saem iguais aos de lá.</p></div>
   <div class="card"><h2>Para onde vai</h2>
     <label class="linha-flex" style="margin:6px 0"><input type="radio" name="r-destino" value="nova" ${padrao ? '' : 'checked'}> <b>Criar uma sala nova</b></label>
@@ -121,7 +121,7 @@ export function ligar(el, ctx) {
           projeto: Object.assign({}, velha && velha.projeto, t.cfg || {})
         });
       });
-      if (!telas.length) { ok.disabled = false; return B.toast('Escolha o case de ao menos uma tela.'); }
+      if (!telas.length) { ok.disabled = false; return B.toast('Escolha o case de ao menos um painel.'); }
       let lista;
       if (alvo) {
         lista = alvo;
@@ -129,7 +129,7 @@ export function ligar(el, ctx) {
         for (const [k, val] of [['evento', d.evento], ['sala', d.sala], ['os', d.os], ['cliente', d.cliente], ['local', d.local]]) if (val) lista[k] = val;
         await ctx.D.salvar('listas', lista, { silencioso: true });
         const r = await recalcularLista(ctx, lista);
-        await ctx.D.registrar('projeto', `atualizou a sala ${B.nomeLista(lista)} pelo Projetech Calculator (${telas.length} tela${telas.length === 1 ? '' : 's'})`, lista.id);
+        await ctx.D.registrar('projeto', `atualizou a sala ${B.nomeLista(lista)} pelo Projetech Calculator (${telas.length} pain${telas.length === 1 ? 'el' : 'éis'})`, lista.id);
         if (r.pendente) B.toast('A separação já começou: confira as mudanças na lista (aviso amarelo).');
       } else {
         const q = s => el.querySelector(s).value.trim();

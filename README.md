@@ -36,8 +36,10 @@ equipe usar junto — e o administrador ver de qualquer lugar — ligue o modo o
      no mesmo evento. Cada sala é separada, conferida, carregada e volta à parte (romaneio com "SALA" em
      destaque). Ao importar uma OS com mais de uma sala, o padrão é "Uma lista por sala". A tela do **evento**
      mostra o andamento de cada sala, o **total do evento** por item (o que sai do galpão), imprime todas as
-     salas (uma por página) e exporta o projeto do evento inteiro num PDF. Numa sala: *Mover telas para outra
-     sala*, *Nova sala neste evento*; numa lista solta: *Dividir em salas*. OS, nome e cliente mudam em todas
+     salas (uma por página) e exporta o projeto do evento inteiro num PDF. **Barra das salas** em cima dos painéis
+     (na lista e no Projeto da sala): lista solta → *Outra sala / local* (pede o nome desta e da nova; vira evento);
+     no evento → botões de cada sala (com o nº de painéis) e *+ Sala / local*. Cada sala pode ter vários painéis.
+     No ⋯: *Mover painéis para outra sala*, *Dividir em salas*. OS, nome e cliente mudam em todas
      as salas; datas e local podem ser diferentes por sala (o app pergunta). Itens "por lista" (ferramentas,
      fita, cinta, rack 5…) vão para **cada sala**, porque cada uma é carregada à parte.
    - **Cartão da lista** (Listas, Início, evento): mostra as telas (painel e medida), cliente e local, um botão

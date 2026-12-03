@@ -31,7 +31,7 @@ export function render(ctx, [grupo]) {
       <tbody>${itens.map(t => `<tr><td>${B.esc(ctx.nomeItem(t.item))}</td><td class="n"><b>${B.num(t.total)}</b></td>${colunas
         ? vivas.map(l => `<td class="n">${t.porSala.get(l.id) ? B.num(t.porSala.get(l.id)) : '<span class="mut2">—</span>'}</td>`).join('')
         : `<td class="peq mut2">${vivas.filter(l => t.porSala.get(l.id)).map(l => B.esc(nomeSala(l)) + ' ' + B.num(t.porSala.get(l.id))).join(' · ')}</td>`}</tr>`).join('')}</tbody>
-    </table></div>` : '<p class="muted">Os itens aparecem quando as salas tiverem telas com medida.</p>';
+    </table></div>` : '<p class="muted">Os itens aparecem quando as salas tiverem painéis com medida.</p>';
 
   const pode = ctx.pode('listas');
   return `
@@ -96,12 +96,57 @@ export function ligar(el, ctx, [grupo]) {
   el.querySelector('.nova-sala').onclick = () => novaSala(ctx, grupo);
 }
 
-/* Nova sala no evento: copia os dados do evento e abre a sala para pôr as telas */
-export async function novaSala(ctx, grupo, { nome } = {}) {
+/* Barra das salas, no topo da lista e do projeto de cada sala: ver as salas do evento, trocar de sala e pôr
+ * outra sala / local / ambiente. Numa lista sem evento, o botão "Outra sala / local" já transforma ela num evento. */
+export function barraSalas(ctx, lista, destino = 'lista') {
+  const { B, M } = ctx;
+  const pode = ctx.pode('listas') && lista.status !== 'cancelada';
+  const np = l => { const k = (l.telas || []).length; return k + (k === 1 ? ' painel' : ' painéis'); };
+  if (!lista.grupo) {
+    return `<div class="card salas-bar"><div class="linha-flex" style="gap:10px;flex-wrap:wrap">
+      <span class="cresce"><span class="sala-tag">SALA</span><b>${B.esc(lista.sala || 'Sala sem nome')}</b> <span class="peq mut2">· ${np(lista)}</span></span>
+      ${pode ? `<button class="btn sm add-sala">${B.ico('add')} Outra sala / local</button>` : ''}</div>
+      ${pode ? '<p class="dica" style="margin:6px 0 0">O evento tem mais de uma sala, ambiente ou hotel? Ponha outra sala: cada uma fica com os seus painéis e a sua lista (separa e carrega à parte), e o evento soma tudo.</p>' : ''}</div>`;
+  }
+  const salas = M.salasDoEvento(ctx.est.listas, lista.grupo);
+  return `<div class="card salas-bar"><h2>Salas do evento <span class="conta">${salas.length}</span><span class="dir"><button class="btn sm" data-ir="evento/${B.esc(lista.grupo)}">Ver o evento (total)</button></span></h2>
+    <div class="chips">${salas.map(l => `<button class="chip ${l.id === lista.id ? 'on' : ''}" ${l.id === lista.id ? '' : `data-ir="${destino}/${B.esc(l.id)}"`} title="${B.esc(np(l))}">${B.esc(l.sala || 'Sem nome')} <span class="mut2">${(l.telas || []).length}</span></button>`).join('')}
+      ${pode ? `<button class="chip add-sala">+ Sala / local</button>` : ''}</div></div>`;
+}
+export function ligarBarraSalas(el, ctx, lista, destino = 'lista') {
+  el.querySelectorAll('.salas-bar .add-sala').forEach(b => { b.onclick = () => adicionarSala(ctx, lista, destino); });
+}
+/* Outra sala: numa lista solta, ela vira um evento (esta sala + a nova); num evento, só cria a sala nova */
+export async function adicionarSala(ctx, lista, destino = 'lista') {
+  const { B } = ctx;
+  if (lista.grupo) return novaSala(ctx, lista.grupo, { abrir: destino });
+  const res = await B.modal({
+    titulo: 'Outra sala / local',
+    corpo: `<p class="dica" style="margin-top:0">A lista vira um <b>evento com salas</b>. Cada sala tem os seus painéis e a sua lista — separa, confere, carrega e volta à parte — e o evento mostra o total.</p>
+      <label class="campo"><span>Nome desta sala (fica com os painéis de agora)</span><input class="f-esta" value="${B.esc(lista.sala || '')}" placeholder="Ex.: Plenária"></label>
+      <label class="campo" style="margin-top:10px"><span>Nome da nova sala / local</span><input class="f-nova" placeholder="Ex.: Foyer, Sala 2, Hotel B — Ballroom" autofocus></label>`,
+    botoes: [{ txt: 'Cancelar', valor: null }, {
+      txt: 'Criar a sala', cls: 'pri',
+      validar: el => {
+        for (const s of ['.f-esta', '.f-nova']) { const i = el.querySelector(s); if (!i.value.trim()) { i.classList.add('erro'); i.focus(); return false; } }
+        return true;
+      },
+      valor: el => ({ esta: el.querySelector('.f-esta').value.trim(), nova: el.querySelector('.f-nova').value.trim() })
+    }]
+  });
+  if (!res) return null;
+  Object.assign(lista, { grupo: ctx.novoId(), sala: res.esta, ordem_sala: 0 });
+  await ctx.D.salvar('listas', lista, { silencioso: true });
+  await ctx.D.registrar('lista_sala', `transformou ${B.nomeLista(lista)} num evento com salas`, lista.id);
+  return novaSala(ctx, lista.grupo, { nome: res.nova, abrir: destino });
+}
+
+/* Nova sala no evento: copia os dados do evento e abre a sala para pôr os painéis */
+export async function novaSala(ctx, grupo, { nome, abrir = 'lista' } = {}) {
   const { B, M } = ctx;
   const salas = M.salasDoEvento(ctx.est.listas, grupo);
   const l0 = salas[0];
-  const sala = nome || await B.pedirTexto('Nova sala / local', { rotulo: 'Nome da sala ou local', obrigatorio: true, dica: 'Ex.: Foyer, Ballroom 2, Hotel B — Plenária. O que vai para lá é separado e carregado à parte.' });
+  const sala = nome || await B.pedirTexto('Nova sala / local', { rotulo: 'Nome da sala, ambiente ou local', obrigatorio: true, dica: 'Ex.: Foyer, Ballroom 2, Hotel B — Plenária. Cada sala tem os seus painéis; o que vai para lá é separado e carregado à parte.' });
   if (!sala) return null;
   const lista = {
     id: ctx.novoId(), grupo, sala: sala.trim(), ordem_sala: Math.max(-1, ...salas.map(l => l.ordem_sala ?? -1)) + 1,
@@ -111,6 +156,6 @@ export async function novaSala(ctx, grupo, { nome } = {}) {
   };
   await ctx.D.salvar('listas', lista);
   await ctx.D.registrar('lista_criada', `criou a sala ${lista.sala} no evento ${lista.evento || ''}`, lista.id);
-  ctx.ir('lista/' + lista.id);
+  ctx.ir((abrir === 'projeto' ? 'projeto/' : 'lista/') + lista.id);
   return lista;
 }

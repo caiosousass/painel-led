@@ -28,7 +28,7 @@ function htmlRomaneio(ctx, lista, { retorno } = {}) {
   const telas = (lista.telas || []).map(t => {
     const c = cat.get(t.painel);
     const g = c && c.painel ? M.geometria(t, c.painel) : null;
-    return `${B.esc(t.nome || 'Tela')}: ${c ? B.esc(c.nome.replace('Case de Led ', '')) : '?'}${g && g.gabinetes ? ` — ${g.largura_m ? B.num(g.largura_m) + ' × ' + B.num(g.altura_m) + ' m, ' : ''}${g.gabinetes} gab.` : ''}`;
+    return `${B.esc(t.nome || 'Painel')}: ${c ? B.esc(c.nome.replace('Case de Led ', '')) : '?'}${g && g.gabinetes ? ` — ${g.largura_m ? B.num(g.largura_m) + ' × ' + B.num(g.altura_m) + ' m, ' : ''}${g.gabinetes} gab.` : ''}`;
   }).join(' · ');
   let grupoAtual = null;
   const corpo = linhas.map(l => {
@@ -50,7 +50,7 @@ function htmlRomaneio(ctx, lista, { retorno } = {}) {
     <div class="meta">
       <div><b>Cliente:</b> ${B.esc(lista.cliente || '—')}</div><div><b>Local:</b> ${B.esc(lista.local || '—')}</div>
       <div><b>Ida:</b> ${B.dataBR(lista.ida, true)} &nbsp; <b>Volta:</b> ${B.dataBR(lista.volta, true)}</div>
-      <div style="grid-column:1/-1"><b>Telas:</b> ${telas || '—'}</div>
+      <div style="grid-column:1/-1"><b>Painéis:</b> ${telas || '—'}</div>
       <div><b>Cases de LED:</b> ${B.num(tot.cases_led)}</div><div><b>Peso dos painéis:</b> ${B.num(tot.peso_painel_kg, 1)} kg</div>
       <div><b>Potência:</b> ${B.num(tot.potencia_max_w / 1000, 1)} kW máx</div>
       ${lista.obs ? `<div style="grid-column:1/-1"><b>Obs.:</b> ${B.esc(lista.obs)}</div>` : ''}

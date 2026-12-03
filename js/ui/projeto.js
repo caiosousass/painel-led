@@ -39,7 +39,7 @@ function dadosDaListaMaterial(ctx, lista) {
   }
   const telasTxt = (lista.telas || []).map(t => {
     const c = cat.get(t.painel), g = c && c.painel ? M.geometria(t, c.painel) : null;
-    return `${t.nome || 'Tela'}: ${c ? c.nome.replace('Case de Led ', '') : '?'}${g && g.gabinetes ? ` — ${g.largura_m ? B.num(g.largura_m) + ' × ' + B.num(g.altura_m) + ' m, ' : ''}${g.gabinetes} gab.` : ''}`;
+    return `${t.nome || 'Painel'}: ${c ? c.nome.replace('Case de Led ', '') : '?'}${g && g.gabinetes ? ` — ${g.largura_m ? B.num(g.largura_m) + ' × ' + B.num(g.altura_m) + ' m, ' : ''}${g.gabinetes} gab.` : ''}`;
   }).join(' · ');
   const nItens = linhas.length;
   return {
@@ -101,7 +101,7 @@ async function exportarProjetoDe(ctx, listas, partesNome) {
   try { imagens.logo = await carregarImagem('logo.png', 1000); } catch (e) { /* sai sem logo */ }
   const hoje = ctx.hoje();
   const contas = listas.map(l => folhasDaLista(ctx, l, { hoje, semListas: true }).filter(f => f.tipo !== 'titulo').length);   // a folha de título não conta
-  if (!contas.reduce((a, b) => a + b, 0)) throw new Error('Nenhuma tela com painel e medida (L × A) para desenhar.');
+  if (!contas.reduce((a, b) => a + b, 0)) throw new Error('Nenhum painel com modelo e medida (L × A) para desenhar.');
   const comLista = listas.filter(listaNoPdf), contasL = comLista.map(l => folhasDaListaMaterial(ctx, l, { hoje }).length);
   const total = contas.reduce((a, b) => a + b, 0) + contasL.reduce((a, b) => a + b, 0);
   const folhas = [];

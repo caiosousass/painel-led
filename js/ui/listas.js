@@ -44,7 +44,7 @@ export function cartaoLista(ctx, l, { soSala } = {}) {
   return `<div class="lcard" data-lista="${B.esc(l.id)}" role="button" tabindex="0">
     <div class="l1">${l.fixada ? `<span class="lcard-fixa" title="Fixada no topo">${B.ico('fixar')}</span>` : ''}<b>${B.esc(titulo)}</b>${B.pillStatus(l.status)}<button class="icon-btn sm lcard-mais" data-mais="${B.esc(l.id)}" title="Mais ações" aria-label="Mais ações">${B.ico('mais')}</button></div>
     <div class="l2"><span>${l.os ? 'OS ' + B.esc(l.os) : 'sem OS'}</span><span>${quando}${dias != null && dias >= 0 && dias <= 7 && !['retornada', 'em_evento', 'cancelada'].includes(l.status) ? ' · <b class="' + (dias <= 1 ? 'vermelho' : 'amarelo') + '">' + B.emDias(dias) + '</b>' : ''}</span>
-      <span>${(l.telas || []).length} tela${(l.telas || []).length === 1 ? '' : 's'}${gab ? ' · ' + gab + ' gab' : ''}</span></div>
+      <span>${(l.telas || []).length} pain${(l.telas || []).length === 1 ? 'el' : 'éis'}${gab ? ' · ' + gab + ' gab' : ''}</span></div>
     ${telasTxt || extra ? `<div class="l4">${telasTxt ? `<span>${B.esc(telasTxt)}</span>` : ''}${extra ? `<span class="mut2">${extra}</span>` : ''}</div>` : ''}
     <div class="l3">${rodape}<span class="lcard-acoes">${(l.telas || []).length ? `<button class="btn sm lcard-proj" data-proj="${B.esc(l.id)}">${B.ico('painel')} Projeto</button>` : ''}</span></div>
   </div>`;
@@ -160,7 +160,7 @@ async function duplicarAnterior(ctx) {
   if (!ls.length) return B.toast('Ainda não há lista para duplicar.');
   const id = await B.modal({
     titulo: 'Duplicar qual lista?',
-    corpo: `<p class="dica">Copia as telas e os itens (com as suas edições). Separação e retorno começam zerados.</p>
+    corpo: `<p class="dica">Copia os painéis e os itens (com as suas edições). Separação e retorno começam zerados.</p>
       <div class="lista-escolha">${ls.map(l => `<button class="escolha" data-id="${B.esc(l.id)}"><b>${B.esc(B.nomeLista(l))}</b><small>${l.os ? 'OS ' + B.esc(l.os) + ' · ' : ''}${l.ida ? B.dataBR(l.ida, true) : 'sem data'} · ${(l.telas || []).length} tela(s)</small></button>`).join('')}</div>`,
     botoes: [{ txt: 'Cancelar', valor: null }],
     aoAbrir: (el, fechar) => el.querySelectorAll('[data-id]').forEach(b => { b.onclick = () => fechar(b.dataset.id); })
@@ -268,7 +268,7 @@ async function importarOS(ctx, arquivo, { abasEscolhidas, abasLidas } = {}) {
         const marcadas = [...el.querySelectorAll('.tela[data-i]')].filter(d => d.querySelector('.f-usa').checked);
         const semPainel = marcadas.filter(d => !d.querySelector('.f-painel').value);
         semPainel.forEach(d => d.querySelector('.f-painel').classList.add('erro'));
-        if (semPainel.length) { semPainel[0].scrollIntoView({ block: 'center', behavior: 'smooth' }); B.toast('Escolha o painel das telas marcadas (ou desmarque).'); return false; }
+        if (semPainel.length) { semPainel[0].scrollIntoView({ block: 'center', behavior: 'smooth' }); B.toast('Escolha o modelo dos painéis marcados (ou desmarque).'); return false; }
         const semPalco = marcadas.filter(d => { const h = B.lerNum(d.querySelector('.f-palco-alt').value); return d.querySelector('.f-mont').value.startsWith('palco') && !(h > 0 && h < 10); });
         semPalco.forEach(d => d.querySelector('.f-palco-alt').classList.add('erro'));
         if (semPalco.length) { semPalco[0].scrollIntoView({ block: 'center', behavior: 'smooth' }); B.toast('Informe a altura do palco (ex.: 0,60).'); return false; }
@@ -317,7 +317,7 @@ async function importarOS(ctx, arquivo, { abasEscolhidas, abasLidas } = {}) {
   // evento: uma lista por sala que tem tela marcada; outros itens e painéis de fora vão para a sala deles
   // (ou para a primeira sala, com o nome da sala de origem, quando a sala deles não virou lista)
   const comTela = salasOS.filter(sala => escolhidas.some(e => (e.t.sala || '') === sala));
-  if (!comTela.length) return B.toast('Marque ao menos uma tela.');
+  if (!comTela.length) return B.toast('Marque ao menos um painel.');
   const grupo = ctx.novoId();
   const mesma = (a, b) => normSala(a) === normSala(b);
   const listas = comTela.map((sala, k) => ({

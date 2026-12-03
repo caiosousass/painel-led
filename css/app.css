@@ -544,3 +544,7 @@ body.cheio-mt .mt-quadro{max-height:calc(100vh - 150px)}
 .mn-dia.falta{background:rgba(208,59,59,.16);border-color:rgba(208,59,59,.55);color:var(--txt);font-weight:700}
 .mn-dia.fut{opacity:.45}
 .stat .sub.verde{color:#16a34a}.stat .sub.vermelho{color:#dc2626}
+
+/* barra das salas (lista e projeto da sala) */
+.salas-bar .chip .mut2{font-weight:600;margin-left:3px}
+.salas-bar .chip.add-sala{color:var(--acc);border-style:dashed}

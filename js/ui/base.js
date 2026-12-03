@@ -62,7 +62,7 @@ export const BASE_NOME = {
   m2: 'm²', circuitos: 'circuitos', portas: 'portas de dados', apoios: 'apoios de mão francesa', mf_192: 'peças de 1,92 (pelos apoios)',
   mf_144: 'peças de 1,44 (pelos apoios)', mf_096: 'peças de 0,96 (pelos apoios)', pesos: 'pesos (1 por metro, por fileira)',
   mf_segunda_linha: 'fileiras com segunda linha', tela: 'tela', lista: 'lista',
-  gabinetes_chao: 'gabinetes no chão', telas: 'telas', telas_chao: 'telas no chão',
+  gabinetes_chao: 'gabinetes no chão', telas: 'painéis', telas_chao: 'painéis no chão',
   // do projeto (da tela ou da sala inteira)
   circuitos_projeto: 'circuitos do projeto', cabos_dados: 'cabos de dados do projeto', reguas: 'réguas do projeto',
   racks: 'racks do projeto', racks_5: 'racks de 5 saídas', racks_9: 'racks de 9 saídas', racks_12: 'racks de 12 saídas',
@@ -115,7 +115,7 @@ export function fraseOrigem(o, catIdx) {
 }
 
 export function fraseRegra(r, catIdx) {
-  const alvo = r.item === '@painel' ? 'Case do painel da tela' : (catIdx.get(r.item) || { nome: r.item }).nome;
+  const alvo = r.item === '@painel' ? 'Case do próprio painel' : (catIdx.get(r.item) || { nome: r.item }).nome;
   let t = `${nomeBase(r.base, catIdx)} ${fatorTexto(r.fator)}`;
   if (+r.reserva) t += ` + ${num(r.reserva * 100)}%`;
   if (+r.adicional) t += (r.adicional > 0 ? ' + ' : ' − ') + num(Math.abs(r.adicional));

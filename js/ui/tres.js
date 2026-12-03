@@ -50,9 +50,9 @@ function texturaCabeamento(pl, nome) {
 export function cenaDaTela(ctx, tela) {
   const { M } = ctx;
   const item = ctx.item(tela.painel);
-  if (!item || !item.painel) return { erro: 'Escolha o painel da tela.' };
+  if (!item || !item.painel) return { erro: 'Escolha o modelo do painel.' };
   const pl = M.planoProjeto(tela, item.painel);
-  if (!pl) return { erro: 'O 3D precisa da largura × altura (ou colunas × linhas) da tela.' };
+  if (!pl) return { erro: 'O 3D precisa da largura × altura (ou colunas × linhas) do painel.' };
   const est = M.estruturaTela(tela, item.painel);
   const pal = tela.palco || {};
   const sobre = !!pal.sobre && +pal.altura_m > 0 && (tela.montagem || 'chao') === 'chao';
@@ -90,7 +90,7 @@ export async function abrir3D(ctx, lista, tela) {
   const fundo = document.createElement('div');
   fundo.className = 'tres-tela';
   fundo.innerHTML = `<div class="tres-barra">
-      <div class="cresce"><b>${B.esc(tela.nome || 'Tela')}</b> <span class="peq">${B.esc(B.nomeLista(lista))}</span><div class="peq tres-resumo">${B.esc(resumo)}</div></div>
+      <div class="cresce"><b>${B.esc(tela.nome || 'Painel')}</b> <span class="peq">${B.esc(B.nomeLista(lista))}</span><div class="peq tres-resumo">${B.esc(resumo)}</div></div>
       <div class="abas tres-vistas">${[['', 'Livre'], ['frente', 'Frente'], ['tras', 'Trás'], ['esq', 'Lado'], ['topo', 'Topo']].map(([v, t]) => `<button data-v="${v}">${t}</button>`).join('')}</div>
       <button class="btn sm tres-cotas">Medidas</button>
       ${AR.temAR && AR.temAR() ? '<button class="btn sm tres-ar">Ver no espaço (AR)</button>' : ''}

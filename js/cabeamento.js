@@ -627,7 +627,7 @@ function gradeTecnica(P, g, modo, ondeLiga, alvos) {
     const rr = Math.max(0.55, m * 0.13);
     const ini = String(gp.n), fim = sinal && g.it.cfg && g.it.cfg.backup ? gp.n + 'B' : '';
     bolinha(P, pts[0][0], pts[0][1], rr, '#16a34a', '#14532d', ini);
-    if (sinal && alvos) alvos.push({ tipo: 'porta', chave: chaveCircuito(g.it, gp.n), nome: 'Cabo ' + gp.n + ' · ' + (g.it.nome || 'Tela'), x: pts[0][0] - rr * 1.4, y: pts[0][1] - rr * 1.4, w: rr * 2.8, h: rr * 2.8, redondo: true });
+    if (sinal && alvos) alvos.push({ tipo: 'porta', chave: chaveCircuito(g.it, gp.n), nome: 'Cabo ' + gp.n + ' · ' + (g.it.nome || 'Painel'), x: pts[0][0] - rr * 1.4, y: pts[0][1] - rr * 1.4, w: rr * 2.8, h: rr * 2.8, redondo: true });
     bolinha(P, pts[pts.length - 1][0], pts[pts.length - 1][1], rr, '#dc2626', '#7f1d1d', fim);
   }
   P.push({ t: 'rect', x: g.x0, y: g.y0, w: g.w, h: g.h, stroke: '#64748b', sw: 0.2 });
@@ -975,12 +975,12 @@ function salaTecnica(P, ps, area, modo, k, alvos = []) {
   for (const c of (ps.processamento && ps.processamento.ctrls) || []) c.saidas.forEach((p, k) => { if (p) ondeLiga.set(p.ti + ':' + p.n, { c: c.n, p: k + 1 }); });
   for (const g of geo) {
     const idT = g.it.tela && g.it.tela.id;
-    alvos.push({ tipo: 'tela', chave: 'tela:' + idT, nome: g.it.nome || 'Tela', x: g.x0, y: g.y0, w: g.w, h: g.h });
+    alvos.push({ tipo: 'tela', chave: 'tela:' + idT, nome: g.it.nome || 'Painel', x: g.x0, y: g.y0, w: g.w, h: g.h });
     gradeTecnica(P, g, modo, ondeLiga, alvos);
     if (geo.length > 1) {
-      const pad = `${g.it.nome || 'Tela'} · ${n2t(g.pl.largura_m)} x ${n2t(g.pl.altura_m)} m`, txt = corta(textoDe(ps, 'tela:' + idT, pad), Math.max(g.w * 1.2, 24 * k), 6.5 * k, true);
+      const pad = `${g.it.nome || 'Painel'} · ${n2t(g.pl.largura_m)} x ${n2t(g.pl.altura_m)} m`, txt = corta(textoDe(ps, 'tela:' + idT, pad), Math.max(g.w * 1.2, 24 * k), 6.5 * k, true);
       P.push({ t: 'text', id: 'txt:tela:' + idT, x: g.xm, y: g.y0 - 1.6 * k, txt, size: 6.5 * k, bold: true, align: 'center', color: '#111827' });
-      alvoTexto(alvos, ps, 'tela:' + idT, 'Nome da tela na folha', pad, g.xm, g.y0 - 1.6 * k, 6.5 * k, true, 'center');
+      alvoTexto(alvos, ps, 'tela:' + idT, 'Nome do painel na folha', pad, g.xm, g.y0 - 1.6 * k, 6.5 * k, true, 'center');
     }
   }
   const xMin = area.x, xMax = area.x + area.w, xMeio = (xMin + xMax) / 2;
@@ -1093,7 +1093,7 @@ function salaTecnica(P, ps, area, modo, k, alvos = []) {
       const c = cc, ct = cc.c, nome = (CONTROLADORAS[ct.tipo] || {}).nome || 'Controladora';
       // legenda: saída da controladora → tela e nº do cabo (a bolinha). Tudo de uma tela, em sequência:
       // "P1–P4: Central cabos 5–8"; misturado: "P1: Lateral 1 · P2: Central 3"
-      const nomeT = ti => (ps.telas[ti] && ps.telas[ti].nome) || 'Tela';
+      const nomeT = ti => (ps.telas[ti] && ps.telas[ti].nome) || 'Painel';
       const ligs = ct.saidas.map((p, i) => (p ? { i, p } : null)).filter(Boolean);
       const seguidos = ligs.length > 1 && ligs.every((x, j) => x.p.ti === ligs[0].p.ti && x.i === ligs[0].i + j && x.p.n === ligs[0].p.n + j);
       const ult = ligs[ligs.length - 1];
@@ -1271,7 +1271,7 @@ export function folhaTecnica(ps, modo, meta, { numero, total, razaoLogo, formato
   const subPad = descricaoDasTelas(ps, sala), sub = textoDe(ps, 'subtitulo', subPad);
   if (sub) {
     P.push({ t: 'text', id: 'txt:subtitulo', x: MG + 4 * U, y: MG + 9.8 * U, txt: corta(sub, PW - 2 * MG - 8 * U, 7 * U), size: 7 * U, color: '#787878' });
-    alvoTexto(alvos, ps, 'subtitulo', 'Descrição das telas', subPad, MG + 4 * U, MG + 9.8 * U, 7 * U, false);
+    alvoTexto(alvos, ps, 'subtitulo', 'Descrição dos painéis', subPad, MG + 4 * U, MG + 9.8 * U, 7 * U, false);
   }
   const area = { x: MG + 6 * U, y: MG + 13 * U, w: PW - 2 * MG - 12 * U, h: Q.drawBottom - (MG + 13 * U) };
   const esc = salaTecnica(P, ps, area, modo, U, alvos);
@@ -1284,7 +1284,7 @@ export function folhaTecnica(ps, modo, meta, { numero, total, razaoLogo, formato
   const pxW = its.reduce((a, it) => a + it.pl.colunas * it.pl.px_l, 0), pxH = Math.max(0, ...its.map(it => it.pl.linhas * it.pl.px_a));
   const modelos = [...new Set(ps.telas.map(it => it.painel.modelo).filter(Boolean))];
   const pitch = g0 && g0.pl.px_l ? (g0.pl.largura_m / g0.pl.colunas) * 1000 / g0.pl.px_l : 0;
-  const dimensao = its.length === 1 ? `${fmtNum(g0.pl.largura_m, 2)} × ${fmtNum(g0.pl.altura_m, 2)} m` : its.length ? `${its.length} telas` : '—';
+  const dimensao = its.length === 1 ? `${fmtNum(g0.pl.largura_m, 2)} × ${fmtNum(g0.pl.altura_m, 2)} m` : its.length ? `${its.length} painéis` : '—';
   const escala = esc > 0 ? '1:' + fmtNum(Math.round(1000 / esc)) : '—';
   const kw = w => fmtNum(w / 1000, 2) + ' kW';
   const fisico = [['Gabinetes', fmtNum(tot.gab) + ' un'], ['Cases', fmtNum(tot.cases) + ' un'], ['Peso total', fmtNum(tot.kg, 1) + ' kg'], ['Consumo médio', kw(tot.med)], ['Consumo máximo', kw(tot.max)]];
