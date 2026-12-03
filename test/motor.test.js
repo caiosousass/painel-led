@@ -488,6 +488,22 @@ test('evento com salas: ordem das salas, total por item, status e mover telas', 
   assert.equal(d.lista.grupo, null);
 });
 
+test('nome dos arquivos: "<tipo> Painel de LED - OS - evento - local", sem a sala', () => {
+  const ev = { os: '33333', evento: 'Congresso nacional de comunicação', local: 'Hotel Grand Hyatt' };
+  assert.equal(M.nomeArquivo('Projeto', ev), 'Projeto Painel de LED - 33333 - Congresso nacional de comunicação - Hotel Grand Hyatt');
+  assert.equal(M.nomeArquivo('Lista', ev), 'Lista Painel de LED - 33333 - Congresso nacional de comunicação - Hotel Grand Hyatt');
+  assert.equal(M.nomeArquivo('Retorno', ev), 'Retorno Painel de LED - 33333 - Congresso nacional de comunicação - Hotel Grand Hyatt');
+  // o que faltar sai; caracteres que o Windows não aceita e espaços sobrando também
+  assert.equal(M.nomeArquivo('Projeto', { evento: 'Show', local: '' }), 'Projeto Painel de LED - Show');
+  assert.equal(M.nomeArquivo('Lista', { os: ' 1 2 ', evento: 'A/B: "Teste"?', local: 'Sala\n<Nobre>' }), 'Lista Painel de LED - 1 2 - AB Teste - Sala Nobre');
+  assert.equal(M.nomeArquivo('Lista', null), 'Lista Painel de LED');
+  // é o nome do evento: a sala nunca entra (o PDF já traz todas as salas dentro)
+  const plen = { ...ev, id: 'p', grupo: 'g', sala: 'Plenária', status: 'rascunho' };
+  assert.equal(M.nomeArquivo('Projeto', plen), 'Projeto Painel de LED - 33333 - Congresso nacional de comunicação - Hotel Grand Hyatt');
+  assert.equal(M.nomeArquivo('Lista', plen), 'Lista Painel de LED - 33333 - Congresso nacional de comunicação - Hotel Grand Hyatt');
+  assert.ok(M.nomeArquivo('Projeto', { evento: 'x'.repeat(400) }).length <= 180);
+});
+
 test('P1.9 NT V2: chapinha do NT + parafuso do V10, jumper de 1 m; porta "cheia" quebra coluna (10 placas por porta)', () => {
   const cat = catalogoInicial(), idx = M.indexar(cat);
   assert.equal(idx.get('led-p19').qtd, 30);

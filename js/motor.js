@@ -1172,6 +1172,16 @@ export function salasDoEvento(listas, grupo) {
     .sort((a, b) => (a.ordem_sala ?? 999) - (b.ordem_sala ?? 999) || String(a.criada_em || '').localeCompare(String(b.criada_em || '')) || String(a.sala || '').localeCompare(String(b.sala || '')));
 }
 
+/* Nome dos arquivos exportados, no padrão da equipe: "<tipo> Painel de LED - <OS> - <evento> - <local>"
+ * (tipo = Projeto | Lista | Retorno); o que faltar sai do nome. É o nome do evento, nunca o da sala (o PDF do
+ * evento já traz todas as salas dentro). Sem os caracteres que o Windows não aceita em nome de arquivo. */
+export function nomeArquivo(tipo, lista) {
+  const l = lista || {};
+  return [tipo + ' Painel de LED', l.os, l.evento, l.local]
+    .map(s => String(s || '').replace(/[\\/:*?"<>|]/g, '').replace(/\s+/g, ' ').trim())
+    .filter(Boolean).join(' - ').slice(0, 180).trim();
+}
+
 /* Quanto o evento inteiro leva de cada item, e quanto vai para cada sala (canceladas não contam) */
 export function totaisEvento(salas, linhas) {
   const ids = new Set(salas.filter(l => l.status !== 'cancelada').map(l => l.id));

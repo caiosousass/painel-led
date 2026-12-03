@@ -85,17 +85,17 @@ async function carregarImagem(url, largMax) {
   return { data: cv.toDataURL('image/png'), w: cv.width, h: cv.height };
 }
 
+/* O arquivo: "Projeto Painel de LED - <OS> - <evento> - <local>" (o nome do evento, sem a sala) */
 export async function exportarProjeto(ctx, lista) {
-  return exportarProjetoDe(ctx, [lista], ['Projeto', lista.os, lista.evento, lista.sala]);
+  return exportarProjetoDe(ctx, [lista], ctx.M.nomeArquivo('Projeto', lista));
 }
 
 /* Evento com várias salas: um PDF só, as salas em sequência e a numeração das folhas corrida */
 export async function exportarProjetoEvento(ctx, listas) {
-  const l0 = listas[0] || {};
-  return exportarProjetoDe(ctx, listas, ['Projeto', l0.os, l0.evento]);
+  return exportarProjetoDe(ctx, listas, ctx.M.nomeArquivo('Projeto', listas[0]));
 }
 
-async function exportarProjetoDe(ctx, listas, partesNome) {
+async function exportarProjetoDe(ctx, listas, nome) {
   if (!window.jspdf) await carregarScript('vendor/jspdf.umd.min.js');
   const imagens = {};
   try { imagens.logo = await carregarImagem('logo.png', 1000); } catch (e) { /* sai sem logo */ }
@@ -117,7 +117,6 @@ async function exportarProjetoDe(ctx, listas, partesNome) {
     if (i) doc.addPage([f.formato.w, f.formato.h], 'landscape');
     Cab.pdf(doc, f, imagens);
   });
-  const nome = partesNome.filter(Boolean).join(' - ').replace(/[\\/:*?"<>|]/g, '');
   doc.save(nome + '.pdf');
   return folhas.length;
 }

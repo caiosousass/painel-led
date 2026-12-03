@@ -1,21 +1,31 @@
 /* Impressão (ou "Salvar como PDF" do navegador): romaneio com colunas em branco para conferência
  * à caneta, cabeçalho do evento e linhas de assinatura — não é print de tela. */
 
+/* O nome do PDF ("Salvar como PDF" do navegador) é o título da página: "Lista Painel de LED - <OS> - <evento> -
+ * <local>" (o nome do evento, sem a sala; "Retorno Painel de LED - …" na folha do retorno) */
 export function imprimirLista(ctx, lista, { retorno } = {}) {
-  imprimir(htmlRomaneio(ctx, lista, { retorno }));
+  imprimir(htmlRomaneio(ctx, lista, { retorno }), ctx.M.nomeArquivo(retorno ? 'Retorno' : 'Lista', lista));
 }
 
 /* Evento com várias salas: um romaneio por sala, cada um na sua página (cada sala é carregada à parte) */
 export function imprimirEvento(ctx, listas) {
-  imprimir(listas.map((l, i) => (i ? '<div class="quebra-pag"></div>' : '') + htmlRomaneio(ctx, l)).join(''));
+  imprimir(listas.map((l, i) => (i ? '<div class="quebra-pag"></div>' : '') + htmlRomaneio(ctx, l)).join(''), ctx.M.nomeArquivo('Lista', listas[0]));
 }
 
-function imprimir(html) {
+let tituloApp = null;   // "Painel de LED · Projetech": volta depois da impressão
+function imprimir(html, titulo) {
   const el = document.getElementById('impressao');
   el.innerHTML = html;
   const imgs = [...el.querySelectorAll('img')].filter(i => !i.complete);
   let falta = imgs.length;
-  const ir = () => window.print();
+  const ir = () => {
+    if (tituloApp == null) tituloApp = document.title;
+    if (titulo) {
+      document.title = titulo;
+      window.addEventListener('afterprint', () => { document.title = tituloApp; }, { once: true });
+    }
+    window.print();
+  };
   if (!falta) return ir();
   imgs.forEach(i => { i.onload = i.onerror = () => { if (!--falta) ir(); }; });
 }

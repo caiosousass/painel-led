@@ -127,6 +127,12 @@ O projeto técnico de cabeamento sai **daqui** (Projeto da sala → *Exportar PD
 botão da sala diz *PDF desta sala* e o **PDF de todas as salas** (na barra *Salas do evento* e na tela do evento)
 junta tudo num arquivo só: cada sala começa com a sua **folha de título** (desliga em *Folha de título*, por
 sala), depois as folhas técnicas dela; a numeração é corrida e as listas de material vêm no fim.
+
+**Nome dos arquivos** (o padrão da equipe, sempre o nome do evento — nunca o da sala, porque o PDF já traz as
+salas dentro): `Projeto Painel de LED - <OS> - <evento> - <local>` no projeto, `Lista Painel de LED - …` na lista
+impressa ("Salvar como PDF" do navegador: o app põe esse nome no título da página na hora de imprimir) e
+`Retorno Painel de LED - …` na folha do retorno. O que estiver vazio sai do nome.
+
 A sala inteira numa folha 16:9, com o nome da sala, as telas e as medidas no alto e o carimbo da Projetech (nome do
 projeto, local, tipo de projeto, engenheiro(a) responsável, data, escala, OS, cliente e número da folha).
 
@@ -297,4 +303,4 @@ banco de verdade — exclusão vira marcação, para todos os aparelhos ficarem 
 | `js/ui/*.js` | as telas |
 | `js/permissoes.js` | quem pode o quê (módulos, níveis, modelos prontos) — o banco usa a mesma tabela |
 | `supabase-led.sql` | banco, permissões por pessoa (RLS), tempo real e o administrador |
-| `test/` | `node --test` dentro de `led/` — 82 testes (perdas, cabeamento, portas à mão, energia, processamento e projeto técnico, critérios de aceite, Honda 6 × 3,5 m, Syngenta, Borges e Costa, sincronização offline) |
+| `test/` | `node --test` dentro de `led/` — 83 testes (perdas, cabeamento, portas à mão, energia, processamento e projeto técnico, critérios de aceite, Honda 6 × 3,5 m, Syngenta, Borges e Costa, sincronização offline) |
