@@ -39,6 +39,16 @@ export const CONTROLADORAS = {
   'cvt10': { nome: 'CVT10', portas: 10, px: 6500000, fibra: true },
   'cvt4k-s': { nome: 'CVT4K-S', portas: 16, px: 8847360, fibra: true }
 };
+/* Como a equipe chama cada aparelho, numerado por família dentro da sala: Sending card 1, 2… (MCTRL660);
+ * Taurus 1, 2…; CVT 1, 2…. As saídas de cada um são sempre 1 a 4 (1 a 10 na CVT10…). */
+export const FAMILIA_CTRL = { 'send-660': 'Sending card', 'taurus-tb60': 'Taurus', 'taurus-tb1': 'Taurus', 'cvt10': 'CVT', 'cvt4k-s': 'CVT' };
+export const nomeCtrl = c => (FAMILIA_CTRL[c.tipo] || 'Controladora') + ' ' + (c.nf || c.n);
+/* Cada porta de painel da sala → a sending card e a saída dela: "chave da porta" → { c, p } (p = 1…4) */
+export function saidasDaSala(ps) {
+  const m = new Map();
+  for (const c of (ps && ps.processamento && ps.processamento.ctrls) || []) c.saidas.forEach((q, k) => { if (q) m.set(q.chave, { c, p: k + 1 }); });
+  return m;
+}
 /* Da sala: racks repartidos na sala inteira ou por tela, a processadora e as folhas (auto | separadas | juntas) */
 export const SALA_PADRAO = { racks: 'sala', processadora: '', folhas: 'auto', folha: 'a3' };
 
@@ -469,8 +479,11 @@ export function planoSala(telas, sala) {
       cur.saidas.push(p); cur.px += p.px;
     }
   });
+  const porFamilia = {};
   ctrls.forEach((c, i) => {
     c.n = i + 1;
+    const fam = FAMILIA_CTRL[c.tipo] || c.tipo;
+    c.nf = porFamilia[fam] = (porFamilia[fam] || 0) + 1;
     const ps_ = c.saidas.filter(Boolean);
     c.px = ps_.reduce((s, p) => s + p.px, 0);
     c.usadas = ps_.length;
@@ -546,6 +559,8 @@ function espalhar(caixas, w, xMin, xMax) {
  * Calculator, igual (moldura, carimbo de dados | logo | identificação | folha; A3, 16:9 ou A4):
  *  - AC: cada circuito com a sua cor e o caminho do powercon; os circuitos descem até a régua
  *    Steck/Powercon (triângulo azul) e as réguas até o rack de energia da sala;
+ *  - AC: em cada gabinete, a etiqueta R (régua da sala) · CI (circuito, o nº da bolinha) · G (ordem do gabinete
+ *    no circuito) · W (consumo máximo dele);
  *  - Sinal: cada porta com a sua cor, a etiqueta Novastar (C · P · RV · A · WH) em cada gabinete; as portas
  *    de cada tela descem até a controladora dela e as controladoras até a processadora;
  *  - sala pequena (1 tela, 1 régua): uma folha só, "AC e Sinal", como o Foyer.
@@ -585,7 +600,7 @@ function bolinha(P, x, y, r, fill, stroke, txt) {
   P.push({ t: 'text', x, y: y + mm * 0.36, txt, size: mm / MM_PT, bold: true, align: 'center', color: '#ffffff' });
 }
 
-function gradeTecnica(P, g, modo, ondeLiga, alvos) {
+function gradeTecnica(P, g, modo, ondeLiga, alvos, ondeRegua) {
   const pl = g.pl, sinal = modo !== 'ac';
   const grupos = sinal ? pl.dados.portas : pl.energia.circuitos;
   const cor = new Map();
@@ -598,18 +613,30 @@ function gradeTecnica(P, g, modo, ondeLiga, alvos) {
   }
   // Com a etiqueta Novastar, as letras ficam em cima à esquerda do gabinete e o cabo (linha, setas e
   // bolinhas) corre no canto de baixo à direita: nada passa por cima das letras. Gabinete pequeno demais
-  // na folha (sem etiqueta) e AC: o cabo passa pelo meio.
-  const pt = m * 0.1 / MM_PT, etiqueta = sinal && pt >= 1.6;
+  // na folha (sem etiqueta): o cabo passa pelo meio. No AC é igual, com a etiqueta R · CI · G · W.
+  const pt = m * 0.1 / MM_PT, etiqueta = pt >= 1.6;
   const cx = etiqueta ? c => g.x0 + (c + 1) * cw - m * 0.18 : c => g.x0 + (c + 0.5) * cw;
   const cy = etiqueta ? r => g.y0 + (r + 1) * ch - m * 0.18 : r => g.y0 + (r + 0.5) * ch;
   g.cx = cx;   // a descida até a controladora sai do mesmo ponto
-  if (etiqueta) {
+  if (etiqueta && sinal) {
     // C = qual controladora da sala (MCTRL660 1, 2…) e P = a saída dela onde entra o cabo desta porta;
     // sem controladora (Nenhuma), C-1 e a ordem do cabo
     for (const p of pl.dados.portas) {
       const lg = (ondeLiga && ondeLiga.get(g.ti + ':' + p.n)) || { c: 1, p: p.n };
       p.caminho.forEach(([c, r], k) => {
         ['C-' + lg.c, 'P-' + lg.p, 'RV-' + (k + 1), 'A-0°', 'WH-' + pl.px_l + 'x' + pl.px_a]
+          .forEach((t, j) => P.push({ t: 'text', x: g.x0 + c * cw + m * 0.06, y: g.y0 + r * ch + m * (0.14 + j * 0.12), txt: t, size: pt, color: '#1f2937' }));
+      });
+    }
+  }
+  if (etiqueta && !sinal) {
+    // AC: R = a régua da sala onde o circuito liga (R1, R2… como no desenho), CI = o circuito (o nº da bolinha
+    // verde), G = a ordem do gabinete na corrente do powercon, W = o consumo máximo do gabinete
+    for (const ci of pl.energia.circuitos) {
+      const rg = ondeRegua && ondeRegua.get(g.ti + ':' + ci.n), wg = ci.gabinetes ? ci.w / ci.gabinetes : 0;
+      ci.caminho.forEach(([c, r], k) => {
+        ['R-' + (rg || '?'), 'CI-' + ci.n, 'G-' + (k + 1), wg ? 'W-' + Math.round(wg) : '']
+          .filter(Boolean)
           .forEach((t, j) => P.push({ t: 'text', x: g.x0 + c * cw + m * 0.06, y: g.y0 + r * ch + m * (0.14 + j * 0.12), txt: t, size: pt, color: '#1f2937' }));
       });
     }
@@ -622,10 +649,12 @@ function gradeTecnica(P, g, modo, ondeLiga, alvos) {
       const [ax, ay] = pts[k - 1], [bx, by] = pts[k], mx = (ax + bx) / 2, my = (ay + by) / 2, ang = Math.atan2(by - ay, bx - ax);
       P.push({ t: 'tri', fill: azul, pts: [[mx + Math.cos(ang) * tr, my + Math.sin(ang) * tr], [mx + Math.cos(ang + 2.5) * tr, my + Math.sin(ang + 2.5) * tr], [mx + Math.cos(ang - 2.5) * tr, my + Math.sin(ang - 2.5) * tr]] });
     }
-    // bolinhas com a ordem do cabo: verde = onde o cabo entra (1, 2…); vermelha = fim da corrente, onde entra
-    // o cabo da redundância (1B, 2B…) quando ela está ligada. No AC, a verde leva o número do circuito.
+    // bolinhas: verde = onde o cabo entra; vermelha = fim da corrente, onde entra o cabo da redundância (1B…)
+    // quando ela está ligada. No sinal o número é a saída da sending card (1–4, recomeça em cada uma); porta
+    // sem controladora fica com a ordem dela na tela. No AC, a verde leva o número do circuito.
     const rr = Math.max(0.55, m * 0.13);
-    const ini = String(gp.n), fim = sinal && g.it.cfg && g.it.cfg.backup ? gp.n + 'B' : '';
+    const lgB = sinal && ondeLiga && ondeLiga.get(g.ti + ':' + gp.n), nB = lgB ? lgB.p : gp.n;
+    const ini = String(nB), fim = sinal && g.it.cfg && g.it.cfg.backup ? nB + 'B' : '';
     bolinha(P, pts[0][0], pts[0][1], rr, '#16a34a', '#14532d', ini);
     if (sinal && alvos) alvos.push({ tipo: 'porta', chave: chaveCircuito(g.it, gp.n), nome: 'Cabo ' + gp.n + ' · ' + (g.it.nome || 'Painel'), x: pts[0][0] - rr * 1.4, y: pts[0][1] - rr * 1.4, w: rr * 2.8, h: rr * 2.8, redondo: true });
     bolinha(P, pts[pts.length - 1][0], pts[pts.length - 1][1], rr, '#dc2626', '#7f1d1d', fim);
@@ -972,11 +1001,14 @@ function salaTecnica(P, ps, area, modo, k, alvos = []) {
   yBase = Math.max(...geo.map(g => g.y0 + g.h));   // embaixo da tela mais baixa
   // onde cada porta liga: "ti:n" → { c: nº da controladora na sala, p: saída dela }
   const ondeLiga = new Map();
-  for (const c of (ps.processamento && ps.processamento.ctrls) || []) c.saidas.forEach((p, k) => { if (p) ondeLiga.set(p.ti + ':' + p.n, { c: c.n, p: k + 1 }); });
+  for (const c of (ps.processamento && ps.processamento.ctrls) || []) c.saidas.forEach((p, k) => { if (p) ondeLiga.set(p.ti + ':' + p.n, { c: c.nf || c.n, p: k + 1 }); });
+  // onde cada circuito liga: "ti:n" → nº da régua na sala (R1, R2…)
+  const ondeRegua = new Map();
+  for (const r of ps.reguasSala || []) for (const f of r.refs || []) ondeRegua.set(f.ti + ':' + f.n, r.n);
   for (const g of geo) {
     const idT = g.it.tela && g.it.tela.id;
     alvos.push({ tipo: 'tela', chave: 'tela:' + idT, nome: g.it.nome || 'Painel', x: g.x0, y: g.y0, w: g.w, h: g.h });
-    gradeTecnica(P, g, modo, ondeLiga, alvos);
+    gradeTecnica(P, g, modo, ondeLiga, alvos, ondeRegua);
     if (geo.length > 1) {
       const pad = `${g.it.nome || 'Painel'} · ${n2t(g.pl.largura_m)} x ${n2t(g.pl.altura_m)} m`, txt = corta(textoDe(ps, 'tela:' + idT, pad), Math.max(g.w * 1.2, 24 * k), 6.5 * k, true);
       P.push({ t: 'text', id: 'txt:tela:' + idT, x: g.xm, y: g.y0 - 1.6 * k, txt, size: 6.5 * k, bold: true, align: 'center', color: '#111827' });
@@ -1091,26 +1123,30 @@ function salaTecnica(P, ps, area, modo, k, alvos = []) {
     let baixoC = yC;   // onde acabam as controladoras e as legendas delas
     for (const cc of ctrls) {
       const c = cc, ct = cc.c, nome = (CONTROLADORAS[ct.tipo] || {}).nome || 'Controladora';
-      // legenda: saída da controladora → tela e nº do cabo (a bolinha). Tudo de uma tela, em sequência:
-      // "P1–P4: Central cabos 5–8"; misturado: "P1: Lateral 1 · P2: Central 3"
+      // legenda: as saídas (o mesmo nº da bolinha no painel) → qual painel. Saídas seguidas do mesmo painel
+      // juntas: "P1–P4: Central"; misturado: "P1–P2: Central · P3: Lateral"
       const nomeT = ti => (ps.telas[ti] && ps.telas[ti].nome) || 'Painel';
-      const ligs = ct.saidas.map((p, i) => (p ? { i, p } : null)).filter(Boolean);
-      const seguidos = ligs.length > 1 && ligs.every((x, j) => x.p.ti === ligs[0].p.ti && x.i === ligs[0].i + j && x.p.n === ligs[0].p.n + j);
-      const ult = ligs[ligs.length - 1];
-      const nomes = seguidos ? [`P${ligs[0].i + 1}–P${ult.i + 1}: ${nomeT(ligs[0].p.ti)} cabos ${ligs[0].p.n}–${ult.p.n}`]
-        : ligs.map(x => `P${x.i + 1}: ${nomeT(x.p.ti)} ${x.p.n}`);
+      const nomes = [];
+      for (let i = 0; i < ct.saidas.length; i++) {
+        const p = ct.saidas[i];
+        if (!p) continue;
+        let j = i;
+        while (ct.saidas[j + 1] && ct.saidas[j + 1].ti === p.ti) j++;
+        nomes.push((j > i ? `P${i + 1}–P${j + 1}` : `P${i + 1}`) + ': ' + nomeT(p.ti));
+        i = j;
+      }
       if (c.xb != null) P.push({ t: 'poly', pts: [[c.xb, yBusS], [c.xb, (yBusS + c.y) / 2], [c.x, (yBusS + c.y) / 2], [c.x, c.y]], stroke: '#111827', sw: 0.3 * k });
       // o aparelho (MCTRL660, Taurus, CVT…) desenhado pela frente real dele
       const d = desenhaControladora(P, ct.tipo, c.x, c.y, cW);
       c.w = d.w; c.h = d.h;
       // as legendas ficam na largura da caixa: o cabo até a processadora sai pelo lado, sem passar por cima delas
-      const padC = `${nome} ${ct.n} · ${ct.usadas} porta${ct.usadas === 1 ? '' : 's'}`;
+      const padC = `${nomeCtrl(ct)} · ${ct.usadas} porta${ct.usadas === 1 ? '' : 's'}`;
       P.push({ t: 'text', id: 'txt:rotulo:' + c.chave, x: c.x, y: c.y + d.h + 3.2 * k, txt: corta(textoDe(ps, 'rotulo:' + c.chave, padC), cW * 0.95, 5.5 * k), size: 5.5 * k, align: 'center', color: '#111827' });
       alvoTexto(alvos, ps, 'rotulo:' + c.chave, 'Nome da controladora', padC, c.x, c.y + d.h + 3.2 * k, 5.5 * k, false, 'center');
       if (nomes.length) P.push({ t: 'text', x: c.x, y: c.y + d.h + 6 * k, txt: corta(nomes.join(' · '), cW * 0.95, 4.4 * k), size: 4.4 * k, align: 'center', color: '#475569' });
       baixoC = Math.max(baixoC, c.y + d.h + (nomes.length ? 7 : 4.4) * k);
       const la = Math.max(d.w, cW * 0.95);
-      alvos.push({ tipo: 'ctrl', id: ct.id, chave: c.chave, nome: nome + ' ' + ct.n, x: c.x - la / 2, y: c.y, w: la, h: d.h });
+      alvos.push({ tipo: 'ctrl', id: ct.id, chave: c.chave, nome: nomeCtrl(ct) + ' · ' + nome, x: c.x - la / 2, y: c.y, w: la, h: d.h });
     }
     for (const p of (ps.processamento && ps.processamento.soltas) || []) {
       const g = geoDe.get(p.ti), pt = g && g.pl.dados.portas[p.n - 1];

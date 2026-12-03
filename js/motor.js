@@ -10,7 +10,7 @@
  *  - Datas sempre 'YYYY-MM-DD' (string). Nada de new Date('2026-09-12') — em UTC-3 vira dia 11.
  */
 
-import { PROJETO_PADRAO, RACKS, CONTROLADORAS, SALA_PADRAO, configTela, escolherSentido, planoTela, controladorasDaTela, planoSala as planoSalaCab } from './cabeamento.js';
+import { PROJETO_PADRAO, RACKS, CONTROLADORAS, FAMILIA_CTRL, nomeCtrl, SALA_PADRAO, configTela, escolherSentido, planoTela, controladorasDaTela, planoSala as planoSalaCab } from './cabeamento.js';
 
 const EPS = 1e-9;
 
@@ -226,7 +226,7 @@ export function geometria(tela, painel) {
  * Calculator (assim o projeto sai igual nos dois apps). Aqui só se traduz a tela da lista para ele.
  * ============================================================ */
 
-export { PROJETO_PADRAO, RACKS, CONTROLADORAS, SALA_PADRAO, escolherSentido, controladorasDaTela };
+export { PROJETO_PADRAO, RACKS, CONTROLADORAS, FAMILIA_CTRL, nomeCtrl, SALA_PADRAO, escolherSentido, controladorasDaTela };
 
 export function configProjeto(tela) { return configTela(tela && tela.projeto); }
 

@@ -112,6 +112,7 @@ function cotaV(x, y1, y2, txt, u, lado = -1) {
 function svgSala(its, modo, temp, fixo, ps) {
   if (!its.length) return '<div class="mt-vazio">Ponha um painel com modelo e medida (L × A) para montar a sala.</div>';
   const L = fixo || limites(its, modo), u = L.u, out = [];   // fixo: o enquadramento não muda no meio de um arrasto
+  const saidas = Cab.saidasDaSala(ps);   // a bolinha do cabo leva a saída da sending card (1–4)
   // chão e régua em metros
   out.push(`<line x1="${L.x0}" y1="0" x2="${L.x1}" y2="0" stroke="#3a4670" stroke-width="${u * 0.35}"/>`);
   const passo = L.x1 - L.x0 > 40 ? 5 : L.x1 - L.x0 > 16 ? 2 : 1;
@@ -165,14 +166,14 @@ function svgSala(its, modo, temp, fixo, ps) {
           const [ax, ay] = pts[k - 1], [bx, by] = pts[k], mx = (ax + bx) / 2, my = (ay + by) / 2, a = Math.atan2(by - ay, bx - ax);
           out.push(`<polygon points="${[0, 2.5, -2.5].map(d => `${mx + Math.cos(a + d) * tr},${my + Math.sin(a + d) * tr}`).join(' ')}" fill="#1e3a8a"/>`);
         }
-        const [sx, sy] = pts[0], rr = m * 0.27;
+        const [sx, sy] = pts[0], rr = m * 0.27, lgB = saidas.get(Cab.chaveCircuito(o.it, p.n)), nB = lgB ? lgB.p : p.n;
         if (o.it.cfg && o.it.cfg.backup && pts.length > 1) {
           const [ex, ey] = pts[pts.length - 1];
           out.push(`<circle cx="${ex}" cy="${ey}" r="${rr}" fill="#dc2626" stroke="#7f1d1d" stroke-width="${rr * 0.16}"/>`);
-          out.push(`<text x="${ex}" y="${ey + rr * 0.34}" font-size="${rr * 0.92}" font-weight="700" text-anchor="middle" fill="#ffffff">${p.n}B</text>`);
+          out.push(`<text x="${ex}" y="${ey + rr * 0.34}" font-size="${rr * 0.92}" font-weight="700" text-anchor="middle" fill="#ffffff">${nB}B</text>`);
         }
         out.push(`<circle cx="${sx}" cy="${sy}" r="${rr}" fill="#ffffff" stroke="${p.pixels > pl.dados.px_porta ? '#dc2626' : '#000000'}" stroke-width="${rr * 0.16}"/>`);
-        out.push(`<text x="${sx}" y="${sy + rr * 0.38}" font-size="${rr * 1.05}" font-weight="700" text-anchor="middle" fill="#000000">${p.n}</text>`);
+        out.push(`<text x="${sx}" y="${sy + rr * 0.38}" font-size="${rr * 1.05}" font-weight="700" text-anchor="middle" fill="#000000">${nB}</text>`);
       }
     }
     out.push(`<rect x="${o.x}" y="${y0}" width="${o.w}" height="${o.h}" rx="${u * 0.4}" fill="none" stroke="${sel ? '#9db8ff' : '#3d7bff'}" stroke-width="${sel ? u * 0.7 : u * 0.35}"/>`);
@@ -255,8 +256,8 @@ function processamentoSvg(its, ps, L) {
     for (const [sx, sy] of sa) out.push(`<line x1="${sx}" y1="${sy}" x2="${x}" y2="${yC}" stroke="${marcada ? '#0ea5e9' : '#93a0c7'}" stroke-width="${u * (marcada ? 0.45 : 0.22)}"/>`);
     out.push(`<line x1="${x}" y1="${yC + hC}" x2="${xP}" y2="${yP}" stroke="#93a0c7" stroke-width="${u * 0.3}"/>`);
     out.push(`<g data-ctrl="${esc(c.id)}" style="cursor:pointer"><rect x="${x - wC / 2}" y="${yC}" width="${wC}" height="${hC}" rx="${u * 0.6}" fill="#1f2937" stroke="${marcada ? '#0ea5e9' : passa ? '#dc2626' : '#7c88b0'}" stroke-width="${u * (marcada || passa ? 0.7 : 0.25)}"/>`
-      + `<text x="${x}" y="${yC + hC * 0.48}" font-size="${u * 2.1}" font-weight="700" text-anchor="middle" fill="#ffffff">${esc(C.nome)} ${c.n}</text>`
-      + `<text x="${x}" y="${yC + hC * 0.85}" font-size="${u * 1.45}" text-anchor="middle" fill="${passa ? '#fca5a5' : '#93c5fd'}">${c.usadas}/${C.portas} saídas · ${n2(c.px / 1e6)} Mpx</text></g>`);
+      + `<text x="${x}" y="${yC + hC * 0.48}" font-size="${u * 2.1}" font-weight="700" text-anchor="middle" fill="#ffffff">${esc(Cab.nomeCtrl(c))}</text>`
+      + `<text x="${x}" y="${yC + hC * 0.85}" font-size="${u * 1.45}" text-anchor="middle" fill="${passa ? '#fca5a5' : '#93c5fd'}">${esc(C.nome)} · ${c.usadas}/${C.portas} · ${n2(c.px / 1e6)} Mpx</text></g>`);
   }
   const marcadaP = est.selP && est.selP.tipo === 'proc';
   out.push(`<g data-proc="1" style="cursor:pointer"><rect x="${xP - wP / 2}" y="${yP}" width="${wP}" height="${hP}" rx="${u * 0.9}" fill="#374151" stroke="${marcadaP ? '#0ea5e9' : '#7c88b0'}" stroke-width="${u * (marcadaP ? 0.7 : 0.3)}"/>`
@@ -321,7 +322,7 @@ function processamentoHtml(ctx, ps, pode) {
   const pa = ps.cfg.processadora || '', hs = ['H2', 'H5', 'H9', 'H15'];
   const procIn = `<label class="campo" style="max-width:320px"><span>Processadora</span><select data-p="processadora" ${ro}>${[['', '— sem processadora —']].concat(hs.map(h => [h, 'Novastar ' + h])).concat(pa && !hs.includes(pa) ? [[pa, pa + ' (escrita antes)']] : [])
     .map(([v, t]) => `<option value="${B.esc(v)}" ${v === pa ? 'selected' : ''}>${B.esc(t)}</option>`).join('')}</select></label>`;
-  const opCtrls = atual => lista.map(c => `<option value="${B.esc(c.id)}" ${c.id === atual ? 'selected' : ''}>${Cab.CONTROLADORAS[c.tipo].nome} ${c.n} · ${c.usadas}/${Cab.CONTROLADORAS[c.tipo].portas}</option>`).join('')
+  const opCtrls = atual => lista.map(c => `<option value="${B.esc(c.id)}" ${c.id === atual ? 'selected' : ''}>${Cab.nomeCtrl(c)} · ${Cab.CONTROLADORAS[c.tipo].nome} · ${c.usadas}/${Cab.CONTROLADORAS[c.tipo].portas}</option>`).join('')
     + Object.entries(Cab.CONTROLADORAS).map(([t, C]) => `<option value="__nova:${t}">+ Nova ${C.nome}</option>`).join('');
   const sel = est.selP;
   let corpo = '<p class="dica" style="margin:0">Toque numa porta (no painel) para escolher a controladora e a saída, numa controladora para o tipo, ou na processadora.</p>';
@@ -331,8 +332,8 @@ function processamentoHtml(ctx, ps, pode) {
     const p = ps.processamento.portas.find(q => q.chave === sel.chave);
     if (p) {
       const cap = c ? Cab.CONTROLADORAS[c.tipo].portas : 0;
-      const opS = c ? Array.from({ length: cap }, (_, i) => { const q = c.saidas[i]; return `<option value="${i + 1}" ${i === k ? 'selected' : ''}>Saída ${i + 1}${q && q.chave !== sel.chave ? ' — ocupada: ' + B.esc(nomeTela(q.ti)) + ' P' + q.n : ''}</option>`; }).join('') : '';
-      corpo = `<div class="grade g3 m1"><div><b>Porta P${p.n}</b> — ${B.esc(nomeTela(p.ti))}<div class="peq mut2">${fmt(p.px)} px</div></div>
+      const opS = c ? Array.from({ length: cap }, (_, i) => { const q = c.saidas[i]; return `<option value="${i + 1}" ${i === k ? 'selected' : ''}>Saída ${i + 1}${q && q.chave !== sel.chave ? ' — ocupada: ' + B.esc(nomeTela(q.ti)) : ''}</option>`; }).join('') : '';
+      corpo = `<div class="grade g3 m1"><div><b>${c ? 'P' + (k + 1) + ' · ' + B.esc(Cab.nomeCtrl(c)) : 'Cabo ' + p.n + ' (sem ligação)'}</b> — ${B.esc(nomeTela(p.ti))}<div class="peq mut2">${fmt(p.px)} px</div></div>
         <label class="campo"><span>Controladora</span><select data-pp="ctrl" ${ro}>${opCtrls(c && c.id)}</select></label>
         ${c ? `<label class="campo"><span>Saída</span><select data-pp="saida" ${ro}>${opS}</select></label>` : ''}</div>`;
     }
@@ -340,8 +341,8 @@ function processamentoHtml(ctx, ps, pode) {
     const c = lista.find(q => q.id === sel.id);
     if (c) {
       const C = Cab.CONTROLADORAS[c.tipo], pct = Math.round(c.px / C.px * 100), passa = c.px > C.px || c.usadas > C.portas;
-      corpo = `<div class="grade g2 m1"><div><b>${C.nome} ${c.n}</b> <span class="${passa ? 'vermelho' : 'mut2'}">· ${c.usadas} de ${C.portas} saídas · ${fmt(c.px)} de ${fmt(C.px)} px (${pct}%)${passa ? ' — passa da capacidade' : ''}</span>
-          <div class="peq mut2">${c.saidas.map((p, i) => p ? `Saída ${i + 1}: ${B.esc(nomeTela(p.ti))} P${p.n}` : null).filter(Boolean).join(' · ') || 'sem porta ainda'}</div></div>
+      corpo = `<div class="grade g2 m1"><div><b>${Cab.nomeCtrl(c)}</b> <span class="${passa ? 'vermelho' : 'mut2'}">· ${C.nome} · ${c.usadas} de ${C.portas} saídas · ${fmt(c.px)} de ${fmt(C.px)} px (${pct}%)${passa ? ' — passa da capacidade' : ''}</span>
+          <div class="peq mut2">${c.saidas.map((p, i) => p ? `Saída ${i + 1}: ${B.esc(nomeTela(p.ti))}` : null).filter(Boolean).join(' · ') || 'sem porta ainda'}</div></div>
         <label class="campo"><span>Tipo</span><select data-pp="tipo" ${ro}>${Object.entries(Cab.CONTROLADORAS).map(([t, X]) => `<option value="${t}" ${t === c.tipo ? 'selected' : ''}>${X.nome} (${X.portas} saídas)</option>`).join('')}</select></label></div>
         ${pode ? '<button class="btn sm mt-p-tirar" style="margin-top:8px">Tirar a controladora</button>' : ''}`;
     }
@@ -378,14 +379,18 @@ function ladoHtml(ctx, its, ps, pode) {
     const on = !manual && d.modo !== 'cheia' && cfg.inicio === ini && (cfg.sentido === sen || (cfg.sentido === 'auto' && d.sentido === sen));
     return `<button class="mt-pad ${on ? 'on' : ''}" data-pad="${ini}|${sen}" title="Começa ${NOME_CANTO[ini]}, ${sen}" ${ro}>${iconePadrao(ini, sen)}</button>`;
   }).join('');
-  const lim = d.px_porta;
+  const lim = d.px_porta, saidas = Cab.saidasDaSala(ps), usa = new Map();   // sending card → saídas deste painel
   const linhas = d.portas.map(p => {
-    const pct = Math.round(p.pixels / lim * 100), passa = p.pixels > lim;
-    return `<tr class="${passa ? 'passa' : ''}"><td><span class="mt-cor" style="background:${Cab.CORES_PORTA[(p.n - 1) % Cab.CORES_PORTA.length]}"></span>P${p.n}</td><td class="n">${p.gabinetes} gab</td><td class="n">${fmt(p.pixels)} px</td><td class="n">${pct}%${passa ? ' · passa do limite' : ''}</td></tr>`;
+    const pct = Math.round(p.pixels / lim * 100), passa = p.pixels > lim, lg = saidas.get(Cab.chaveCircuito(o.it, p.n));
+    if (lg) { if (!usa.has(lg.c)) usa.set(lg.c, []); usa.get(lg.c).push(lg.p); }
+    return `<tr class="${passa ? 'passa' : ''}"><td><span class="mt-cor" style="background:${Cab.CORES_PORTA[(p.n - 1) % Cab.CORES_PORTA.length]}"></span>${lg ? 'P' + lg.p + ' <span class="mut2">· ' + B.esc(Cab.nomeCtrl(lg.c)) + '</span>' : 'Cabo ' + p.n}</td><td class="n">${p.gabinetes} gab</td><td class="n">${fmt(p.pixels)} px</td><td class="n">${pct}%${passa ? ' · passa do limite' : ''}</td></tr>`;
   }).join('');
   const ctrl = o.it.ctrl, nomeC = ctrl.item ? Cab.CONTROLADORAS[ctrl.item].nome : '';
   const porC = ctrl.item ? Cab.CONTROLADORAS[ctrl.item].portas : 0;
-  const ligacao = ctrl.qtd ? Array.from({ length: ctrl.qtd }, (_, k) => {
+  const ligacao = usa.size ? [...usa].map(([c, ss]) => {
+    ss.sort((a, b) => a - b);
+    return `${Cab.nomeCtrl(c)} (${Cab.CONTROLADORAS[c.tipo].nome}): P${ss[0]}${ss.length > 1 ? '–P' + ss[ss.length - 1] : ''}`;
+  }).join(' · ') : ctrl.qtd ? Array.from({ length: ctrl.qtd }, (_, k) => {
     const a = k * porC + 1, b = Math.min(d.portas.length, (k + 1) * porC);
     return a <= b ? `${nomeC} ${k + 1}: P${a}${b > a ? '–P' + b : ''}` : `${nomeC} ${k + 1}: pelos pixels`;
   }).join(' · ') : 'sem controladora';

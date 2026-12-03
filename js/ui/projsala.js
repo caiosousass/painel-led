@@ -165,12 +165,12 @@ function selecaoHtml(ctx, ps, sel) {
     const c = lista.find(q => q.saidas.some(x => x && x.chave === sel.chave));
     const k = c ? c.saidas.findIndex(x => x && x.chave === sel.chave) : -1;
     const solta = (ps.processamento.soltas || []).some(q => q.chave === sel.chave);
-    const opC = lista.map(q => `<option value="${B.esc(q.id)}" ${c && q.id === c.id ? 'selected' : ''}>${C[q.tipo].nome} ${q.n} · ${q.usadas}/${C[q.tipo].portas}</option>`).join('')
+    const opC = lista.map(q => `<option value="${B.esc(q.id)}" ${c && q.id === c.id ? 'selected' : ''}>${M.nomeCtrl(q)} · ${C[q.tipo].nome} · ${q.usadas}/${C[q.tipo].portas}</option>`).join('')
       + `<option value="__solta" ${solta ? 'selected' : ''}>— solta (sem ligação) —</option>`
       + Object.entries(C).map(([t, X]) => `<option value="__nova:${t}">+ Nova ${X.nome}</option>`).join('');
     const cap = c ? C[c.tipo].portas : 0;
-    const opS = c ? Array.from({ length: cap }, (_, i) => { const q = c.saidas[i]; return `<option value="${i + 1}" ${i === k ? 'selected' : ''}>Saída ${i + 1}${q && q.chave !== sel.chave ? ' — ' + B.esc(nomeTela(q.ti)) + ' cabo ' + q.n : ''}</option>`; }).join('') : '';
-    return `<div class="pj-sel"><div class="pj-sel-t"><b>Cabo ${p.n} · ${B.esc(nomeTela(p.ti))}</b> <span class="mut2">${solta ? 'solto, sem ligação' : c ? 'ligado em ' + C[c.tipo].nome + ' ' + c.n + ', saída ' + (k + 1) : ''}</span>${fechar}</div>
+    const opS = c ? Array.from({ length: cap }, (_, i) => { const q = c.saidas[i]; return `<option value="${i + 1}" ${i === k ? 'selected' : ''}>Saída ${i + 1}${q && q.chave !== sel.chave ? ' — ocupada: ' + B.esc(nomeTela(q.ti)) : ''}</option>`; }).join('') : '';
+    return `<div class="pj-sel"><div class="pj-sel-t"><b>${c ? 'P' + (k + 1) + ' · ' + B.esc(nomeTela(p.ti)) : 'Cabo ' + p.n + ' · ' + B.esc(nomeTela(p.ti))}</b> <span class="mut2">${solta ? 'solto, sem ligação' : c ? 'ligado na ' + M.nomeCtrl(c) + ' (' + C[c.tipo].nome + '), saída ' + (k + 1) : ''}</span>${fechar}</div>
       <div class="grade g3 m1"><label class="campo"><span>Ligado em</span><select data-ps="ctrl">${opC}</select></label>
       ${c ? `<label class="campo"><span>Saída</span><select data-ps="saida">${opS}</select></label>` : '<div></div>'}
       <div class="pj-sel-b">${c ? `<button class="btn sm pj-tela-toda">Todas as portas de ${B.esc(nomeTela(p.ti))} aqui</button>` : ''}${solta ? '' : '<button class="btn sm pj-soltar">Desligar</button>'}</div></div></div>`;
@@ -185,7 +185,7 @@ function selecaoHtml(ctx, ps, sel) {
     const c = lista.find(q => q.id === sel.id);
     if (!c) return '';
     const X = C[c.tipo];
-    return `<div class="pj-sel"><div class="pj-sel-t"><b>${X.nome} ${c.n}</b> <span class="mut2">${c.usadas} de ${X.portas} saídas</span>${fechar}</div>
+    return `<div class="pj-sel"><div class="pj-sel-t"><b>${M.nomeCtrl(c)}</b> <span class="mut2">${X.nome} · ${c.usadas} de ${X.portas} saídas</span>${fechar}</div>
       <div class="grade g3 m1"><label class="campo"><span>Tipo</span><select data-ps="tipo">${Object.entries(C).map(([t, Y]) => `<option value="${t}" ${t === c.tipo ? 'selected' : ''}>${Y.nome} (${Y.portas} saídas)</option>`).join('')}</select></label>
       <div class="pj-sel-b"><button class="btn sm pj-ctrl-soltar">Desligar os cabos dela</button><button class="btn sm pj-ctrl-tirar">Tirar</button></div></div></div>`;
   }
@@ -542,7 +542,7 @@ export function render(ctx, [id]) {
   <button class="voltar" data-ir="${lista.grupo ? 'evento/' + B.esc(lista.grupo) : 'listas'}">${B.ico('back')} ${lista.grupo ? 'Evento: ' + B.esc(lista.evento || 'sem nome') : 'Listas'}</button>
   <div class="cab"><div class="cresce"><h1><span class="sala-tag">PROJETO</span>${B.esc(lista.sala || B.nomeLista(lista))}</h1>
     <div class="sub">${lista.grupo || lista.sala ? B.esc(lista.evento || '') + ' · ' : ''}${lista.os ? 'OS ' + B.esc(lista.os) + ' · ' : ''}${B.pillStatus(lista.status)}</div></div>
-    <div class="acoes"><button class="btn ir-lista">${B.ico('listas')} Lista desta sala</button><button class="btn pri exportar">${B.ico('print')} Exportar PDF</button></div></div>
+    <div class="acoes"><button class="btn ir-lista">${B.ico('listas')} Lista desta sala</button><button class="btn pri exportar">${B.ico('print')} ${lista.grupo ? 'PDF desta sala' : 'Exportar PDF'}</button></div></div>
 
   ${pode ? `<details class="card" ${lista.sala && lista.evento ? '' : 'open'}><summary class="h2" style="cursor:pointer;list-style:none">Sala e evento <span class="dir peq mut2" style="text-transform:none;letter-spacing:0">${B.esc([lista.sala, lista.evento, lista.os ? 'OS ' + lista.os : ''].filter(Boolean).join(' · ') || 'sem nome')} ▾</span></summary>
     <div class="grade g3 m1" style="margin-top:12px">

@@ -123,7 +123,10 @@ controladoras) acompanham.
 
 ## Projeto técnico (AC e sinal) — no modelo da Projetech (Syngenta, OS 32465)
 
-O projeto técnico de cabeamento sai **daqui** (Projeto da sala → *Exportar PDF*; no evento, *Projeto do evento*).
+O projeto técnico de cabeamento sai **daqui** (Projeto da sala → *Exportar PDF*). Num evento com várias salas, o
+botão da sala diz *PDF desta sala* e o **PDF de todas as salas** (na barra *Salas do evento* e na tela do evento)
+junta tudo num arquivo só: cada sala começa com a sua **folha de título** (desliga em *Folha de título*, por
+sala), depois as folhas técnicas dela; a numeração é corrida e as listas de material vêm no fim.
 A sala inteira numa folha 16:9, com o nome da sala, as telas e as medidas no alto e o carimbo da Projetech (nome do
 projeto, local, tipo de projeto, engenheiro(a) responsável, data, escala, OS, cliente e número da folha).
 
@@ -144,9 +147,16 @@ projeto, local, tipo de projeto, engenheiro(a) responsável, data, escala, OS, c
   2 por porta), a vermelha do fim da corrente vira **1B, 2B…** (onde entra o cabo reserva). No AC, a verde leva
   o número do circuito. A etiqueta fica em cima à esquerda do gabinete e o cabo corre no canto de baixo à direita
   (nada passa por cima das letras). O que cada letra quer dizer:
-  **C** = qual controladora da sala (MCTRL660 1, 2…) · **P** = a saída dessa controladora onde o cabo liga ·
+  **C** = qual sending card da sala · **P** = a saída dessa sending card onde o cabo liga ·
   **RV** = a receptora: a posição do gabinete na corrente (RV-1 é o primeiro) · **A** = ângulo (rotação) ·
-  **WH** = largura × altura do gabinete em pixels. Embaixo de cada controladora: "P1–P4: Central cabos 5–8".
+  **WH** = largura × altura do gabinete em pixels.
+  As controladoras têm o nome que a equipe usa, numerado por família na sala: **Sending card 1, 2…** (MCTRL660),
+  **Taurus 1, 2…**, **CVT 1, 2…**. As saídas de cada uma são **sempre 1 a 4** (1 a 10 na CVT10…): a bolinha verde
+  no painel leva a saída da sending card (recomeça em cada uma) e embaixo de cada aparelho sai
+  "Sending card 2 · 4 portas" / "P1–P4: Central" (misturado: "P1–P2: Central · P3: Lateral").
+  Na folha de **AC**, a etiqueta de cada gabinete é **R** = a régua da sala onde o circuito liga (R-1, R-2…) ·
+  **CI** = o circuito (o nº da bolinha verde) · **G** = a ordem do gabinete na corrente do powercon (G-1 é o
+  primeiro) · **W** = o consumo máximo do gabinete.
 - Sala pequena (1 tela, 1 régua): uma folha só, **AC e Sinal**, como o Foyer — embaixo do painel, a prolonga e o
   rack na metade da esquerda e a controladora → processadora (desenhadas) na da direita. Dá para pedir sempre
   separadas ou sempre juntas em *Energia e processamento da sala*.
@@ -287,4 +297,4 @@ banco de verdade — exclusão vira marcação, para todos os aparelhos ficarem 
 | `js/ui/*.js` | as telas |
 | `js/permissoes.js` | quem pode o quê (módulos, níveis, modelos prontos) — o banco usa a mesma tabela |
 | `supabase-led.sql` | banco, permissões por pessoa (RLS), tempo real e o administrador |
-| `test/` | `node --test` dentro de `led/` — 80 testes (perdas, cabeamento, portas à mão, energia, processamento e projeto técnico, critérios de aceite, Honda 6 × 3,5 m, Syngenta, Borges e Costa, sincronização offline) |
+| `test/` | `node --test` dentro de `led/` — 82 testes (perdas, cabeamento, portas à mão, energia, processamento e projeto técnico, critérios de aceite, Honda 6 × 3,5 m, Syngenta, Borges e Costa, sincronização offline) |

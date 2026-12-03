@@ -175,6 +175,41 @@ test('série H: CVT10 / CVT4K-S como extensor de fibra, processadora H desenhada
   assert.equal(q('send-660'), 0);
 });
 
+test('AC: etiqueta em cada gabinete — R (régua da sala), CI (circuito), G (ordem no circuito), W (consumo)', () => {
+  const cat = catalogoInicial();
+  const ps = M.planoSala([{ id: 'c', nome: 'Central', painel: 'led-v10', modo: 'medida', largura_m: 4, altura_m: 2 }], cat, { folhas: 'separadas' });
+  const ac = Cab.folhasTecnicas(ps, { sala: 'S' }, {}).find(f => f.tipo === 'ac');
+  const textos = ac.prims.filter(p => p.t === 'text').map(p => p.txt);
+  const gab = ps.telas[0].pl.colunas * ps.telas[0].pl.linhas;
+  assert.equal(textos.filter(t => /^G-\d+$/.test(t)).length, gab);               // um G por gabinete
+  assert.ok(textos.includes('R-1') && textos.includes('CI-1') && textos.includes('G-1'));
+  assert.ok(textos.some(t => /^W-\d+$/.test(t)));
+  assert.ok(!textos.includes('R-?'));                                            // todo circuito tem régua
+  assert.ok(!textos.includes('RV-1'));                                           // sem a etiqueta do sinal
+  // o sinal continua com a etiqueta Novastar
+  const si = Cab.folhasTecnicas(ps, { sala: 'S' }, {}).find(f => f.tipo === 'sinal').prims.filter(p => p.t === 'text').map(p => p.txt);
+  assert.ok(si.includes('C-1') && si.includes('RV-1') && !si.includes('CI-1'));
+});
+
+test('sinal: Sending card 1, 2… e as saídas de cada uma sempre 1 a 4 (bolinha, legenda e etiqueta C-)', () => {
+  const cat = catalogoInicial();
+  const ps = M.planoSala([{ id: 'c', nome: 'Central', painel: 'led-v10', modo: 'medida', largura_m: 10, altura_m: 4 }], cat, { folhas: 'separadas' });
+  const ctrls = ps.processamento.ctrls;
+  assert.ok(ctrls.length >= 2, 'precisa de mais de uma sending card');
+  assert.deepEqual(ctrls.map(M.nomeCtrl), ctrls.map((_, i) => 'Sending card ' + (i + 1)));
+  const si = Cab.folhasTecnicas(ps, { sala: 'S' }, {}).find(f => f.tipo === 'sinal').prims.filter(p => p.t === 'text').map(p => p.txt);
+  assert.ok(si.some(t => /^Sending card 2 · \d portas?$/.test(t)));
+  assert.ok(si.includes('P1–P' + ctrls[0].usadas + ': Central'));
+  assert.ok(!si.some(t => /cabos/.test(t)));
+  // a bolinha recomeça em cada sending card: nunca passa do nº de saídas da MCTRL660
+  assert.ok(ps.telas[0].pl.dados.portas.length > 4);
+  assert.equal(si.filter(t => t === '1').length, ctrls.length);
+  assert.ok(!['5', '6', '7'].some(t => si.includes(t)));
+  // família própria para CVT/Taurus: numeração separada
+  assert.equal(M.nomeCtrl({ tipo: 'cvt10', nf: 1, n: 3 }), 'CVT 1');
+  assert.equal(M.nomeCtrl({ tipo: 'taurus-tb60', nf: 2, n: 5 }), 'Taurus 2');
+});
+
 test('prancha: aparelhos arrastados ficam onde o usuário pôs (frações da área), e os cabos vão junto', () => {
   const cat = catalogoInicial();
   const telas = [{ id: 'c', nome: 'Central', painel: 'led-v10', modo: 'medida', largura_m: 6, altura_m: 3 }];

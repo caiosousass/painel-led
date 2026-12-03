@@ -47,7 +47,7 @@ export function render(ctx, [grupo]) {
 
   <div class="grade g2 m1" style="margin-bottom:14px">
     <button class="btn grande imprimir-todas">${B.ico('print')} Imprimir todas as salas</button>
-    <button class="btn grande projeto-evento">${B.ico('painel')} Projeto do evento (PDF)</button>
+    <button class="btn grande projeto-evento">${B.ico('painel')} PDF de todas as salas (projeto + listas)</button>
   </div>
 
   <details class="card"><summary class="h2" style="cursor:pointer;list-style:none">Dados do evento <span class="dir peq mut2" style="text-transform:none;letter-spacing:0">vale para todas as salas ▾</span></summary>
@@ -75,12 +75,7 @@ export function ligar(el, ctx, [grupo]) {
   const vivas = () => M.salasDoEvento(ctx.est.listas, grupo).filter(l => l.status !== 'cancelada');
 
   el.querySelectorAll('.imprimir-todas').forEach(b => { b.onclick = () => imprimirEvento(ctx, vivas()); });
-  el.querySelector('.projeto-evento').onclick = async () => {
-    try {
-      const n = await exportarProjetoEvento(ctx, vivas());
-      await ctx.D.registrar('projeto', `exportou o projeto do evento ${salas[0].evento || ''} (${n} folha${n === 1 ? '' : 's'}, ${vivas().length} salas)`, salas[0].id);
-    } catch (e) { B.toast(e.message, { tipo: 'erro' }); }
-  };
+  el.querySelector('.projeto-evento').onclick = e => pdfDoEvento(ctx, grupo, e.currentTarget);
 
   if (!ctx.pode('listas')) return;
   el.querySelectorAll('[data-ec]').forEach(inp => {
@@ -109,12 +104,25 @@ export function barraSalas(ctx, lista, destino = 'lista') {
       ${pode ? '<p class="dica" style="margin:6px 0 0">O evento tem mais de uma sala, ambiente ou hotel? Ponha outra sala: cada uma fica com os seus painéis e a sua lista (separa e carrega à parte), e o evento soma tudo.</p>' : ''}</div>`;
   }
   const salas = M.salasDoEvento(ctx.est.listas, lista.grupo);
-  return `<div class="card salas-bar"><h2>Salas do evento <span class="conta">${salas.length}</span><span class="dir"><button class="btn sm" data-ir="evento/${B.esc(lista.grupo)}">Ver o evento (total)</button></span></h2>
+  return `<div class="card salas-bar"><h2>Salas do evento <span class="conta">${salas.length}</span><span class="dir"><button class="btn sm pdf-evento" title="Um PDF só: cada sala com a sua folha de título, as folhas técnicas e, no fim, as listas">${B.ico('print')} PDF de todas as salas</button><button class="btn sm" data-ir="evento/${B.esc(lista.grupo)}">Ver o evento (total)</button></span></h2>
     <div class="chips">${salas.map(l => `<button class="chip ${l.id === lista.id ? 'on' : ''}" ${l.id === lista.id ? '' : `data-ir="${destino}/${B.esc(l.id)}"`} title="${B.esc(np(l))}">${B.esc(l.sala || 'Sem nome')} <span class="mut2">${(l.telas || []).length}</span></button>`).join('')}
       ${pode ? `<button class="chip add-sala">+ Sala / local</button>` : ''}</div></div>`;
 }
 export function ligarBarraSalas(el, ctx, lista, destino = 'lista') {
   el.querySelectorAll('.salas-bar .add-sala').forEach(b => { b.onclick = () => adicionarSala(ctx, lista, destino); });
+  const pdf = el.querySelector('.salas-bar .pdf-evento');
+  if (pdf) pdf.onclick = () => pdfDoEvento(ctx, lista.grupo, pdf);
+}
+/* O projeto do evento inteiro num PDF: as salas em sequência (cada uma com a folha de título), numeração corrida */
+async function pdfDoEvento(ctx, grupo, botao) {
+  const { B, M } = ctx;
+  const vivas = M.salasDoEvento(ctx.est.listas, grupo).filter(l => l.status !== 'cancelada');
+  if (botao) botao.disabled = true;
+  try {
+    const n = await exportarProjetoEvento(ctx, vivas);
+    await ctx.D.registrar('projeto', `exportou o projeto do evento ${vivas[0].evento || ''} (${n} folha${n === 1 ? '' : 's'}, ${vivas.length} salas)`, vivas[0].id);
+  } catch (e) { B.toast(e.message, { tipo: 'erro' }); }
+  if (botao) botao.disabled = false;
 }
 /* Outra sala: numa lista solta, ela vira um evento (esta sala + a nova); num evento, só cria a sala nova */
 export async function adicionarSala(ctx, lista, destino = 'lista') {
