@@ -291,6 +291,17 @@ impressão, na separação, no retorno e na folha do projeto; dentro de cada cat
 item. As categorias ficam num documento só, na tabela do catálogo (`_categorias`) — sincroniza com a equipe e vai
 no backup, sem mudar nada no banco.
 
+**Última atualização e histórico por item**: o Catálogo mostra no topo a última mudança (data, hora, quem e qual
+item) e, em cada item, "atualizado dd/mm/aaaa hh:mm · quem". Dentro do item: *Última atualização* e o *Histórico de
+alterações* campo a campo ("Inventário: 15 → 16; Patrimônio: + R9-001"), junto com as contagens do Estoque. Vem do
+registro de atividade (que não se apaga). Salvar sem mudar nada não vira histórico.
+
+**Patrimônio**: no item do Catálogo, os *Números de patrimônio* (só nos itens que têm; um por linha ou separados por
+vírgula). Na lista, a linha desses itens mostra "Patrimônio: …" e o botão *escolher / trocar*: toca nos números das
+peças que vão (ou digita um novo — quem pode mexer no catálogo já cadastra lá também). Avisa ⚠ se a peça já está em
+outra lista no mesmo período (lista sem data conta como o mesmo período). Aparece na impressão, na separação (⋯ →
+*Patrimônio*) e no retorno. A cópia de uma lista não leva os patrimônios.
+
 ## Ligar o modo online (equipe + logins + permissões)
 
 Usa o **mesmo Supabase do Projetech Calculator** — o login é o mesmo.
@@ -341,4 +352,4 @@ banco de verdade — exclusão vira marcação, para todos os aparelhos ficarem 
 | `js/ui/*.js` | as telas |
 | `js/permissoes.js` | quem pode o quê (módulos, níveis, modelos prontos) — o banco usa a mesma tabela |
 | `supabase-led.sql` | banco, permissões por pessoa (RLS), tempo real e o administrador |
-| `test/` | `node --test` dentro de `led/` — 90 testes (perdas, cabeamento, portas à mão, energia, processamento e projeto técnico, critérios de aceite, Honda 6 × 3,5 m, Syngenta, Borges e Costa, sincronização offline) |
+| `test/` | `node --test` dentro de `led/` — 91 testes (perdas, cabeamento, portas à mão, energia, processamento e projeto técnico, critérios de aceite, Honda 6 × 3,5 m, Syngenta, Borges e Costa, sincronização offline) |

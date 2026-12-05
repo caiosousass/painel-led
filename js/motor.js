@@ -656,6 +656,79 @@ export function categoriasEmOrdem(salvas, padrao, catalogo) {
   return out;
 }
 
+/* ---------- Patrimônio: o número de cada peça (rack, processadora…) ---------- */
+
+/* "0012, 0015 (nova linha) PJ-20 ; 0012" → ['0012', '0015', 'PJ-20'] (vírgula, ponto e vírgula ou uma por linha; sem repetir) */
+export function lerPatrimonios(texto) {
+  const out = [];
+  for (const p of (Array.isArray(texto) ? texto : String(texto || '').split(/[\n,;]+/))) {
+    const v = String(p == null ? '' : p).trim().replace(/\s+/g, ' ');
+    if (v && !out.includes(v)) out.push(v);
+  }
+  return out;
+}
+
+/* Os patrimônios deste item que já estão em OUTRA lista no mesmo período (não cancelada nem retornada).
+ * Lista sem as datas conta como "no mesmo período" — melhor avisar à toa do que mandar a mesma peça para dois lugares.
+ * Devolve Map(número → [listas]). */
+export function patrimoniosEmUso(lista, item, listas, linhas) {
+  const por = new Map((listas || []).map(l => [l.id, l]));
+  const datas = l => D.valida(l.ida) && D.valida(l.volta || l.ida);
+  const cruza = (a, b) => !(datas(a) && datas(b)) || (a.ida <= (b.volta || b.ida) && b.ida <= (a.volta || a.ida));
+  const out = new Map();
+  for (const ln of linhas || []) {
+    if (ln.item !== item || ln.lista === (lista && lista.id) || ln.recusado || !Array.isArray(ln.patrimonios) || !ln.patrimonios.length) continue;
+    const l = por.get(ln.lista);
+    if (!l || l.status === 'cancelada' || l.status === 'retornada' || !cruza(lista || {}, l)) continue;
+    for (const p of ln.patrimonios) { if (!out.has(p)) out.set(p, []); if (!out.get(p).includes(l)) out.get(p).push(l); }
+  }
+  return out;
+}
+
+/* ---------- Histórico do catálogo: o que mudou num item ---------- */
+const CAMPOS_ITEM = [['nome', 'Nome'], ['cat', 'Categoria'], ['un', 'Unidade'], ['qtd', 'Inventário'], ['peso_kg', 'Peso (kg)'],
+  ['ordem', 'Ordem no galpão'], ['ativo', 'Ativo'], ['obs', 'Observação']];
+const CAMPOS_PAINEL = [['modelo', 'Modelo do painel'], ['larg_m', 'Largura do gabinete (m)'], ['alt_m', 'Altura do gabinete (m)'], ['kg', 'Peso do gabinete (kg)'],
+  ['px_l', 'Pixels de largura'], ['px_a', 'Pixels de altura'], ['w_max', 'Consumo máx. (W)'], ['w_med', 'Consumo médio (W)'],
+  ['por_case', 'Gabinetes por case'], ['por_circuito', 'Gabinetes por circuito'], ['px_porta', 'Pixels por porta']];
+
+/* antes (ou null, item novo) × depois → [{ campo, rotulo, de, para }] em texto pronto para mostrar.
+ * Patrimônio sai como o que entrou e o que saiu: { campo: 'patrimonios', mais: [...], menos: [...] }. */
+export function mudancasItem(antes, depois, nomeCat) {
+  const nc = id => (nomeCat && nomeCat[id]) || id || '—';
+  const txt = (campo, v) => {
+    if (campo === 'cat') return nc(v);
+    if (campo === 'ativo') return v === false ? 'Não' : 'Sim';
+    if (campo === 'qtd') return v == null || v === '' ? 'não contado' : String(v).replace('.', ',');
+    if (v == null || v === '') return '—';
+    return typeof v === 'number' ? String(v).replace('.', ',') : String(v);
+  };
+  const a = antes || {}, d = depois || {};
+  const out = [];
+  const igual = (x, y) => (x == null || x === '' ? null : x) === (y == null || y === '' ? null : y) || (typeof x === 'number' && typeof y === 'number' && Math.abs(x - y) < EPS);
+  for (const [k, rot] of CAMPOS_ITEM) {
+    const x = k === 'ativo' ? a[k] !== false : a[k], y = k === 'ativo' ? d[k] !== false : d[k];
+    if (!antes && (y == null || y === '' || (k === 'ativo' && y))) continue;
+    if (!igual(x, y)) out.push({ campo: k, rotulo: rot, de: antes ? txt(k, a[k]) : null, para: txt(k, d[k]) });
+  }
+  const pa = a.painel || {}, pd = d.painel || {};
+  if (a.painel || d.painel) for (const [k, rot] of CAMPOS_PAINEL) {
+    if (!igual(pa[k], pd[k]) && !(!antes && (pd[k] == null || pd[k] === ''))) out.push({ campo: 'painel.' + k, rotulo: rot, de: antes ? txt(k, pa[k]) : null, para: txt(k, pd[k]) });
+  }
+  const ap = lerPatrimonios(a.patrimonios), dp = lerPatrimonios(d.patrimonios);
+  const mais = dp.filter(p => !ap.includes(p)), menos = ap.filter(p => !dp.includes(p));
+  if (mais.length || menos.length) out.push({ campo: 'patrimonios', rotulo: 'Patrimônio', mais, menos });
+  return out;
+}
+
+/* [{…}] → "Inventário: 10 → 12; Patrimônio: + 0012, 0015" */
+export function textoMudancas(ms) {
+  return (ms || []).map(m => {
+    if (m.campo === 'patrimonios') return 'Patrimônio: ' + [m.mais.length ? '+ ' + m.mais.join(', ') : '', m.menos.length ? '− ' + m.menos.join(', ') : ''].filter(Boolean).join('; ');
+    return m.de == null ? `${m.rotulo}: ${m.para}` : `${m.rotulo}: ${m.de} → ${m.para}`;
+  }).join('; ');
+}
+
 /* id de uma categoria nova a partir do nome ("Iluminação" → "iluminacao"), sem repetir um que já existe */
 export function idCategoria(nome, existentes) {
   const base = String(nome || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'categoria';
@@ -1215,7 +1288,8 @@ export function duplicarLista(lista, linhas, { novoId, hoje, por }) {
     id: novoId(), lista: id,
     origens: (l.origens || []).map(o => Object.assign({}, o, { tela: o.tela ? mapaTela.get(o.tela) || null : null })),
     sep_qtd: null, sep_marca: null, sep_por: null, sep_em: null,
-    ret_ok: null, ret_avaria: null, ret_por: null, ret_em: null
+    ret_ok: null, ret_avaria: null, ret_por: null, ret_em: null,
+    patrimonios: [] // as peças do evento novo ainda não foram escolhidas
   }));
   return { lista: nova, linhas: novas };
 }

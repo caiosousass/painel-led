@@ -168,8 +168,9 @@ export async function abrirDados({ supabaseUrl, supabaseKey, supabase } = {}) {
   };
 
   /* Registro de atividade — é o que o supervisor lê para saber quem fez o quê. */
-  D.registrar = async (acao, texto, ref) => {
-    const doc = { id: novoId(), em: agora(), por: D.usuario ? D.usuario.nome : '—', acao, texto, ref: ref || null };
+  D.registrar = async (acao, texto, ref, extra) => {
+    // extra: dados a mais do registro (ex.: { mudancas } — o que mudou num item do catálogo, campo a campo)
+    const doc = Object.assign({ id: novoId(), em: agora(), por: D.usuario ? D.usuario.nome : '—', acao, texto, ref: ref || null }, extra || {});
     await D.salvar('atividade', doc, { silencioso: true });
     return doc;
   };

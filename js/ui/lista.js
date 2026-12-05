@@ -5,6 +5,7 @@ import { novaSala, barraSalas, ligarBarraSalas } from './evento.js';
 import { abrir3D } from './tres.js';
 import { HISTORICO } from '../historico.js';
 import { exportarProjeto } from './projeto.js';
+import { escolherPatrimonios, temPatrimonio, textoPatrimonio } from './patrimonio.js';
 
 const abertos = new Set();   // "por quê?" abertos
 const NOME_CTRL = { 'send-660': 'MCTRL660', 'taurus-tb60': 'Taurus TB60', 'taurus-tb1': 'Taurus TB1' };
@@ -293,6 +294,14 @@ function linhaHtml(ctx, l, cat, regraIdx, pode, sep) {
   if (st === 'faltou') sub.push(`<b class="vermelho">faltou no galpão${l.sep_qtd ? ' (' + B.num(l.sep_qtd) + ' separados)' : ''}</b>`);
   if (st === 'na') sub.push('não se aplica neste evento');
   if (sep && l.sep_por && st !== 'pendente') sub.push(`<span class="mut2">${B.esc(l.sep_por)} · ${B.quando(l.sep_em, ctx.hoje())}</span>`);
+  // patrimônio: quais peças vão (só itens que têm número no Catálogo, ou a linha já tem algum)
+  if (temPatrimonio(ctx, l)) {
+    const lis = ctx.lista(l.lista);
+    const podePat = lis && editavel(lis) && (ctx.pode('listas') || ctx.pode('separacao'));
+    const ps = l.patrimonios || [];
+    const txt = ps.length ? `<b class="pat-txt">${textoPatrimonio(B, l)}</b>${ps.length !== +l.qtd ? ` <span class="amarelo">(${ps.length} de ${B.num(l.qtd)})</span>` : ''}` : '<span class="mut2">sem patrimônio marcado</span>';
+    sub.push(txt + (podePat ? ` <button class="link pat-btn" data-id="${B.esc(l.id)}">${ps.length ? 'trocar' : 'escolher'}</button>` : ''));
+  }
   if (l.origem === 'manual') sub.push('adicionado à mão');
   if (l.travado && l.origem === 'regra') sub.push(`<span class="tag">${B.ico('lock')} fixo</span> regra: ${B.num(l.sug)}`);
   const temPq = (l.origens && l.origens.length) || l.origem === 'manual';
@@ -431,6 +440,13 @@ export function ligar(el, ctx, [id]) {
     ctx.atualizar();
     B.toast(`${ctx.nomeItem(l.item)} saiu da lista.`, { acao: 'Desfazer', onAcao: async () => { await ctx.D.salvar('linhas', antes, { silencioso: true }); ctx.atualizar(); } });
   }
+  el.querySelectorAll('.pat-btn').forEach(b => {
+    b.onclick = async e => {
+      e.stopPropagation();
+      const l = ctx.est.linhas.find(x => x.id === b.dataset.id);
+      if (l && await escolherPatrimonios(ctx, lista, l)) ctx.atualizar();
+    };
+  });
   el.querySelectorAll('.pq').forEach(b => { b.onclick = () => { abertos.has(b.dataset.id) ? abertos.delete(b.dataset.id) : abertos.add(b.dataset.id); ctx.atualizar(); }; });
   el.querySelectorAll('.usar-sug').forEach(b => {
     b.onclick = async () => { const l = ctx.est.linhas.find(x => x.id === b.dataset.id); await ctx.D.salvar('linhas', M.editarQuantidade(l, l.sug), { silencioso: true }); ctx.atualizar(); };

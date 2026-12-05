@@ -1,4 +1,5 @@
 /* Tela: separação no galpão — checklist de um toque, na ordem do galpão, funciona sem sinal. */
+import { escolherPatrimonios, temPatrimonio, textoPatrimonio } from './patrimonio.js';
 
 let filtro = 'pendentes';
 let busca = '';
@@ -32,7 +33,7 @@ export function render(ctx, [id]) {
     const txtStatus = { faltou: '<b class="vermelho">faltou no galpão</b>', na: 'não se aplica', parcial: `<b class="amarelo">faltam ${B.num(+l.qtd - +l.sep_qtd)}</b>` }[s] || '';
     return cab + `<div class="ck ${s}" data-id="${B.esc(l.id)}">
       <button class="marca-btn" aria-label="${s === 'ok' ? 'Desmarcar' : 'Marcar como separado'}" ${fechada ? 'disabled' : ''}>${B.ico('check')}</button>
-      <div class="info"><b>${B.esc(c ? c.nome : l.item)}</b><small>${B.num(l.qtd)} ${B.unidade(c, l.qtd)}${txtStatus ? ' · ' + txtStatus : ''}${l.obs ? ' · ' + B.esc(l.obs) : ''}</small>
+      <div class="info"><b>${B.esc(c ? c.nome : l.item)}</b><small>${B.num(l.qtd)} ${B.unidade(c, l.qtd)}${txtStatus ? ' · ' + txtStatus : ''}${l.obs ? ' · ' + B.esc(l.obs) : ''}${(l.patrimonios || []).length ? ' · <b class="pat-txt">' + textoPatrimonio(B, l) + '</b>' : ''}</small>
         ${l.sep_por ? `<span class="quem">${B.esc(l.sep_por)} · ${B.quando(l.sep_em, ctx.hoje())}</span>` : ''}</div>
       <button class="qbtn num" ${fechada ? 'disabled' : ''}>${l.sep_qtd != null ? B.num(l.sep_qtd) : '0'}<small>de ${B.num(l.qtd)}</small></button>
       <button class="icon-btn mais-op" aria-label="Mais opções" ${fechada ? 'disabled' : ''}>${B.ico('mais')}</button>
@@ -102,10 +103,12 @@ export function ligar(el, ctx, [id]) {
           <button class="escolha" data-v="faltou"><b class="vermelho">Faltou no galpão</b><small>Não tem a quantidade toda — registra quanto foi</small></button>
           <button class="escolha" data-v="na"><b>Não se aplica neste evento</b><small>Sai da contagem, fica registrado quem decidiu</small></button>
           <button class="escolha" data-v="obs"><b>Escrever observação</b><small>Ex.: "2 cabos com conector frouxo"</small></button>
+          ${temPatrimonio(ctx, l) ? '<button class="escolha" data-v="pat"><b>Patrimônio</b><small>Quais peças (número de patrimônio) estão indo</small></button>' : ''}
           <button class="escolha" data-v="limpar"><b>Desmarcar</b></button></div>`,
         botoes: [{ txt: 'Fechar', valor: null }],
         aoAbrir: (m, fechar) => m.querySelectorAll('[data-v]').forEach(b => { b.onclick = () => fechar(b.dataset.v); })
       });
+      if (op === 'pat') { if (await escolherPatrimonios(ctx, lista, l)) ctx.atualizar(); return; }
       if (op === 'faltou') {
         const v = await B.pedirNumero('Quantos foram separados?', { rotulo: `De ${B.num(l.qtd)} pedidos`, valor: l.sep_qtd || 0, max: +l.qtd });
         if (v == null) return;

@@ -401,6 +401,7 @@ input[type=search]{background:var(--campo);border:1px solid var(--line);border-r
   .impressao td.n{text-align:center;width:44px;font-weight:700}
   .impressao td.v{width:58px}
   .impressao tr.cat td{background:#f3f4f6;font-weight:700;text-transform:uppercase;font-size:10px}
+  .impressao .pat-imp{font-size:9px;color:#374151;margin-top:1px}
   .impressao .ass{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;margin-top:28px}
   .impressao .ass div{border-top:1px solid #000;padding-top:4px;text-align:center}
   .impressao .falta{color:#b91c1c;font-weight:700}
@@ -563,3 +564,15 @@ body.cheio-mt .mt-quadro{max-height:calc(100vh - 150px)}
 .cat-lin .cat-nome{min-width:0;min-height:40px;padding:8px 10px}
 .cat-lin.saiu{display:flex;gap:10px;opacity:.8;padding:4px 2px}
 .cat-lin.saiu select{width:auto;display:inline-block;margin-left:4px;min-height:36px;padding:6px 10px}
+
+/* Catálogo: última atualização e histórico do item; patrimônio */
+.lin .nome small .atualiz{display:block;font-size:11px;opacity:.75}
+.hist-item{background:var(--campo);border:1px solid var(--line);border-radius:11px;padding:8px 12px;margin:0 0 12px}
+.hist-item summary{cursor:pointer;color:var(--acc)}
+.hist-lin{border-top:1px solid var(--line);padding:6px 0;font-size:13px}
+.hist-lin:first-of-type{margin-top:6px}
+.hist-lin .mut2{font-size:12px}
+.pat-chips{gap:6px}
+.chip.pat.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.chip.pat.uso{border-color:var(--warn)}
+.pat-txt{font-weight:600}

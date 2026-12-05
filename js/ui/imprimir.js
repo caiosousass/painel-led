@@ -1,5 +1,6 @@
 /* Impressão (ou "Salvar como PDF" do navegador): romaneio com colunas em branco para conferência
  * à caneta, cabeçalho do evento e linhas de assinatura — não é print de tela. */
+import { textoPatrimonio } from './patrimonio.js';
 
 /* O nome do PDF ("Salvar como PDF" do navegador) é o título da página: "Lista Painel de LED - <OS> - <evento> -
  * <local>" (o nome do evento, sem a sala; "Retorno Painel de LED - …" na folha do retorno) */
@@ -48,10 +49,10 @@ function htmlRomaneio(ctx, lista, { retorno } = {}) {
     if (g !== grupoAtual) { grupoAtual = g; cab = `<tr class="cat"><td colspan="${retorno ? 6 : 5}">${B.esc(ctx.CATEGORIAS[g] || 'Outros')}</td></tr>`; }
     if (retorno) {
       const r = M.linhaRetorno(l);
-      return cab + `<tr><td class="n">${B.num(r.enviado)}</td><td>${B.esc(c ? c.nome : l.item)}</td><td class="n">${r.respondido ? B.num(r.ok) : ''}</td>
+      return cab + `<tr><td class="n">${B.num(r.enviado)}</td><td>${B.esc(c ? c.nome : l.item)}${(l.patrimonios || []).length ? '<div class="pat-imp">' + textoPatrimonio(B, l) + '</div>' : ''}</td><td class="n">${r.respondido ? B.num(r.ok) : ''}</td>
         <td class="n">${r.avaria ? B.num(r.avaria) : ''}</td><td class="n ${r.falta ? 'falta' : ''}">${r.falta ? B.num(r.falta) : ''}</td><td>${B.esc(l.obs || '')}</td></tr>`;
     }
-    return cab + `<tr><td class="n">${B.num(l.qtd)}</td><td>${B.esc(c ? c.nome : l.item)}</td><td class="v"></td><td class="v"></td><td>${B.esc(l.obs || '')}</td></tr>`;
+    return cab + `<tr><td class="n">${B.num(l.qtd)}</td><td>${B.esc(c ? c.nome : l.item)}${(l.patrimonios || []).length ? '<div class="pat-imp">' + textoPatrimonio(B, l) + '</div>' : ''}</td><td class="v"></td><td class="v"></td><td>${B.esc(l.obs || '')}</td></tr>`;
   }).join('');
   return `
     <div class="cab-imp"><img src="logo.png" alt="Projetech"><div><h1>${retorno ? 'Retorno do evento' : 'Lista de separação'} — Painel de LED</h1>

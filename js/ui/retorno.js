@@ -1,6 +1,7 @@
 /* Tela: retorno do evento — o que voltou bom, o que voltou com avaria e o que faltou.
  * Ao fechar: falta sai do inventário (reversível) e avaria abre manutenção. */
 import { imprimirLista } from './imprimir.js';
+import { textoPatrimonio } from './patrimonio.js';
 import { marcarApareceu } from './perdas.js';
 
 let filtro = 'pendentes';
@@ -28,7 +29,7 @@ export function render(ctx, [id]) {
     const cls = !r.respondido ? '' : r.falta ? 'falta' : r.avaria ? 'avaria' : 'ok';
     const st = !r.respondido ? '' : r.falta ? `<b class="vermelho">faltam ${B.num(r.falta)}</b>` : r.avaria ? `<b class="amarelo">${B.num(r.avaria)} com avaria</b>` : '<b class="verde">voltou tudo</b>';
     return cab + `<div class="rt ${cls}" data-id="${B.esc(l.id)}">
-      <div><b>${B.esc(c ? c.nome : l.item)}</b><div class="peq muted">foram <b>${B.num(r.enviado)}</b>${st ? ' · ' + st : ''}${l.ret_por ? ` <span class="mut2">· ${B.esc(l.ret_por)}</span>` : ''}</div></div>
+      <div><b>${B.esc(c ? c.nome : l.item)}</b><div class="peq muted">foram <b>${B.num(r.enviado)}</b>${(l.patrimonios || []).length ? ' · <b class="pat-txt">' + textoPatrimonio(B, l) + '</b>' : ''}${st ? ' · ' + st : ''}${l.ret_por ? ` <span class="mut2">· ${B.esc(l.ret_por)}</span>` : ''}</div></div>
       <div class="rt-b">
         <button class="btn ok sm tudo" ${podeConferir ? '' : 'disabled'} title="Voltou tudo">${B.ico('check')}</button>
         <button class="qbtn num voltou" ${podeConferir ? '' : 'disabled'}>${r.respondido ? B.num(r.ok) : '—'}<small>voltou</small></button>

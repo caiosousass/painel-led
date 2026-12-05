@@ -763,3 +763,37 @@ test('categorias do catálogo: a ordem escolhida vale na lista (separação, imp
   assert.equal(M.idCategoria('Iluminação', []), 'iluminacao');
   assert.equal(M.idCategoria('Energia', ['energia']), 'energia-2');
 });
+
+test('catálogo: histórico campo a campo e números de patrimônio (catálogo e lista)', () => {
+  assert.deepEqual(M.lerPatrimonios('0012, 0015\n PJ-20 ; 0012\n\n'), ['0012', '0015', 'PJ-20']);
+  const nomes = { energia: 'Energia', acessorio: 'Acessórios' };
+  const antes = { id: 'r9', nome: 'Rack 9', cat: 'energia', qtd: 15, ordem: 10, ativo: true, obs: '', patrimonios: ['0012', '0003'] };
+  const depois = Object.assign({}, antes, { qtd: 14, cat: 'acessorio', patrimonios: ['0012', '0015'] });
+  const ms = M.mudancasItem(antes, depois, nomes);
+  assert.equal(M.textoMudancas(ms), 'Categoria: Energia → Acessórios; Inventário: 15 → 14; Patrimônio: + 0015; − 0003');
+  assert.deepEqual(M.mudancasItem(antes, Object.assign({}, antes), nomes), []);   // salvar sem mudar nada não vira histórico
+  // item novo: só o que foi preenchido
+  assert.equal(M.textoMudancas(M.mudancasItem(null, { nome: 'Refletor', cat: 'energia', qtd: null, ativo: true, patrimonios: ['A1'] }, nomes)),
+    'Nome: Refletor; Categoria: Energia; Patrimônio: + A1');
+  // painel: muda o número de gabinetes por case
+  const p = { id: 'v10', nome: 'V10', cat: 'led', painel: { modelo: 'V10', por_case: 6 } };
+  assert.equal(M.textoMudancas(M.mudancasItem(p, Object.assign({}, p, { painel: { modelo: 'V10', por_case: 8 } }), nomes)), 'Gabinetes por case: 6 → 8');
+  // o mesmo rack em duas listas do mesmo período → aviso; período diferente, cancelada ou retornada → livre
+  const listas = [
+    { id: 'A', status: 'rascunho', ida: '2026-12-10', volta: '2026-12-12', evento: 'Congresso' },
+    { id: 'B', status: 'pronta', ida: '2026-12-11', volta: '2026-12-13', evento: 'Feira' },
+    { id: 'C', status: 'pronta', ida: '2026-12-20', volta: '2026-12-21', evento: 'Show' },
+    { id: 'D', status: 'cancelada', ida: '2026-12-10', volta: '2026-12-12', evento: 'Cancelado' }
+  ];
+  const linhas = [
+    { id: 'b1', lista: 'B', item: 'r9', qtd: 2, patrimonios: ['0012', '0015'] },
+    { id: 'c1', lista: 'C', item: 'r9', qtd: 1, patrimonios: ['0003'] },
+    { id: 'd1', lista: 'D', item: 'r9', qtd: 1, patrimonios: ['0007'] }
+  ];
+  const uso = M.patrimoniosEmUso(listas[0], 'r9', listas, linhas);
+  assert.deepEqual([...uso.keys()], ['0012', '0015']);
+  assert.equal(uso.get('0012')[0].evento, 'Feira');
+  // a cópia de uma lista não leva os patrimônios
+  const dup = M.duplicarLista(listas[1], [linhas[0]], { novoId, hoje: '2026-12-05' });
+  assert.deepEqual(dup.linhas[0].patrimonios, []);
+});
