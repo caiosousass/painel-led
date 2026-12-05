@@ -1331,9 +1331,7 @@ export function folhaTecnica(ps, modo, meta, { numero, total, razaoLogo, formato
   const Q = quadro(F), { U, MG, PW } = Q;
   const P = [];
   P.push({ t: 'rect', x: MG, y: MG, w: PW - 2 * MG, h: F.h - 2 * MG, stroke: '#1e1e1e', sw: 0.4 * U });
-  const its = ps.telas.filter(it => it.pl), alvos = [];
-  const salaPad = meta.sala || (its.length === 1 ? its[0].nome : '') || '';
-  const sala = textoDe(ps, 'sala', salaPad);
+  const alvos = [], { sala, salaPad } = salaDaFolha(ps, meta);
   // o que é a folha, como as legendas das páginas de vista do Calculator (tudo editável na prancha)
   const titPad = TIPOS_TECNICO[modo] + (sala ? ' · ' + sala : '');
   P.push({ t: 'text', id: 'txt:titulo:' + modo, x: MG + 4 * U, y: MG + 5.6 * U, txt: textoDe(ps, 'titulo:' + modo, titPad), size: 9 * U, bold: true, color: '#464646' });
@@ -1347,9 +1345,22 @@ export function folhaTecnica(ps, modo, meta, { numero, total, razaoLogo, formato
   const esc = salaTecnica(P, ps, area, modo, U, alvos);
   const sem = ps.telas.filter(it => !it.pl).map(it => it.nome || 'tela');
   if (sem.length) P.push({ t: 'text', x: area.x, y: Q.drawBottom - 1 * U, txt: `Sem desenho (informadas em m² ou nº de gabinetes): ${sem.join(', ')}`, size: 6.5 * U, color: '#92400e' });
+  carimboDaSala(P, Q, ps, meta, modo, esc, alvos, { numero, total, razaoLogo, sala, salaPad });
+  notasDaFolha(P, alvos, ps, modo, F, U);
+  moverTextos(P, alvos, (ps.cfg.layout || {})[modo]);
+  return { tipo: modo, prims: P, formato: F, escala: esc, area, alvos };
+}
 
-  // os dados do carimbo
-  const g0 = its[0];
+/* a sala no carimbo: o nome da lista (ou da única tela), ou o escrito por cima */
+function salaDaFolha(ps, meta) {
+  const its = ps.telas.filter(it => it.pl);
+  const salaPad = meta.sala || (its.length === 1 ? its[0].nome : '') || '';
+  return { sala: textoDe(ps, 'sala', salaPad), salaPad };
+}
+
+/* o carimbo das folhas da sala: os dados de cada tipo de folha (AC, Sinal ou os dois) e os campos editáveis */
+function carimboDaSala(P, Q, ps, meta, modo, esc, alvos, { numero, total, razaoLogo, sala, salaPad }) {
+  const its = ps.telas.filter(it => it.pl), g0 = its[0];
   const tot = ps.telas.reduce((a, it) => ({ gab: a.gab + it.g.gabinetes, cases: a.cases + it.g.cases, kg: a.kg + it.g.peso_kg, med: a.med + it.g.potencia_med_w, max: a.max + it.g.potencia_max_w }), { gab: 0, cases: 0, kg: 0, med: 0, max: 0 });
   const pxW = its.reduce((a, it) => a + it.pl.colunas * it.pl.px_l, 0), pxH = Math.max(0, ...its.map(it => it.pl.linhas * it.pl.px_a));
   const modelos = [...new Set(ps.telas.map(it => it.painel.modelo).filter(Boolean))];
@@ -1377,9 +1388,45 @@ export function folhaTecnica(ps, modo, meta, { numero, total, razaoLogo, formato
     dir: [campo('Data de montagem', 'montagem', dataCurta(meta.montagem)), campo('Data de emissão', 'emissao', dataCurta(meta.emissao)), campo('Cliente', 'cliente', meta.cliente), campo('Agência', 'agencia', meta.agencia)],
     com: campo('Nº O.S', 'os', meta.os), numero, total, razaoLogo
   });
-  notasDaFolha(P, alvos, ps, modo, F, U);
-  moverTextos(P, alvos, (ps.cfg.layout || {})[modo]);
-  return { tipo: modo, prims: P, formato: F, escala: esc, area, alvos };
+}
+
+/* ---------------- folhas que a pessoa acrescenta ----------------
+ * projeto.extras = [{ id, tipo: 'branco' | 'imagem' | 'copia', base: 'ac'|'sinal'|'ambos' (cópia), depois: '<folha>',
+ * img: { data, w, h } (imagem) }] — a chave da folha é 'x:<id>' (o lugar dos aparelhos, o zoom, os textos livres e o
+ * título dela são só dela). A cópia é a mesma sala desenhada de novo (outra vista: outro zoom, outros lugares). */
+export const NOME_TECNICO = { ac: 'AC', sinal: 'Sinal', ambos: 'AC e Sinal' };
+export const NOME_EXTRA = { branco: 'Em branco', imagem: 'Imagem' };
+export function folhaExtra(ps, ex, meta, op = {}) {
+  const key = 'x:' + ex.id;
+  if (ex.tipo === 'copia') {
+    const base = ex.base, T = ps.cfg.textos || {}, lay = {};
+    for (const [k, v] of Object.entries((ps.cfg.layout || {})[key] || {})) lay[k === 'txt:titulo:' + key ? 'txt:titulo:' + base : k] = v;
+    const textos = Object.assign({}, T);
+    if (T['titulo:' + key] != null) textos['titulo:' + base] = T['titulo:' + key];
+    const cfg = Object.assign({}, ps.cfg, { layout: Object.assign({}, ps.cfg.layout, { [base]: lay }), textos,
+      notas: (ps.cfg.notas || []).filter(n => n && n.folha === key).map(n => Object.assign({}, n, { folha: base })) });
+    const f = folhaTecnica(Object.assign({}, ps, { cfg }), base, meta, op);
+    for (const q of f.prims) if (q.id === 'txt:titulo:' + base) q.id = 'txt:titulo:' + key;
+    for (const a of f.alvos) if (a.tipo === 'texto' && a.chave === 'titulo:' + base) a.chave = 'titulo:' + key;
+    return Object.assign(f, { tipo: key, base, extra: ex.id, nome: NOME_TECNICO[base] + ' (cópia)' });
+  }
+  // em branco / com imagem: a moldura, o título e o carimbo da sala; a imagem ocupa a área do desenho
+  const F = FORMATOS[op.formato] || FORMATOS.a3, Q = quadro(F), { U, MG, PW } = Q, P = [], alvos = [];
+  P.push({ t: 'rect', x: MG, y: MG, w: PW - 2 * MG, h: F.h - 2 * MG, stroke: '#1e1e1e', sw: 0.4 * U });
+  const { sala, salaPad } = salaDaFolha(ps, meta);
+  const titPad = (ex.tipo === 'imagem' ? 'Imagem' : 'Observações') + (sala ? ' · ' + sala : '');
+  P.push({ t: 'text', id: 'txt:titulo:' + key, x: MG + 4 * U, y: MG + 5.6 * U, txt: textoDe(ps, 'titulo:' + key, titPad), size: 9 * U, bold: true, color: '#464646' });
+  alvoTexto(alvos, ps, 'titulo:' + key, 'Título da folha', titPad, MG + 4 * U, MG + 5.6 * U, 9 * U, true);
+  const area = { x: MG + 6 * U, y: MG + 13 * U, w: PW - 2 * MG - 12 * U, h: Q.drawBottom - (MG + 13 * U) };
+  const im = ex.img;
+  if (ex.tipo === 'imagem' && im && im.data && im.w > 0 && im.h > 0) {
+    const k = Math.min(area.w / im.w, area.h / im.h), w = im.w * k, h = im.h * k;
+    P.push({ t: 'img', src: key, data: im.data, x: area.x + (area.w - w) / 2, y: area.y + (area.h - h) / 2, w, h });
+  } else if (ex.tipo === 'imagem') P.push({ t: 'text', x: area.x + area.w / 2, y: area.y + area.h / 2, txt: 'Sem imagem', size: 9 * U, align: 'center', color: '#9ca3af' });
+  carimboDaSala(P, Q, ps, meta, 'ambos', 0, alvos, Object.assign({}, op, { sala, salaPad }));
+  notasDaFolha(P, alvos, ps, key, F, U);
+  moverTextos(P, alvos, (ps.cfg.layout || {})[key]);
+  return { tipo: key, extra: ex.id, extraTipo: ex.tipo, livre: true, nome: NOME_EXTRA[ex.tipo], prims: P, formato: F, escala: 0, area, alvos };
 }
 
 
@@ -1469,8 +1516,19 @@ export function folhasTecnicas(ps, meta, { inicio, total, razaoLogo, folhas, for
   if (!desenhaveis.length) return [];
   const f = folhas || ps.cfg.folhas;
   const modos = f === 'juntas' ? ['ambos'] : f === 'separadas' ? ['ac', 'sinal'] : (desenhaveis.length === 1 && ps.reguas <= 1 ? ['ambos'] : ['ac', 'sinal']);
-  const n0 = inicio || 0;
-  const tec = modos.map((m, i) => folhaTecnica(ps, m, meta, { numero: n0 + i + 1, total: total || n0 + modos.length, razaoLogo, formato: formato || ps.cfg.folha }));
+  const n0 = inicio || 0, ocultas = new Set(Array.isArray(ps.cfg.ocultas) ? ps.cfg.ocultas : []);
+  const seq = modos.filter(m => !ocultas.has(m)).map(m => ({ key: m, m }));
+  for (const ex of Array.isArray(ps.cfg.extras) ? ps.cfg.extras : []) {
+    if (!ex || !ex.id || !['branco', 'imagem', 'copia'].includes(ex.tipo) || (ex.tipo === 'copia' && !TIPOS_TECNICO[ex.base])) continue;
+    let i = ex.depois === 'titulo' ? -1 : seq.findIndex(q => q.key === ex.depois);
+    if (ex.depois !== 'titulo' && i < 0) i = seq.length - 1;                  // a folha de referência saiu: vai pro fim
+    seq.splice(i + 1, 0, { key: 'x:' + ex.id, ex });
+  }
+  const fmt = formato || ps.cfg.folha, tot = total || n0 + seq.length;
+  const tec = seq.map((q, i) => {
+    const op = { numero: n0 + i + 1, total: tot, razaoLogo, formato: fmt };
+    return q.ex ? folhaExtra(ps, q.ex, meta, op) : folhaTecnica(ps, q.m, meta, op);
+  });
   return capa ? [folhaTitulo(ps, meta, { formato: formato || ps.cfg.folha, razaoLogo })].concat(tec) : tec;
 }
 
@@ -1491,7 +1549,7 @@ export function svg(folha, imagens = {}, { classe = '', alvos = false, sel = nul
       const anc = p.align === 'center' ? 'middle' : p.align === 'right' ? 'end' : 'start';
       const rot = p.ang ? ` transform="rotate(${-p.ang} ${f(p.x)} ${f(p.y)})"` : '';
       out.push(`<text x="${f(p.x)}" y="${f(p.y)}" font-size="${f(p.size * MM_PT)}" font-family="Helvetica,Arial,sans-serif"${p.bold ? ' font-weight="700"' : ''}${p.cs ? ` letter-spacing="${f(p.cs)}"` : ''} fill="${p.color || '#000'}" text-anchor="${anc}"${rot}>${esc(p.txt)}</text>`);
-    } else if (p.t === 'img' && imagens[p.src]) out.push(`<image href="${esc(imagens[p.src])}" x="${f(p.x)}" y="${f(p.y)}" width="${f(p.w)}" height="${f(p.h)}" preserveAspectRatio="xMidYMid meet"/>`);
+    } else if (p.t === 'img' && (p.data || imagens[p.src])) out.push(`<image href="${esc(p.data || imagens[p.src])}" x="${f(p.x)}" y="${f(p.y)}" width="${f(p.w)}" height="${f(p.h)}" preserveAspectRatio="xMidYMid meet"/>`);
     else if (p.t === 'simbolo') out.push(simboloSvg(p, f));
   }
   // alças invisíveis por cima dos aparelhos que dá para arrastar (só na prévia do app)
@@ -1541,6 +1599,8 @@ export function pdf(doc, folha, imagens = {}) {
       if (p.ang) o.angle = p.ang;
       doc.text(String(p.txt), p.x, p.y, o);
       if (p.cs && doc.setCharSpace) doc.setCharSpace(0);
+    } else if (p.t === 'img' && p.data) {
+      doc.addImage(p.data, /^data:image\/png/.test(p.data) ? 'PNG' : 'JPEG', p.x, p.y, p.w, p.h, 'pj-' + p.src, 'FAST');
     } else if (p.t === 'img' && imagens[p.src]) {
       const im = imagens[p.src], k = Math.min(p.w / im.w, p.h / im.h), w = im.w * k, h = im.h * k;
       doc.addImage(im.data, 'PNG', p.x + (p.w - w) / 2, p.y + (p.h - h) / 2, w, h, 'pj-' + p.src, 'FAST');

@@ -178,6 +178,15 @@ projeto, local, tipo de projeto, engenheiro(a) responsável, data, escala, OS, c
   categorias como no romaneio, quadradinhos *Separado* / *Retorno*, e as assinaturas na última folha. Lista grande
   quebra em quantas folhas precisar. No PDF do evento, as salas vêm em sequência (título + folhas técnicas) e **todas
   as listas no fim**, com a numeração corrida. Tira em *Energia e processamento → Lista no fim do PDF: Sem*.
+- **Folhas do projeto: excluir e acrescentar** (nas *Folhas do PDF*):
+  - **Excluir folha** (botão na barra da folha): Título, AC, Sinal ou Lista saem do PDF; a numeração se refaz.
+    Para voltar: **+ Folha → Pôr de volta**. O projeto fica sempre com pelo menos uma folha de desenho.
+  - **+ Folha** (ao lado das abas): a folha nova entra **depois da que está aberta**, com a moldura e o carimbo da sala:
+    - **Com imagem**: implantação, render ou foto do palco (JPG ou PNG; a imagem é guardada com a sala, reduzida a
+      2000 px). Ocupa a área do desenho sem deformar; *Trocar imagem* na barra;
+    - **Em branco**: para observações e instruções de montagem (+ Texto, com seta);
+    - **Cópia desta folha** (AC ou Sinal): outra vista da mesma sala — zoom, lugares, título e textos só dela.
+  - Título e textos de cada folha acrescentada são editáveis como nas outras; excluir uma acrescentada: Ctrl+Z desfaz.
 - **Prancha editável** (na prévia das *Folhas do PDF*; tudo vem no padrão e o que você muda fica gravado na sala
   e vale no PDF):
   - **arrastar** telas, racks, controladoras/CVT e a processadora — os cabos se refazem sozinhos;
@@ -317,4 +326,4 @@ banco de verdade — exclusão vira marcação, para todos os aparelhos ficarem 
 | `js/ui/*.js` | as telas |
 | `js/permissoes.js` | quem pode o quê (módulos, níveis, modelos prontos) — o banco usa a mesma tabela |
 | `supabase-led.sql` | banco, permissões por pessoa (RLS), tempo real e o administrador |
-| `test/` | `node --test` dentro de `led/` — 85 testes (perdas, cabeamento, portas à mão, energia, processamento e projeto técnico, critérios de aceite, Honda 6 × 3,5 m, Syngenta, Borges e Costa, sincronização offline) |
+| `test/` | `node --test` dentro de `led/` — 86 testes (perdas, cabeamento, portas à mão, energia, processamento e projeto técnico, critérios de aceite, Honda 6 × 3,5 m, Syngenta, Borges e Costa, sincronização offline) |

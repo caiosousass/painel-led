@@ -263,6 +263,95 @@ function ligarPrancha(el, ctx, lista, id) {
   if (!folha) return;
   const psAgora = () => M.planoSala(lista.telas || [], ctx.catIdx(), lista.projeto);
   const proj = extra => Object.assign({}, lista.projeto || {}, extra);
+
+  // ---- folhas: excluir, acrescentar (em branco, com imagem, cópia desta) e pôr de volta ----
+  // a imagem fica com a sala: no máximo 2000 px e em JPG (fundo branco no lugar do transparente)
+  const lerImagem = arq => new Promise((ok, erro) => {
+    const url = URL.createObjectURL(arq), img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, 2000 / Math.max(img.naturalWidth, img.naturalHeight)), cv = document.createElement('canvas');
+      cv.width = Math.max(1, Math.round(img.naturalWidth * k)); cv.height = Math.max(1, Math.round(img.naturalHeight * k));
+      const g = cv.getContext('2d');
+      g.fillStyle = '#ffffff'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(img, 0, 0, cv.width, cv.height);
+      URL.revokeObjectURL(url);
+      ok({ data: cv.toDataURL('image/jpeg', 0.82), w: cv.width, h: cv.height });
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); erro(new Error('Não deu para abrir essa imagem — use JPG ou PNG (de PDF, tire um print).')); };
+    img.src = url;
+  });
+  const nomeDaFolha = f => f.nome || NOME_FOLHA[f.tipo] || 'Folha';
+  const porFolha = ex => {
+    const pj = lista.projeto || {}, k = 'x:' + ex.id, extra = { extras: (pj.extras || []).concat([ex]) };
+    if (ex.tipo === 'copia') {   // começa igual à folha de onde saiu (lugares, zoom, nomes arrastados e título)
+      const lay = {};
+      for (const [c, v] of Object.entries((pj.layout || {})[folha.tipo] || {})) lay[c.startsWith('txt:titulo:') ? 'txt:titulo:' + k : c] = JSON.parse(JSON.stringify(v));
+      extra.layout = Object.assign({}, pj.layout, { [k]: lay });
+      const tt = (pj.textos || {})['titulo:' + folha.tipo];
+      if (folha.extra && tt != null) extra.textos = Object.assign({}, pj.textos, { ['titulo:' + k]: tt });
+    }
+    const novo = proj(extra), i = folhasDaLista(ctx, Object.assign({}, lista, { projeto: novo }), { hoje: ctx.hoje() }).findIndex(f => f.tipo === k);
+    if (i >= 0) folhaVista.set(id, i);
+    return gravar(novo, { sel: null });
+  };
+  bt('.pj-folha-nova', async () => {
+    const pj = lista.projeto || {}, base = folha.base || (['ac', 'sinal', 'ambos'].includes(folha.tipo) ? folha.tipo : null);
+    const voltar = [];
+    if (pj.capa === '0') voltar.push(['v:titulo', 'Título']);
+    for (const m of pj.ocultas || []) if (NOME_FOLHA[m]) voltar.push(['v:' + m, NOME_FOLHA[m]]);
+    if (pj.listas_pdf === '0') voltar.push(['v:lista', 'Lista']);
+    const op = (v, t, d) => `<button class="pj-folha-op" data-op="${v}"><b>${t}</b><span class="mut2">${d}</span></button>`;
+    const r = await B.modal({
+      titulo: 'Acrescentar folha',
+      corpo: `<p class="dica" style="margin-top:0">A folha nova entra depois de <b>${B.esc(nomeDaFolha(folha))}</b>, com a moldura e o carimbo da sala.</p>
+        <div class="pj-folha-ops">
+          <label class="pj-folha-op"><input type="file" accept="image/*" class="f-img" hidden><b>Com imagem</b><span class="mut2">Implantação, render ou foto do palco (JPG ou PNG). Dá para pôr textos e setas por cima.</span></label>
+          ${op('branco', 'Em branco', 'Para escrever textos e setas: observações, instruções de montagem.')}
+          ${base ? op('copia', 'Cópia desta folha (' + NOME_FOLHA[base] + ')', 'Outra vista da sala: outro zoom, outros lugares, outro título.') : ''}
+        </div>
+        ${voltar.length ? `<p class="peq mut2" style="margin:14px 0 6px">Pôr de volta uma folha excluída:</p><div class="linha-flex" style="flex-wrap:wrap;gap:6px">${voltar.map(([v, t]) => `<button class="btn sm" data-op="${v}">${B.esc(t)}</button>`).join('')}</div>` : ''}`,
+      botoes: [{ txt: 'Cancelar', valor: null }],
+      aoAbrir: (m, fechar) => {
+        m.querySelectorAll('[data-op]').forEach(b => { b.onclick = () => fechar({ op: b.dataset.op }); });
+        m.querySelector('.f-img').onchange = e => { const a = e.target.files[0]; if (a) fechar({ op: 'imagem', arquivo: a }); };
+      }
+    });
+    if (!r) return;
+    const nid = ctx.novoId(), depois = folha.tipo === 'lista' ? '' : folha.tipo;
+    if (r.op === 'branco') return porFolha({ id: nid, tipo: 'branco', depois });
+    if (r.op === 'copia') return porFolha({ id: nid, tipo: 'copia', base, depois });
+    if (r.op === 'imagem') {
+      try { return porFolha({ id: nid, tipo: 'imagem', depois, img: await lerImagem(r.arquivo) }); } catch (e) { return B.toast(e.message, { tipo: 'erro' }); }
+    }
+    if (r.op === 'v:titulo') return gravar(proj({ capa: '1' }));
+    if (r.op === 'v:lista') return gravar(proj({ listas_pdf: '1' }));
+    if (r.op.startsWith('v:')) return gravar(proj({ ocultas: (pj.ocultas || []).filter(m => m !== r.op.slice(2)) }));
+  });
+  bt('.pj-folha-tirar', async () => {
+    const key = folha.tipo, pj = lista.projeto || {}, desenho = f => f.tipo !== 'titulo' && f.tipo !== 'lista';
+    if (desenho(folha) && !fs0.some(f => desenho(f) && f.tipo !== key)) return B.toast('O projeto precisa de pelo menos uma folha de desenho — acrescente outra antes de excluir esta.');
+    const ok = await B.confirmar(`Excluir a folha "${nomeDaFolha(folha)}"?`, folha.extra ? 'Ela sai do projeto (Ctrl+Z desfaz).'
+      : key === 'lista' ? 'A lista sai do PDF (a lista da sala continua igual). Para voltar: <b>+ Folha</b>.' : 'Ela sai do PDF. Para voltar: <b>+ Folha</b> → pôr de volta.', { sim: 'Excluir', perigo: true });
+    if (!ok) return;
+    if (key === 'titulo') return gravar(proj({ capa: '0' }), { sel: null });
+    if (key === 'lista') return gravar(proj({ listas_pdf: '0' }), { sel: null });
+    if (folha.extra) {
+      const sai = (pj.extras || []).find(x => x.id === folha.extra) || {}, layout = Object.assign({}, pj.layout), textos = Object.assign({}, pj.textos);
+      delete layout[key]; delete textos['titulo:' + key];
+      // as que vinham depois dela ficam no lugar dela
+      const extras = (pj.extras || []).filter(x => x.id !== folha.extra).map(x => (x.depois === key ? Object.assign({}, x, { depois: sai.depois }) : x));
+      return gravar(proj({ extras, notas: (pj.notas || []).filter(n => n.folha !== key), layout, textos }), { sel: null });
+    }
+    return gravar(proj({ ocultas: [...new Set((pj.ocultas || []).concat(key))] }), { sel: null });
+  });
+  const trocarImg = el.querySelector('.pj-img-trocar');
+  if (trocarImg) trocarImg.onchange = async e => {
+    const a = e.target.files[0];
+    if (!a) return;
+    try {
+      const img = await lerImagem(a), pj = lista.projeto || {};
+      return gravar(proj({ extras: (pj.extras || []).map(x => (x.id === folha.extra ? Object.assign({}, x, { img }) : x)) }));
+    } catch (er) { B.toast(er.message, { tipo: 'erro' }); }
+  };
   // muda as ligações: a sugestão vira montagem da pessoa; os lugares e rótulos arrastados vão junto
   const mudarProc = (fn, sel) => {
     const ps = psAgora(), { pr, novo } = processamentoEditavel(ctx, ps);
@@ -701,11 +790,11 @@ export function render(ctx, [id]) {
   ${htmlMontagem(ctx, lista, ps, pode)}
 
   <div class="card pj-folhas"><h2>Folhas do PDF <span class="conta">${folhas.length}</span>
-      <span class="dir">${folhas.length ? (() => { const on = document.body.classList.contains('cheio-pj'); return `<button class="btn sm tela-cheia-btn" data-cheio="pj" title="${on ? 'Sair da tela cheia (Esc)' : 'Tela cheia'}">${B.ico(on ? 'cheia_sair' : 'cheia')} ${on ? 'Sair' : 'Tela cheia'}</button> `; })() : ''}${folhas.map((f, i) => `<button class="btn sm folha-tab ${i === fi ? 'on' : ''}" data-i="${i}">${String(i + 1).padStart(2, '0')} · ${NOME_FOLHA[f.tipo]}${f.partes > 1 ? ' ' + f.parte : ''}</button>`).join(' ')}</span></h2>
+      <span class="dir">${folhas.length ? (() => { const on = document.body.classList.contains('cheio-pj'); return `<button class="btn sm tela-cheia-btn" data-cheio="pj" title="${on ? 'Sair da tela cheia (Esc)' : 'Tela cheia'}">${B.ico(on ? 'cheia_sair' : 'cheia')} ${on ? 'Sair' : 'Tela cheia'}</button> `; })() : ''}${folhas.map((f, i) => `<button class="btn sm folha-tab ${i === fi ? 'on' : ''}" data-i="${i}">${String(i + 1).padStart(2, '0')} · ${B.esc(f.nome || NOME_FOLHA[f.tipo])}${f.partes > 1 ? ' ' + f.parte : ''}</button>`).join(' ')}${pode && folhas.length ? ' <button class="btn sm pj-folha-nova" title="Acrescentar uma folha (em branco, com imagem ou cópia) — ou pôr de volta uma excluída">+ Folha</button>' : ''}</span></h2>
     ${pode && folhas.length ? (() => {
       const f = folhas[fi], h = historico.get(id) || { antes: [], depois: [] }, pj = lista.projeto || {};
       const temLay = Object.keys((pj.layout || {})[f.tipo] || {}).length, temTxt = Object.keys(pj.textos || {}).length, temLig = !!(pj.processamento && pj.processamento.ctrls);
-      const tec = ['ac', 'sinal', 'ambos'].includes(f.tipo), comAc = f.tipo === 'ac' || f.tipo === 'ambos', comSinal = f.tipo === 'sinal' || f.tipo === 'ambos';
+      const modoF = f.base || f.tipo, tec = ['ac', 'sinal', 'ambos'].includes(modoF), comAc = modoF === 'ac' || modoF === 'ambos', comSinal = modoF === 'sinal' || modoF === 'ambos';
       const procAtual = Cab.modeloProcessadora(pj.processadora);
       return `<div class="pj-barra">
         ${tec ? `<span class="peq mut2">Acrescentar:</span><button class="btn sm pj-tela-nova" title="Outro painel na sala (nome, modelo e medida)">+ Painel</button>` : ''}
@@ -713,13 +802,15 @@ export function render(ctx, [id]) {
         ${comSinal ? ['H2', 'H5', 'H9', 'H15'].map(h => `<button class="btn sm pj-proc-nova ${h === procAtual ? 'pri' : ''}" data-mod="${h}" title="${h === procAtual ? 'A processadora desta sala' : 'Processadora Novastar ' + h + ' (uma por sala: troca a que estiver)'}">${h === procAtual ? '' : '+ '}${h}</button>`).join('') : ''}
         ${comSinal ? Object.entries(M.CONTROLADORAS).map(([t, C]) => `<button class="btn sm pj-novo" data-tipo="${t}">+ ${C.nome}</button>`).join('') : ''}
         ${f.tipo !== 'lista' ? '<button class="btn sm pj-nota-nova" title="Acrescentar um texto (com seta, se quiser) nesta folha">+ Texto</button>' : '<span class="peq mut2">A lista sai do jeito que está na aba Lista da sala.</span>'}
-        ${f.tipo !== 'titulo' && f.tipo !== 'lista' ? `<span class="pj-zoom-g"><button class="btn sm pj-zoom" data-z="-1" title="Desenho menor">−</button><span class="peq mut2">Desenho ${Math.round((+((pj.layout || {})[f.tipo] || {}).zoom || 1) * 100)}%</span><button class="btn sm pj-zoom" data-z="1" title="Desenho maior">+</button></span>` : ''}
+        ${f.extraTipo === 'imagem' ? '<label class="btn sm" title="Trocar a imagem desta folha (JPG ou PNG)">Trocar imagem<input type="file" accept="image/*" class="pj-img-trocar" hidden></label>' : ''}
+        ${tec ? `<span class="pj-zoom-g"><button class="btn sm pj-zoom" data-z="-1" title="Desenho menor">−</button><span class="peq mut2">Desenho ${Math.round((+((pj.layout || {})[f.tipo] || {}).zoom || 1) * 100)}%</span><button class="btn sm pj-zoom" data-z="1" title="Desenho maior">+</button></span>` : ''}
         <span class="cresce"></span>
+        <button class="btn sm danger pj-folha-tirar" title="Tirar esta folha do projeto">Excluir folha</button>
         <button class="btn sm pj-desf" ${h.antes.length ? '' : 'disabled'} title="Desfazer (Ctrl+Z)">↶ Desfazer</button>
         <button class="btn sm pj-ref" ${h.depois.length ? '' : 'disabled'} title="Refazer (Ctrl+Y)">↷ Refazer</button></div>`
         + `<div class="pj-palco"><div class="proj-prev pj-folha pode">${svgDaFolha(ctx, lista, f, { alvos: true, sel: selPrancha.get(id) })}</div>`
         + selecaoHtml(ctx, ps, selPrancha.get(id)) + '</div>'
-        + (f.tipo === 'lista' ? '' : `<div class="pj-arraste peq mut2">${B.ico('info')} <span class="cresce">Toque (ou botão direito) num painel, rack, aparelho ou na processadora para editar, duplicar ou excluir · arraste para mudar o lugar · bolinha verde da porta até uma controladora/CVT liga o cabo · toque num texto para escrever por cima · + Texto acrescenta um texto (com seta).</span>
+        + (f.tipo === 'lista' ? '' : `<div class="pj-arraste peq mut2">${B.ico('info')} <span class="cresce">${!tec ? 'Toque num texto para escrever por cima · + Texto acrescenta um texto (com seta) · arraste os textos para mudar o lugar.' : `Toque (ou botão direito) num painel, rack, aparelho ou na processadora para editar, duplicar ou excluir · arraste para mudar o lugar · bolinha verde da porta até uma controladora/CVT liga o cabo · toque num texto para escrever por cima · + Texto acrescenta um texto (com seta).`}</span>
           ${temLay ? '<button class="btn sm pj-lay-auto">Lugares automáticos</button>' : ''}${temLig ? '<button class="btn sm pj-lig-auto">Ligações automáticas</button>' : ''}${temTxt ? '<button class="btn sm pj-txt-auto">Textos padrão</button>' : ''}</div>`);
     })() : folhas.length ? `<div class="proj-prev pj-folha">${svgDaFolha(ctx, lista, folhas[fi])}</div>` : '<p class="muted">Ponha um painel com modelo e medida (L × A) — o desenho aparece aqui.</p>'}
     <div class="pj-resumo">

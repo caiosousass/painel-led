@@ -352,3 +352,36 @@ test('a processadora vem antes do CVT: 1 tela com CVT já desenha a processadora
   assert.ok(h9.prims.some(p => p.t === 'text' && p.txt === 'Processadora H9'));
   assert.ok(!alvos(M.planoSala(t('cvt10'), cat, { processadora: Cab.SEM_PROCESSADORA })).some(a => a.tipo === 'proc'));
 });
+
+test('folhas do projeto: excluir AC/Sinal, acrescentar em branco, com imagem e cópia (depois da folha escolhida)', () => {
+  const cat = catalogoInicial();
+  const telas = [{ id: 'c', nome: 'Central', painel: 'led-v10', modo: 'medida', largura_m: 6, altura_m: 3 }];
+  const meta = { sala: 'Auditório', os: '34630' };
+  const fl = sala => Cab.folhasTecnicas(M.planoSala(telas, cat, Object.assign({ folhas: 'separadas' }, sala)), meta, { capa: true });
+  const num = f => f.prims.filter(p => p.t === 'text' && /^\d+\/\d+$/.test(p.txt)).map(p => p.txt)[0];
+  // excluir a de AC: fica título + sinal, numerada 1/1
+  const semAc = fl({ ocultas: ['ac'] });
+  assert.deepEqual(semAc.map(f => f.tipo), ['titulo', 'sinal']);
+  assert.equal(semAc[1].prims.some(p => p.t === 'text' && p.txt === '1'), true);
+  // acrescentar: imagem depois do título, em branco depois do sinal, cópia do sinal depois da de AC
+  const img = { data: 'data:image/jpeg;base64,AAAA', w: 2000, h: 1000 };
+  const ex = [{ id: 'i', tipo: 'imagem', depois: 'titulo', img }, { id: 'b', tipo: 'branco', depois: 'sinal' }, { id: 'k', tipo: 'copia', base: 'sinal', depois: 'ac' }];
+  const todas = fl({ extras: ex, layout: { 'x:k': { zoom: 0.5 } }, textos: { 'titulo:x:k': 'Sinal — vista do palco' }, notas: [{ id: 'n', folha: 'x:b', txt: 'Montar antes do palco', fx: 0.1, fy: 0.2 }] });
+  assert.deepEqual(todas.map(f => f.tipo), ['titulo', 'x:i', 'ac', 'x:k', 'sinal', 'x:b']);
+  assert.deepEqual(todas.slice(1).map(num), ['1/5', '2/5', '3/5', '4/5', '5/5']);
+  assert.deepEqual(todas.slice(1).map(f => f.nome || f.tipo), ['Imagem', 'ac', 'Sinal (cópia)', 'sinal', 'Em branco']);
+  // a imagem cabe na área sem deformar (2:1)
+  const im = todas[1].prims.find(p => p.t === 'img' && p.data);
+  assert.ok(Math.abs(im.w / im.h - 2) < 1e-9 && im.w <= todas[1].area.w + 1e-9 && im.h <= todas[1].area.h + 1e-9);
+  assert.ok(Cab.svg(todas[1]).includes('data:image/jpeg;base64,AAAA'));
+  // a cópia: o zoom e o título são só dela; a original continua igual
+  const copia = todas[3], orig = todas[4];
+  assert.equal(copia.base, 'sinal');
+  assert.ok(Math.abs(copia.escala - orig.escala * 0.5) < 1e-9);
+  assert.ok(copia.prims.some(p => p.txt === 'Sinal — vista do palco') && !orig.prims.some(p => p.txt === 'Sinal — vista do palco'));
+  assert.ok(copia.alvos.some(a => a.tipo === 'texto' && a.chave === 'titulo:x:k'));
+  // o texto livre é da folha em branco
+  assert.ok(todas[5].prims.some(p => p.txt === 'Montar antes do palco') && !orig.prims.some(p => p.txt === 'Montar antes do palco'));
+  // a folha de referência saiu (AC excluída): a cópia vai pro fim
+  assert.deepEqual(fl({ ocultas: ['ac'], extras: [ex[2]] }).map(f => f.tipo), ['titulo', 'sinal', 'x:k']);
+});
