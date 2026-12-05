@@ -284,6 +284,13 @@ bancada também entra na *Produção da equipe* da Manutenção e no relatório 
 
 Tudo é editável: **Regras** (com simulador) e **Catálogo**.
 
+**Categorias do catálogo** (Catálogo → *Categorias*): criar, renomear, excluir e mudar a ordem (↑ ↓). Ao excluir
+uma categoria com itens, você escolhe para qual categoria eles vão. *Painel de LED* não sai (é dela que o sistema
+tira os painéis), mas pode mudar de lugar e de nome. **A ordem das categorias é a ordem da lista**: na tela, na
+impressão, na separação, no retorno e na folha do projeto; dentro de cada categoria vale a *Ordem no galpão* do
+item. As categorias ficam num documento só, na tabela do catálogo (`_categorias`) — sincroniza com a equipe e vai
+no backup, sem mudar nada no banco.
+
 ## Ligar o modo online (equipe + logins + permissões)
 
 Usa o **mesmo Supabase do Projetech Calculator** — o login é o mesmo.
@@ -334,4 +341,4 @@ banco de verdade — exclusão vira marcação, para todos os aparelhos ficarem 
 | `js/ui/*.js` | as telas |
 | `js/permissoes.js` | quem pode o quê (módulos, níveis, modelos prontos) — o banco usa a mesma tabela |
 | `supabase-led.sql` | banco, permissões por pessoa (RLS), tempo real e o administrador |
-| `test/` | `node --test` dentro de `led/` — 88 testes (perdas, cabeamento, portas à mão, energia, processamento e projeto técnico, critérios de aceite, Honda 6 × 3,5 m, Syngenta, Borges e Costa, sincronização offline) |
+| `test/` | `node --test` dentro de `led/` — 90 testes (perdas, cabeamento, portas à mão, energia, processamento e projeto técnico, critérios de aceite, Honda 6 × 3,5 m, Syngenta, Borges e Costa, sincronização offline) |

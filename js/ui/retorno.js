@@ -10,7 +10,7 @@ export function render(ctx, [id]) {
   const lista = ctx.lista(id);
   if (!lista) return `<div class="card vazio">Lista não encontrada.</div>`;
   const cat = ctx.catIdx();
-  const linhas = M.ordenarParaSeparar(ctx.linhasDa(id).filter(M.linhaAtiva), ctx.est.catalogo).filter(l => M.quantidadeEnviada(l) > 0);
+  const linhas = M.ordenarParaSeparar(ctx.linhasDa(id).filter(M.linhaAtiva), ctx.est.catalogo, ctx.ORDEM_CAT).filter(l => M.quantidadeEnviada(l) > 0);
   const res = M.resumoRetorno(linhas);
   const fechado = lista.status === 'retornada';
   const podeConferir = ['separada', 'em_evento'].includes(lista.status) && ctx.pode('retorno');

@@ -557,3 +557,9 @@ body.cheio-mt .mt-quadro{max-height:calc(100vh - 150px)}
 /* barra das salas (lista e projeto da sala) */
 .salas-bar .chip .mut2{font-weight:600;margin-left:3px}
 .salas-bar .chip.add-sala{color:var(--acc);border-style:dashed}
+
+/* Catálogo → Categorias */
+.cat-lin{display:grid;grid-template-columns:auto auto 1fr auto auto;gap:6px;align-items:center;margin:0 0 6px}
+.cat-lin .cat-nome{min-width:0;min-height:40px;padding:8px 10px}
+.cat-lin.saiu{display:flex;gap:10px;opacity:.8;padding:4px 2px}
+.cat-lin.saiu select{width:auto;display:inline-block;margin-left:4px;min-height:36px;padding:6px 10px}

@@ -43,10 +43,15 @@ function carregarScript(src) {
   return new Promise((ok, erro) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => erro(new Error('Não carregou ' + src)); document.head.appendChild(s); });
 }
 
+const CATS_PADRAO = CATEGORIAS.map(([id, nome]) => ({ id, nome }));
+
 let D;
 const ctx = {
   M, B,
-  CATEGORIAS: Object.fromEntries(CATEGORIAS), ORDEM_CAT: CATEGORIAS.map(c => c[0]),
+  // categorias do catálogo: as que o setor montou (Catálogo → Categorias), na ordem escolhida — é a ordem da lista
+  get CATS() { return M.categoriasEmOrdem(D && D.estado.categorias && D.estado.categorias.categorias, CATS_PADRAO, D ? D.estado.catalogo : []); },
+  get CATEGORIAS() { return Object.fromEntries(this.CATS.map(c => [c.id, c.nome])); },
+  get ORDEM_CAT() { return this.CATS.map(c => c.id); },
   TIPOS_PRODUCAO: Object.fromEntries(TIPOS_PRODUCAO), DEFEITOS,
   ACOES_MANUT, DEFEITOS_MANUT: Object.fromEntries(DEFEITOS_MANUT), UNIDADES_MANUT: Object.fromEntries(UNIDADES_MANUT),
   get D() { return D; },

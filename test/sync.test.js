@@ -103,3 +103,17 @@ test('o que o técnico tica aparece no aparelho do supervisor; sem sinal fica na
   assert.deepEqual(novo.estado.linhas.map(l => l.id), ['b']);
   assert.equal(novo.estado.listas[0].evento, 'Honda');
 });
+
+test('categorias do catálogo: documento à parte (estado.categorias), fora da lista de itens, e vão no backup', async () => {
+  const { ID_CATEGORIAS } = await import('../js/dados.js');
+  const D = await abrirDados();
+  await D.salvar('catalogo', [{ id: 'pc', nome: 'Powercon', cat: 'energia', ordem: 10 }]);
+  await D.salvar('catalogo', { id: ID_CATEGORIAS, categorias: [{ id: 'energia', nome: 'Energia' }, { id: 'nova', nome: 'Nova' }] });
+  assert.deepEqual(D.estado.catalogo.map(c => c.id), ['pc']);
+  assert.deepEqual(D.estado.categorias.categorias.map(c => c.id), ['energia', 'nova']);
+  const backup = JSON.parse(JSON.stringify(D.exportar()));
+  const D2 = await abrirDados();
+  await D2.importar(backup);
+  assert.deepEqual(D2.estado.categorias.categorias.map(c => c.nome), ['Energia', 'Nova']);
+  assert.deepEqual(D2.estado.catalogo.map(c => c.id), ['pc']);
+});

@@ -1,4 +1,5 @@
 /* Tela: Catálogo — os itens do setor (a "lista zerada"), com quantidade de inventário e dados do painel. */
+import { ID_CATEGORIAS } from '../dados.js';
 
 let busca = '';
 
@@ -7,18 +8,19 @@ export function render(ctx, [abrir]) {
   const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
   const q = norm(busca);
   const atual = M.estoqueAtual(ctx.est.catalogo, ctx.est.movimentos);
-  const grupos = ctx.ORDEM_CAT.map(k => [k, ctx.est.catalogo.filter(c => c.cat === k && (!q || norm(c.nome).includes(q))).sort((a, b) => (a.ordem || 0) - (b.ordem || 0))]).filter(g => g[1].length);
+  // sem busca, mostra também a categoria ainda vazia (acabou de ser criada)
+  const grupos = ctx.ORDEM_CAT.map(k => [k, ctx.est.catalogo.filter(c => c.cat === k && (!q || norm(c.nome).includes(q))).sort((a, b) => (a.ordem || 0) - (b.ordem || 0))]).filter(g => g[1].length || !q);
   const sup = ctx.pode('catalogo');
   if (abrir) setTimeout(() => { const c = ctx.item(abrir); if (c) editarItem(ctx, c); history.replaceState(null, '', '#/catalogo'); }, 50);
   return `
   <div class="cab"><div><h1>Catálogo</h1><div class="sub">A lista zerada do setor, na ordem do galpão. ${ctx.est.catalogo.length} itens.</div></div>
-    ${sup ? `<div class="acoes"><button class="btn pri novo">${B.ico('add')} Novo item</button></div>` : ''}</div>
+    ${sup ? `<div class="acoes"><button class="btn categorias" title="Criar, renomear, excluir e mudar a ordem das categorias — a ordem vale na lista">${B.ico('listas')} Categorias</button><button class="btn pri novo">${B.ico('add')} Novo item</button></div>` : ''}</div>
   <div class="busca-linha"><input type="search" class="buscar" placeholder="Buscar item…" value="${B.esc(busca)}"></div>
   ${grupos.map(([k, its]) => `<div class="card" style="padding:10px 12px"><h2>${B.esc(ctx.CATEGORIAS[k])} <span class="conta">${its.length}</span></h2>
     ${its.map(c => `<div class="lin" data-c="${B.esc(c.id)}" style="${c.ativo === false ? 'opacity:.5' : ''};cursor:pointer">
       <div class="nome">${B.esc(c.nome)}<small>${c.painel ? B.esc(c.painel.modelo || '') + ` · ${c.painel.por_case} gab/case · ${c.painel.por_circuito ? c.painel.por_circuito + ' gab/circuito' : 'circuito pelo consumo'}` : ''}${c.obs ? (c.painel ? ' · ' : '') + B.esc(c.obs) : ''}${c.ativo === false ? ' · inativo' : ''}</small></div>
       <span class="num ${c.qtd == null ? 'mut2' : ''}" style="font-weight:800">${c.qtd == null ? 'não contado' : B.num(atual.get(c.id))}</span>
-      <span>${B.ico('chev')}</span></div>`).join('')}</div>`).join('') || '<div class="card vazio">Nada encontrado.</div>'}`;
+      <span>${B.ico('chev')}</span></div>`).join('') || '<p class="muted peq" style="margin:4px 2px">Nenhum item ainda — escolha esta categoria ao cadastrar ou editar um item.</p>'}</div>`).join('') || '<div class="card vazio">Nada encontrado.</div>'}`;
 }
 
 export function ligar(el, ctx) {
@@ -26,6 +28,8 @@ export function ligar(el, ctx) {
   bus.addEventListener('input', () => { busca = bus.value; clearTimeout(bus._t); bus._t = setTimeout(() => { ctx.atualizar(); const b2 = document.querySelector('.buscar'); if (b2) { b2.focus(); b2.setSelectionRange(b2.value.length, b2.value.length); } }, 300); });
   const novo = el.querySelector('.novo');
   if (novo) novo.onclick = () => editarItem(ctx, null);
+  const cats = el.querySelector('.categorias');
+  if (cats) cats.onclick = () => editarCategorias(ctx);
   el.querySelectorAll('[data-c]').forEach(r => { r.onclick = () => editarItem(ctx, ctx.item(r.dataset.c)); });
 }
 
@@ -92,4 +96,112 @@ async function editarItem(ctx, c) {
   await ctx.D.salvar('catalogo', r, { silencioso: true });
   await ctx.D.registrar('catalogo', `${novo ? 'cadastrou' : 'alterou'} o item ${r.nome}${mudouQtd ? ` (inventário ${c.qtd == null ? '—' : c.qtd} → ${r.qtd == null ? '—' : r.qtd})` : ''}`, r.id);
   ctx.atualizar();
+}
+
+/* Categorias: criar, renomear, excluir (os itens dela vão para outra) e mudar a ordem.
+ * A ordem daqui é a ordem dos grupos na lista, na impressão, na separação, no retorno e na folha do projeto. */
+async function editarCategorias(ctx) {
+  const { B, M } = ctx;
+  const usam = id => ctx.est.catalogo.filter(c => c.cat === id).length;
+  const itensTxt = n => n === 1 ? '1 item' : n + ' itens';
+  const antes = ctx.CATS;
+  const cats = antes.map(c => ({ id: c.id, nome: c.nome }));
+  const sair = new Map(); // categoria excluída → { nome, destino } (para onde vão os itens dela)
+  const desenhar = el => {
+    for (const [, x] of sair) if (!cats.some(c => c.id === x.destino)) x.destino = cats[0] ? cats[0].id : null;
+    el.querySelector('.cats').innerHTML = cats.map((c, i) => `<div class="cat-lin" data-i="${i}">
+        <button class="icon-btn sm sobe" title="Subir" ${i ? '' : 'disabled'}>↑</button>
+        <button class="icon-btn sm desce" title="Descer" ${i < cats.length - 1 ? '' : 'disabled'}>↓</button>
+        <input class="cat-nome inp" value="${B.esc(c.nome)}" aria-label="Nome da categoria">
+        <span class="mut2 peq">${itensTxt(usam(c.id))}</span>
+        ${c.id === 'led' ? `<span class="icon-btn sm" title="Painel de LED não sai: é dela que o sistema tira os painéis (cases, gabinetes, projeto)">${B.ico('lock')}</span>`
+          : `<button class="icon-btn sm tira" title="Excluir categoria">${B.ico('trash')}</button>`}
+      </div>`).join('') + [...sair].map(([id, x]) => `<div class="cat-lin saiu" data-id="${B.esc(id)}">
+        <span class="cresce"><s>${B.esc(x.nome)}</s> — sai${usam(id) ? `; os ${itensTxt(usam(id))} vão para
+          <select class="cat-dest inp">${cats.map(c => `<option value="${B.esc(c.id)}" ${c.id === x.destino ? 'selected' : ''}>${B.esc(c.nome)}</option>`).join('')}</select>` : ''}</span>
+        <button class="link volta">Desfazer</button></div>`).join('');
+  };
+  const acrescentar = el => {
+    const inp = el.querySelector('.cat-nova');
+    const nome = inp.value.trim();
+    if (!nome) { inp.focus(); return; }
+    const id = M.idCategoria(nome, cats.map(c => c.id).concat([...sair.keys()], ctx.est.catalogo.map(c => c.cat)));
+    cats.push({ id, nome });
+    inp.value = '';
+    desenhar(el);
+    inp.focus();
+  };
+  const ok = await B.modal({
+    titulo: 'Categorias do catálogo', largo: true,
+    corpo: `<p class="dica" style="margin:0 0 10px">A ordem daqui é a ordem das categorias <b>na lista</b>, na impressão, na separação e no retorno.
+      Dentro de cada categoria vale a <i>Ordem no galpão</i> de cada item.</p>
+      <div class="cats"></div>
+      <div class="linha-flex" style="margin-top:12px"><input class="cat-nova cresce inp" placeholder="Nova categoria (ex.: Iluminação)" aria-label="Nova categoria">
+        <button class="btn add-cat">${B.ico('add')} Adicionar</button></div>`,
+    botoes: [{ txt: 'Cancelar', valor: null }, {
+      txt: 'Salvar', cls: 'pri', valor: true,
+      validar: el => {
+        let bom = true;
+        el.querySelectorAll('.cat-lin[data-i] .cat-nome').forEach(i => { const vazio = !i.value.trim(); i.classList.toggle('erro', vazio); if (vazio) bom = false; });
+        if (!bom) B.toast('Dê um nome a cada categoria.');
+        return bom;
+      }
+    }],
+    aoAbrir: el => {
+      desenhar(el);
+      el.addEventListener('input', e => {
+        const lin = e.target.closest('.cat-lin[data-i]');
+        if (lin && e.target.classList.contains('cat-nome')) cats[+lin.dataset.i].nome = e.target.value;
+      });
+      el.addEventListener('change', e => {
+        const lin = e.target.closest('.cat-lin.saiu');
+        if (lin && e.target.classList.contains('cat-dest')) sair.get(lin.dataset.id).destino = e.target.value;
+      });
+      el.querySelector('.cat-nova').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); acrescentar(el); } });
+      el.addEventListener('click', e => {
+        const b = e.target.closest('button');
+        if (!b) return;
+        if (b.classList.contains('add-cat')) return acrescentar(el);
+        const lin = b.closest('.cat-lin');
+        if (!lin) return;
+        if (lin.dataset.i != null) {
+          const i = +lin.dataset.i;
+          if (b.classList.contains('sobe') && i > 0) [cats[i - 1], cats[i]] = [cats[i], cats[i - 1]];
+          else if (b.classList.contains('desce') && i < cats.length - 1) [cats[i + 1], cats[i]] = [cats[i], cats[i + 1]];
+          else if (b.classList.contains('tira')) {
+            const [c] = cats.splice(i, 1);
+            sair.set(c.id, { nome: c.nome, destino: null });
+          } else return;
+          desenhar(el);
+        } else if (b.classList.contains('volta')) {
+          const id = lin.dataset.id, x = sair.get(id);
+          sair.delete(id);
+          cats.push({ id, nome: x.nome });
+          desenhar(el);
+        }
+      });
+    }
+  });
+  if (!ok) return;
+  const novas = cats.map(c => ({ id: c.id, nome: c.nome.trim() }));
+  // os itens das categorias excluídas vão para a categoria escolhida
+  const mover = [];
+  for (const [id, x] of sair) for (const c of ctx.est.catalogo.filter(c => c.cat === id)) mover.push(Object.assign({}, c, { cat: x.destino || novas[0].id }));
+  if (mover.length) await ctx.D.salvar('catalogo', mover, { silencioso: true });
+  // nome / cat / ativo: false só para um aparelho ainda na versão antiga tratar como item inativo (não aparece nos seletores)
+  await ctx.D.salvar('catalogo', { id: ID_CATEGORIAS, nome: 'Categorias do catálogo (ordem)', cat: '_sistema', ativo: false, ordem: 999999, qtd: null, categorias: novas }, { silencioso: true });
+  // o que mudou, para o registro de atividade
+  const nomeAntes = new Map(antes.map(c => [c.id, c.nome]));
+  const partes = [];
+  const criadas = novas.filter(c => !nomeAntes.has(c.id)).map(c => c.nome);
+  if (criadas.length) partes.push('criou ' + criadas.join(', '));
+  const renomeadas = novas.filter(c => nomeAntes.has(c.id) && nomeAntes.get(c.id) !== c.nome).map(c => nomeAntes.get(c.id) + ' → ' + c.nome);
+  if (renomeadas.length) partes.push('renomeou ' + renomeadas.join(', '));
+  const nomeNova = new Map(novas.map(c => [c.id, c.nome]));
+  if (sair.size) partes.push('excluiu ' + [...sair.values()].map(x => x.nome).join(', ') + (mover.length ? ` (${itensTxt(mover.length)} foram para outra categoria)` : ''));
+  const ordemAntes = antes.map(c => c.id).filter(id => nomeNova.has(id)).join(','), ordemDepois = novas.map(c => c.id).filter(id => nomeAntes.has(id)).join(',');
+  if (ordemAntes !== ordemDepois) partes.push('mudou a ordem');
+  if (partes.length) await ctx.D.registrar('catalogo', 'categorias do catálogo: ' + partes.join('; '), null);
+  ctx.atualizar();
+  if (partes.length) B.toast('Categorias salvas — a lista já segue esta ordem.');
 }

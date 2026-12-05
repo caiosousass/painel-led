@@ -9,7 +9,7 @@ export function render(ctx, [id]) {
   const lista = ctx.lista(id);
   if (!lista) return `<div class="card vazio">Lista não encontrada.</div>`;
   const cat = ctx.catIdx();
-  const todas = M.ordenarParaSeparar(ctx.linhasDa(id).filter(M.linhaAtiva), ctx.est.catalogo);
+  const todas = M.ordenarParaSeparar(ctx.linhasDa(id).filter(M.linhaAtiva), ctx.est.catalogo, ctx.ORDEM_CAT);
   const prog = M.progressoSeparacao(todas);
   const fechada = !['pronta', 'separando'].includes(lista.status) || !ctx.pode('separacao');
   const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -123,7 +123,7 @@ export function ligar(el, ctx, [id]) {
   if (todos) todos.onclick = async () => {
     const sem = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
     const q = sem(busca);
-    const alvo = M.ordenarParaSeparar(ctx.linhasDa(id).filter(M.linhaAtiva), ctx.est.catalogo)
+    const alvo = M.ordenarParaSeparar(ctx.linhasDa(id).filter(M.linhaAtiva), ctx.est.catalogo, ctx.ORDEM_CAT)
       .filter(l => M.statusSeparacao(l) === 'pendente')
       .filter(l => !q || sem(ctx.nomeItem(l.item)).includes(q));
     if (!alvo.length) return;
@@ -143,7 +143,7 @@ export function ligar(el, ctx, [id]) {
 
   const f = el.querySelector('.fechar');
   if (f) f.onclick = async () => {
-    const linhas = M.ordenarParaSeparar(ctx.linhasDa(id), ctx.est.catalogo);
+    const linhas = M.ordenarParaSeparar(ctx.linhasDa(id), ctx.est.catalogo, ctx.ORDEM_CAT);
     const pend = M.pendenciasSeparacao(linhas);
     let justificativa = '';
     if (pend.length) {

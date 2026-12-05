@@ -29,7 +29,7 @@ function metaDaLista(ctx, lista, hoje) {
 /* A lista de material da sala, do jeito que vai na folha (mesma ordem e categorias do romaneio impresso) */
 function dadosDaListaMaterial(ctx, lista) {
   const { B, M } = ctx, cat = ctx.catIdx();
-  const linhas = M.ordenarParaSeparar(ctx.linhasDa(lista.id).filter(M.linhaAtiva), ctx.est.catalogo);
+  const linhas = M.ordenarParaSeparar(ctx.linhasDa(lista.id).filter(M.linhaAtiva), ctx.est.catalogo, ctx.ORDEM_CAT);
   const tot = M.totaisLista(lista, linhas, ctx.est.catalogo);
   const grupos = [];
   for (const l of linhas) {

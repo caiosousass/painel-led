@@ -630,13 +630,39 @@ export function pendenciasSeparacao(linhas) {
     .map(x => ({ id: x.l.id, item: x.l.item, status: x.s, qtd: num(x.l.qtd), separado: num(x.l.sep_qtd) }));
 }
 
-/* Ordem de separação: segue a ordem do galpão (ordem do catálogo), não a ordem em que a lista foi montada. */
-export function ordenarParaSeparar(linhas, catalogo) {
+/* Ordem de separação: as categorias na ordem do Catálogo (ordemCat) e, dentro de cada uma, a ordem do galpão
+ * (ordem do item) — nunca a ordem em que a lista foi montada. Sem ordemCat, só a ordem do item. */
+export function ordenarParaSeparar(linhas, catalogo, ordemCat) {
   const cat = indexar(catalogo);
+  const pos = new Map((ordemCat || []).map((c, i) => [c, i]));
+  const pc = c => (pos.size ? (c && pos.has(c.cat) ? pos.get(c.cat) : pos.size) : 0);
   return (linhas || []).slice().sort((a, b) => {
     const ca = cat.get(a.item), cb = cat.get(b.item);
-    return (num(ca && ca.ordem) - num(cb && cb.ordem)) || String(ca ? ca.nome : '').localeCompare(String(cb ? cb.nome : ''));
+    return (pc(ca) - pc(cb)) || (num(ca && ca.ordem) - num(cb && cb.ordem)) || String(ca ? ca.nome : '').localeCompare(String(cb ? cb.nome : ''));
   });
+}
+
+/* Categorias do catálogo na ordem escolhida (Catálogo → Categorias); sem nada salvo, as de fábrica.
+ * Categoria que algum item usa e não está na lista (backup antigo, outro aparelho) entra no fim — item nunca some. */
+export function categoriasEmOrdem(salvas, padrao, catalogo) {
+  const base = Array.isArray(salvas) && salvas.length ? salvas : (padrao || []);
+  const out = [], vistos = new Set();
+  for (const c of base) {
+    if (!c || !c.id || vistos.has(c.id)) continue;
+    vistos.add(c.id);
+    out.push({ id: c.id, nome: String(c.nome || c.id) });
+  }
+  for (const it of catalogo || []) if (it && it.cat && !vistos.has(it.cat)) { vistos.add(it.cat); out.push({ id: it.cat, nome: it.cat }); }
+  return out;
+}
+
+/* id de uma categoria nova a partir do nome ("Iluminação" → "iluminacao"), sem repetir um que já existe */
+export function idCategoria(nome, existentes) {
+  const base = String(nome || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'categoria';
+  const usados = new Set(existentes || []);
+  let id = base, n = 2;
+  while (usados.has(id) || id === 'outros') id = base + '-' + n++;
+  return id;
 }
 
 /* ============================================================

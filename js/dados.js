@@ -9,6 +9,9 @@
  * de proteger (RLS) e de evoluir sem migração a cada campo novo.
  */
 
+/* As categorias do catálogo (nome e ordem) são um documento só, gravado na tabela do catálogo com este id —
+ * mesma permissão do catálogo e nada a mudar no banco. Fica em estado.categorias, fora da lista de itens. */
+export const ID_CATEGORIAS = '_categorias';
 export const TABELAS = ['catalogo', 'regras', 'listas', 'linhas', 'manutencoes', 'manutlog', 'producao', 'movimentos', 'atividade'];
 
 // Banco do aparelho separado por modo: dados de teste do modo local nunca se misturam com os da equipe.
@@ -84,6 +87,7 @@ export async function abrirDados({ supabaseUrl, supabaseKey, supabase } = {}) {
   try { loja = await lojaIdb(supabaseUrl && supabaseKey && supabase ? NOME_DB_NUVEM : NOME_DB_LOCAL); } catch (e) { loja = lojaMemoria(); }
 
   const estado = Object.fromEntries(TABELAS.map(t => [t, []]));
+  estado.categorias = null;
   const ouvintes = new Set();
   const meta = new Map();
   const pendentes = new Map(); // k → registro da fila
@@ -102,6 +106,7 @@ export async function abrirDados({ supabaseUrl, supabaseKey, supabase } = {}) {
   D.aoMudar = fn => { ouvintes.add(fn); return () => ouvintes.delete(fn); };
 
   function aplicarNaMemoria(t, doc, excluido) {
+    if (t === 'catalogo' && doc && doc.id === ID_CATEGORIAS) { estado.categorias = excluido ? null : doc; return; }
     const lista = estado[t];
     if (!lista) return;
     const i = lista.findIndex(x => x.id === doc.id);
@@ -180,6 +185,7 @@ export async function abrirDados({ supabaseUrl, supabaseKey, supabase } = {}) {
       if (substituir) await D.excluir(t, estado[t].map(x => x.id).filter(id => !docs.some(d => d.id === id)), { silencioso: true });
       await D.salvar(t, docs.map(d => Object.assign({}, d)), { silencioso: true });
     }
+    if (dados.categorias && Array.isArray(dados.categorias.categorias)) await D.salvar('catalogo', Object.assign({}, dados.categorias, { id: ID_CATEGORIAS }), { silencioso: true });
     avisar('eu', TABELAS);
   };
   D.apagarAparelho = async () => { await loja.limpar(); };

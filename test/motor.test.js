@@ -739,3 +739,27 @@ test('rack a mais numa lista com painel: os camlocks seguem a quantidade da list
   const r2 = M.calcularSugestoes(telas, cat, regras, { linhas: a1.linhas });
   assert.equal(M.aplicarSugestoes(a1.linhas, r2.itens, { novoId, listaId: 'L' }).diff.length, 0);
 });
+
+test('categorias do catálogo: a ordem escolhida vale na lista (separação, impressão); categoria órfã não some', () => {
+  const padrao = [{ id: 'led', nome: 'Painel de LED' }, { id: 'energia', nome: 'Energia' }, { id: 'dados', nome: 'Dados' }];
+  const cat = [
+    { id: 'case', nome: 'Case', cat: 'led', ordem: 10 }, { id: 'pc', nome: 'Powercon', cat: 'energia', ordem: 20 },
+    { id: 'rj', nome: 'RJ45', cat: 'dados', ordem: 15 }, { id: 'rack', nome: 'Rack', cat: 'energia', ordem: 5 },
+    { id: 'spot', nome: 'Refletor', cat: 'iluminacao', ordem: 1 }
+  ];
+  // sem nada salvo: as de fábrica + a que só um item usa, no fim
+  assert.deepEqual(M.categoriasEmOrdem(null, padrao, cat).map(c => c.id), ['led', 'energia', 'dados', 'iluminacao']);
+  // salvas: Dados antes de Energia, e uma nova vazia
+  const salvas = [{ id: 'dados', nome: 'Dados' }, { id: 'led', nome: 'Painel de LED' }, { id: 'energia', nome: 'Energia elétrica' }, { id: 'nova', nome: 'Nova' }];
+  const cs = M.categoriasEmOrdem(salvas, padrao, cat);
+  assert.deepEqual(cs.map(c => c.id), ['dados', 'led', 'energia', 'nova', 'iluminacao']);
+  assert.equal(cs[2].nome, 'Energia elétrica');
+  // separação: categoria na ordem escolhida e, dentro dela, a ordem do galpão
+  const linhas = ['case', 'pc', 'rj', 'rack', 'spot'].map(item => ({ item }));
+  assert.deepEqual(M.ordenarParaSeparar(linhas, cat, cs.map(c => c.id)).map(l => l.item), ['rj', 'case', 'rack', 'pc', 'spot']);
+  // sem a ordem das categorias: só a ordem do galpão (como antes)
+  assert.deepEqual(M.ordenarParaSeparar(linhas, cat).map(l => l.item), ['spot', 'rack', 'case', 'rj', 'pc']);
+  // id de categoria nova: sem acento e sem repetir
+  assert.equal(M.idCategoria('Iluminação', []), 'iluminacao');
+  assert.equal(M.idCategoria('Energia', ['energia']), 'energia-2');
+});
