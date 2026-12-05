@@ -167,7 +167,8 @@ projeto, local, tipo de projeto, engenheiro(a) responsável, data, escala, OS, c
   rack na metade da esquerda e a controladora → processadora (desenhadas) na da direita. Dá para pedir sempre
   separadas ou sempre juntas em *Energia e processamento da sala*.
 - **Folha de título** de cada sala (como nas implantações da Projetech): logo, o nome da sala grande, JOB, Cliente e
-  Local, as faixas azuis e o símbolo no canto. Vem antes das folhas da sala e **não entra na numeração** (no PDF do
+  Local, as faixas azul e azul-claro, as duas linhas sob o título e o símbolo em degradê no canto — medidas tiradas
+  da folha de título padrão. Vem antes das folhas da sala e **não entra na numeração** (no PDF do
   evento, as folhas técnicas seguem numeradas de 1 a N; cada sala com a sua folha de título). Tira em *Energia e
   processamento → Folha de título: Sem*.
 - **Lista no fim do PDF** (para imprimir e mandar pro evento): a lista de material da sala vira folha do projeto, na
