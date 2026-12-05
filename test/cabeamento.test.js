@@ -332,3 +332,16 @@ test('prancha: processadora excluída (nenhuma), rack novo/excluído com o lugar
   assert.equal(ps2.reguas, ps.reguas);                                     // nenhuma régua some
   assert.ok(alvos(ps2).some(a => a.tipo === 'rack' && a.chave === 'rack:novo'));
 });
+
+test('a processadora vem antes do CVT: 1 tela com CVT já desenha a processadora (série H)', () => {
+  const cat = catalogoInicial();
+  const t = (ctrl) => [{ id: 'c', nome: 'Central', painel: 'led-v10', modo: 'medida', largura_m: 6, altura_m: 3, projeto: { controladora: ctrl } }];
+  const alvos = ps => Cab.folhasTecnicas(ps, { sala: 'S' }, { folhas: 'separadas' }).flatMap(f => f.alvos || []);
+  assert.ok(!alvos(M.planoSala(t('send-660'), cat, {})).some(a => a.tipo === 'proc'));      // 1 tela, MCTRL660: sem
+  const cvt = M.planoSala(t('cvt10'), cat, {});
+  assert.ok(cvt.processamento.ctrls.some(c => c.tipo === 'cvt10'));
+  assert.ok(alvos(cvt).some(a => a.tipo === 'proc'));                                          // com CVT: aparece
+  const h9 = Cab.folhasTecnicas(M.planoSala(t('cvt10'), cat, { processadora: 'H9' }), { sala: 'S' }, { folhas: 'separadas' }).find(f => f.tipo === 'sinal');
+  assert.ok(h9.prims.some(p => p.t === 'text' && p.txt === 'Processadora H9'));
+  assert.ok(!alvos(M.planoSala(t('cvt10'), cat, { processadora: Cab.SEM_PROCESSADORA })).some(a => a.tipo === 'proc'));
+});

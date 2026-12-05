@@ -533,9 +533,14 @@ function ligarPrancha(el, ctx, lista, id) {
   bt('.pj-rack-tirar', () => sel && tirarRack(sel.chave));
 
   // ---- processadora: modelo, excluir, pôr de novo ----
-  const tirarProc = () => { B.toast('Processadora excluída — Ctrl+Z desfaz (ou + Processadora).'); return gravar(proj({ processadora: Cab.SEM_PROCESSADORA }), { sel: null }); };
+  const tirarProc = () => { B.toast('Processadora excluída — Ctrl+Z desfaz (ou + H2 / H5 / H9 / H15).'); return gravar(proj({ processadora: Cab.SEM_PROCESSADORA }), { sel: null }); };
   bt('.pj-proc-tirar', tirarProc);
-  bt('.pj-proc-nova', () => { B.toast('Processadora posta: escolha o modelo na barra dela.'); return gravar(proj({ processadora: 'H2' }), { sel: { tipo: 'proc', chave: 'proc' } }); });
+  // série H: uma por sala — pôr uma troca a que estava
+  el.querySelectorAll('.pj-proc-nova').forEach(b => { b.onclick = () => {
+    const mod = b.dataset.mod, antes = Cab.modeloProcessadora((lista.projeto || {}).processadora);
+    if (antes !== mod) B.toast(antes ? `Processadora trocada: ${antes} → ${mod}.` : `Processadora ${mod} na folha.`);
+    return gravar(proj({ processadora: mod }), { sel: { tipo: 'proc', chave: 'proc' } });
+  }; });
 
   // ---- telas: editar, pôr, duplicar e excluir (também Ctrl+C / Ctrl+V e Delete) ----
   const idTela = chave => String(chave || '').replace(/^tela:/, '');
@@ -701,11 +706,11 @@ export function render(ctx, [id]) {
       const f = folhas[fi], h = historico.get(id) || { antes: [], depois: [] }, pj = lista.projeto || {};
       const temLay = Object.keys((pj.layout || {})[f.tipo] || {}).length, temTxt = Object.keys(pj.textos || {}).length, temLig = !!(pj.processamento && pj.processamento.ctrls);
       const tec = ['ac', 'sinal', 'ambos'].includes(f.tipo), comAc = f.tipo === 'ac' || f.tipo === 'ambos', comSinal = f.tipo === 'sinal' || f.tipo === 'ambos';
-      const semProc = comSinal && !(f.alvos || []).some(a => a.tipo === 'proc');
+      const procAtual = Cab.modeloProcessadora(pj.processadora);
       return `<div class="pj-barra">
         ${tec ? `<span class="peq mut2">Acrescentar:</span><button class="btn sm pj-tela-nova" title="Outro painel na sala (nome, modelo e medida)">+ Painel</button>` : ''}
         ${comAc ? '<button class="btn sm pj-rack-novo" title="Outro rack: leva metade das réguas do que tem mais">+ Rack</button>' : ''}
-        ${semProc ? '<button class="btn sm pj-proc-nova">+ Processadora</button>' : ''}
+        ${comSinal ? ['H2', 'H5', 'H9', 'H15'].map(h => `<button class="btn sm pj-proc-nova ${h === procAtual ? 'pri' : ''}" data-mod="${h}" title="${h === procAtual ? 'A processadora desta sala' : 'Processadora Novastar ' + h + ' (uma por sala: troca a que estiver)'}">${h === procAtual ? '' : '+ '}${h}</button>`).join('') : ''}
         ${comSinal ? Object.entries(M.CONTROLADORAS).map(([t, C]) => `<button class="btn sm pj-novo" data-tipo="${t}">+ ${C.nome}</button>`).join('') : ''}
         ${f.tipo !== 'lista' ? '<button class="btn sm pj-nota-nova" title="Acrescentar um texto (com seta, se quiser) nesta folha">+ Texto</button>' : '<span class="peq mut2">A lista sai do jeito que está na aba Lista da sala.</span>'}
         ${f.tipo !== 'titulo' && f.tipo !== 'lista' ? `<span class="pj-zoom-g"><button class="btn sm pj-zoom" data-z="-1" title="Desenho menor">−</button><span class="peq mut2">Desenho ${Math.round((+((pj.layout || {})[f.tipo] || {}).zoom || 1) * 100)}%</span><button class="btn sm pj-zoom" data-z="1" title="Desenho maior">+</button></span>` : ''}

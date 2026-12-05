@@ -190,9 +190,11 @@ projeto, local, tipo de projeto, engenheiro(a) responsável, data, escala, OS, c
       vão para os outros racks; o único rack da sala não sai);
     - **processadora**: o modelo (Novastar H2/H5/H9/H15) ou *Excluir* (a sala fica sem processadora — também em
       *Energia e processamento → Processadora: Nenhuma*);
-  - **Acrescentar** (barra em cima da folha): *+ Painel*, *+ Rack* (folha de AC), *+ Processadora* (quando não
-    tem) e *+ MCTRL660 / + CVT10 / + CVT4K-S…* (folha de Sinal). A controladora que o sistema sugeriu e ficou sem
-    cabo some sozinha;
+  - **Acrescentar** (barra em cima da folha): *+ Painel*, *+ Rack* (folha de AC) e, na folha de Sinal, a
+    processadora **+ H2 / + H5 / + H9 / + H15** (uma por sala: pôr outra troca a que estava; a da sala fica
+    acesa) e *+ MCTRL660 / + CVT10 / + CVT4K-S…*. A controladora que o sistema sugeriu e ficou sem cabo some
+    sozinha. A processadora vem antes da controladora: com 2 telas ou mais, ou com **CVT** (que recebe a fibra
+    da série H), ela já aparece no desenho — sem modelo, como *Processadora*, até você escolher;
   - **textos**: toque no título, na descrição, no nome de uma tela ou aparelho, ou num campo do carimbo
     (projeto, local, sala, responsável, datas, cliente, agência, O.S.) e escreva por cima — vazio volta ao padrão;
   - **mover textos**: arraste o título, a descrição, o nome de uma tela ou de um aparelho (o carimbo fica no lugar);
@@ -313,4 +315,4 @@ banco de verdade — exclusão vira marcação, para todos os aparelhos ficarem 
 | `js/ui/*.js` | as telas |
 | `js/permissoes.js` | quem pode o quê (módulos, níveis, modelos prontos) — o banco usa a mesma tabela |
 | `supabase-led.sql` | banco, permissões por pessoa (RLS), tempo real e o administrador |
-| `test/` | `node --test` dentro de `led/` — 84 testes (perdas, cabeamento, portas à mão, energia, processamento e projeto técnico, critérios de aceite, Honda 6 × 3,5 m, Syngenta, Borges e Costa, sincronização offline) |
+| `test/` | `node --test` dentro de `led/` — 85 testes (perdas, cabeamento, portas à mão, energia, processamento e projeto técnico, critérios de aceite, Honda 6 × 3,5 m, Syngenta, Borges e Costa, sincronização offline) |

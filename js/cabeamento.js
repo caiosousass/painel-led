@@ -1187,7 +1187,10 @@ function salaTecnica(P, ps, area, modo, k, alvos = []) {
       P.push({ t: 'circle', x, y: y1 + 0.8 * k, r: 0.8 * k, stroke: '#dc2626', sw: 0.3 * k });
       P.push({ t: 'text', x: x + 1.3 * k, y: y1 + 1.4 * k, txt: 'solta', size: 4.4 * k, bold: true, color: '#dc2626' });
     }
-    const proc = ps.sem_proc ? '' : ps.cfg.processadora || (geo.length > 1 ? 'Processadora' : '');
+    // a processadora vem antes da controladora: com 2+ telas, ou com CVT (o CVT recebe a fibra da série H), ela
+    // aparece mesmo sem modelo escolhido
+    const temFibra = ctrls.some(c => (CONTROLADORAS[c.c.tipo] || {}).fibra);
+    const proc = ps.sem_proc ? '' : ps.cfg.processadora || (geo.length > 1 || temFibra ? 'Processadora' : '');
     if (proc) {
       // processadora H: o desenho da série H, na altura do modelo (encolhe se não couber até o carimbo)
       const mod = modeloProcessadora(proc), alt = mod ? PROCESSADORAS[mod].alt : 13 / 34;
