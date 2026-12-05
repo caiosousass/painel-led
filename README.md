@@ -182,8 +182,17 @@ projeto, local, tipo de projeto, engenheiro(a) responsável, data, escala, OS, c
   - **ligar um cabo**: arraste a bolinha verde da porta até uma controladora/CVT. Tocando na porta: trocar a
     controladora e a saída, *Toda a tela aqui* (leva todos os cabos daquela tela) ou *Desligar* (a porta fica
     **solta**, em vermelho, até você ligar de novo);
-  - **aparelhos**: *Pôr: + CVT4K-S / + CVT10 / + MCTRL660…*; tocando num aparelho, trocar o tipo, desligar os
-    cabos dele ou tirar. A controladora que o sistema sugeriu e ficou sem cabo some sozinha;
+  - **tocar (ou botão direito) num painel, rack, aparelho ou na processadora**: abre uma barra ao lado dele
+    (no celular, embaixo da folha) — tocar fora fecha:
+    - **painel**: *Editar* (nome, modelo e medida, sem sair da prancha), *Duplicar*, *Excluir*;
+    - **controladora/CVT**: trocar o tipo, *Duplicar*, *Desligar os cabos*, *Excluir*;
+    - **rack**: trocar o tipo (5/9/12 saídas), *+ Rack* (o novo leva metade das réguas deste), *Excluir* (as réguas
+      vão para os outros racks; o único rack da sala não sai);
+    - **processadora**: o modelo (Novastar H2/H5/H9/H15) ou *Excluir* (a sala fica sem processadora — também em
+      *Energia e processamento → Processadora: Nenhuma*);
+  - **Acrescentar** (barra em cima da folha): *+ Painel*, *+ Rack* (folha de AC), *+ Processadora* (quando não
+    tem) e *+ MCTRL660 / + CVT10 / + CVT4K-S…* (folha de Sinal). A controladora que o sistema sugeriu e ficou sem
+    cabo some sozinha;
   - **textos**: toque no título, na descrição, no nome de uma tela ou aparelho, ou num campo do carimbo
     (projeto, local, sala, responsável, datas, cliente, agência, O.S.) e escreva por cima — vazio volta ao padrão;
   - **mover textos**: arraste o título, a descrição, o nome de uma tela ou de um aparelho (o carimbo fica no lugar);
@@ -191,9 +200,9 @@ projeto, local, tipo de projeto, engenheiro(a) responsável, data, escala, OS, c
   - **Desenho − / +**: o tamanho do desenho na folha (a escala do carimbo acompanha);
   - **Desfazer / Refazer** (Ctrl+Z / Ctrl+Y ou Ctrl+Shift+Z): vale para tudo da tela do projeto (campos, editor
     e prancha), enquanto ela está aberta; e *Lugares automáticos*, *Ligações automáticas*, *Textos padrão*;
-  - **atalhos** com algo selecionado na prancha (toque numa tela, aparelho ou porta): **Ctrl+C / Ctrl+V** copia e
-    cola (tela duplicada, ou outro aparelho igual — dá para colar em outra sala), **Ctrl+X** recorta, **Delete**
-    tira (porta: desliga), **Esc** solta a seleção. Nos campos de texto, os atalhos são os normais.
+  - **atalhos** com algo selecionado na prancha (painel, rack, aparelho, processadora ou porta): **Ctrl+C / Ctrl+V**
+    copia e cola (painel duplicado, ou outro rack/aparelho igual — dá para colar em outra sala), **Ctrl+X** recorta,
+    **Delete** exclui (porta: desliga), **Esc** solta a seleção. Nos campos de texto, os atalhos são os normais.
   - **Tela cheia**: botão no editor da *Montagem da sala* e nas *Folhas do PDF* — o cartão ocupa a tela toda (na
     Montagem, desenho à esquerda e dados à direita). *Sair* ou **Esc** voltam.
   Um CVT4K-S para várias telas: ponha o CVT4K-S e arraste para ele as portas (ou *Toda a tela aqui*) de cada tela.
@@ -304,4 +313,4 @@ banco de verdade — exclusão vira marcação, para todos os aparelhos ficarem 
 | `js/ui/*.js` | as telas |
 | `js/permissoes.js` | quem pode o quê (módulos, níveis, modelos prontos) — o banco usa a mesma tabela |
 | `supabase-led.sql` | banco, permissões por pessoa (RLS), tempo real e o administrador |
-| `test/` | `node --test` dentro de `led/` — 83 testes (perdas, cabeamento, portas à mão, energia, processamento e projeto técnico, critérios de aceite, Honda 6 × 3,5 m, Syngenta, Borges e Costa, sincronização offline) |
+| `test/` | `node --test` dentro de `led/` — 84 testes (perdas, cabeamento, portas à mão, energia, processamento e projeto técnico, critérios de aceite, Honda 6 × 3,5 m, Syngenta, Borges e Costa, sincronização offline) |

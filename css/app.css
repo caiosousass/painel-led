@@ -479,6 +479,10 @@ input[type=search]{background:var(--campo);border:1px solid var(--line);border-r
 .pj-sel-t{display:flex;align-items:center;gap:8px;margin-bottom:8px}
 .pj-sel-t .mut2{flex:1}
 .pj-sel-b{display:flex;gap:6px;flex-wrap:wrap;align-items:flex-end}
+.pj-palco{position:relative}
+.pj-sel.flutua{position:absolute;z-index:6;margin:0;width:min(460px,calc(100% - 8px));background:var(--modal1);box-shadow:0 10px 30px rgba(0,0,0,.4)}
+.pj-folha.arrastando+.pj-sel.flutua{opacity:.25;pointer-events:none}
+body.cheio-pj .pj-folhas .pj-palco{flex:1 1 auto;min-height:260px;display:flex;flex-direction:column}
 /* tela cheia: o editor da montagem ou a prancha ocupam a tela toda (acima do menu; abaixo das janelas e avisos) */
 body.cheio-mt,body.cheio-pj{overflow:hidden}
 body.cheio-mt .mt-card,body.cheio-pj .pj-folhas{position:fixed;inset:0;z-index:80;margin:0;border-radius:0;max-width:none;overflow:auto;padding:12px 16px calc(12px + var(--safe-b));padding-top:calc(var(--safe-t) + 12px)}

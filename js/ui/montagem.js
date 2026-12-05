@@ -254,18 +254,34 @@ function processamentoSvg(its, ps, L) {
     const C = Cab.CONTROLADORAS[c.tipo], marcada = est.selP && est.selP.tipo === 'ctrl' && est.selP.id === c.id;
     const passa = c.px > C.px || c.usadas > C.portas;
     for (const [sx, sy] of sa) out.push(`<line x1="${sx}" y1="${sy}" x2="${x}" y2="${yC}" stroke="${marcada ? '#0ea5e9' : '#93a0c7'}" stroke-width="${u * (marcada ? 0.45 : 0.22)}"/>`);
-    out.push(`<line x1="${x}" y1="${yC + hC}" x2="${xP}" y2="${yP}" stroke="#93a0c7" stroke-width="${u * 0.3}"/>`);
+    if (!ps.sem_proc) out.push(`<line x1="${x}" y1="${yC + hC}" x2="${xP}" y2="${yP}" stroke="#93a0c7" stroke-width="${u * 0.3}"/>`);
     out.push(`<g data-ctrl="${esc(c.id)}" style="cursor:pointer"><rect x="${x - wC / 2}" y="${yC}" width="${wC}" height="${hC}" rx="${u * 0.6}" fill="#1f2937" stroke="${marcada ? '#0ea5e9' : passa ? '#dc2626' : '#7c88b0'}" stroke-width="${u * (marcada || passa ? 0.7 : 0.25)}"/>`
       + `<text x="${x}" y="${yC + hC * 0.48}" font-size="${u * 2.1}" font-weight="700" text-anchor="middle" fill="#ffffff">${esc(Cab.nomeCtrl(c))}</text>`
       + `<text x="${x}" y="${yC + hC * 0.85}" font-size="${u * 1.45}" text-anchor="middle" fill="${passa ? '#fca5a5' : '#93c5fd'}">${esc(C.nome)} · ${c.usadas}/${C.portas} · ${n2(c.px / 1e6)} Mpx</text></g>`);
   }
   const marcadaP = est.selP && est.selP.tipo === 'proc';
-  out.push(`<g data-proc="1" style="cursor:pointer"><rect x="${xP - wP / 2}" y="${yP}" width="${wP}" height="${hP}" rx="${u * 0.9}" fill="#374151" stroke="${marcadaP ? '#0ea5e9' : '#7c88b0'}" stroke-width="${u * (marcadaP ? 0.7 : 0.3)}"/>`
+  if (!ps.sem_proc) out.push(`<g data-proc="1" style="cursor:pointer"><rect x="${xP - wP / 2}" y="${yP}" width="${wP}" height="${hP}" rx="${u * 0.9}" fill="#374151" stroke="${marcadaP ? '#0ea5e9' : '#7c88b0'}" stroke-width="${u * (marcadaP ? 0.7 : 0.3)}"/>`
     + `<rect x="${xP - wP * 0.36}" y="${yP + hP * 0.2}" width="${wP * 0.34}" height="${hP * 0.55}" fill="#60a5fa"/>`
     + `<text x="${xP + wP * 0.2}" y="${yP + hP * 0.6}" font-size="${u * 2.1}" font-weight="700" text-anchor="middle" fill="#ffffff">${esc(ps.cfg.processadora || 'Processadora')}</text></g>`);
   return out.join('');
 }
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+/* a sugestão do sistema vira a montagem da sala (na primeira mudança), com ids novos — racks e réguas.
+ * projetoCom(projeto, energia): o projeto com a energia nova; o lugar e o nome dos racks que trocaram de id vão junto */
+export function energiaEditavel(ctx, ps) {
+  const ids = new Map(), novo = id => { if (!ids.has(id)) ids.set(id, /^(auto|sobra|est)-/.test(id) ? ctx.novoId() : id); return ids.get(id); };
+  const racks = ps.racks.map(k => ({ id: novo(k.id), tipo: k.tipo }));
+  const reguas = ps.reguasSala.filter(r => !r.estimada).map(r => {
+    const k = ps.racks.find(q => q.n === r.rack);
+    return { id: novo(r.id), circuitos: r.circuitos.slice(), rack: k ? novo(k.id) : null };
+  });
+  const projetoCom = (projeto, energia) => {
+    const pj = projeto || {}, ren = new Map(ps.racks.filter(k => novo(k.id) !== k.id).map(k => ['rack:' + k.id, 'rack:' + novo(k.id)]));
+    return Object.assign({}, pj, { energia }, Cab.chavesRenomeadas(ren, pj.layout, pj.textos));
+  };
+  return { energia: { reguas, racks }, novo, projetoCom };
+}
 
 /* o painel de baixo: os dados da tela escolhida (Painéis) ou o cabeamento dela (Sinal) */
 /* Energia: o que está escolhido (circuito, régua ou rack) e para onde ele vai */
@@ -319,8 +335,8 @@ function processamentoHtml(ctx, ps, pode) {
   const nomeTela = ti => (ps.telas[ti] && ps.telas[ti].nome) || 'Painel';
   const tot = Object.entries(ps.controladoras).map(([t, q]) => q + ' × ' + Cab.CONTROLADORAS[t].nome).join(' + ') || 'nenhuma';
   const resumo = `<p class="peq mut2" style="margin:0 0 8px">${ps.portas} porta${ps.portas === 1 ? '' : 's'} · ${tot}${ps.processamento.manual ? ' · <b>montagem sua</b>' : ' · sugestão do sistema'}</p>`;
-  const pa = ps.cfg.processadora || '', hs = ['H2', 'H5', 'H9', 'H15'];
-  const procIn = `<label class="campo" style="max-width:320px"><span>Processadora</span><select data-p="processadora" ${ro}>${[['', '— sem processadora —']].concat(hs.map(h => [h, 'Novastar ' + h])).concat(pa && !hs.includes(pa) ? [[pa, pa + ' (escrita antes)']] : [])
+  const pa = ps.sem_proc ? Cab.SEM_PROCESSADORA : ps.cfg.processadora || '';
+  const procIn = `<label class="campo" style="max-width:320px"><span>Processadora</span><select data-p="processadora" ${ro}>${Cab.opcoesProcessadora(pa)
     .map(([v, t]) => `<option value="${B.esc(v)}" ${v === pa ? 'selected' : ''}>${B.esc(t)}</option>`).join('')}</select></label>`;
   const opCtrls = atual => lista.map(c => `<option value="${B.esc(c.id)}" ${c.id === atual ? 'selected' : ''}>${Cab.nomeCtrl(c)} · ${Cab.CONTROLADORAS[c.tipo].nome} · ${c.usadas}/${Cab.CONTROLADORAS[c.tipo].portas}</option>`).join('')
     + Object.entries(Cab.CONTROLADORAS).map(([t, C]) => `<option value="__nova:${t}">+ Nova ${C.nome}</option>`).join('');
@@ -603,19 +619,11 @@ export function ligarMontagem(el, ctx, lista, ps, salvar, pode) {
   };
 
   // ---------- Energia ----------
-  /* a sugestão do sistema vira a montagem da sala (na primeira mudança), com ids novos */
-  const montagemDeEnergia = () => {
-    const ids = new Map(), novo = id => { if (!ids.has(id)) ids.set(id, /^(auto|sobra|est)-/.test(id) ? ctx.novoId() : id); return ids.get(id); };
-    const racks = ps.racks.map(k => ({ id: novo(k.id), tipo: k.tipo }));
-    const reguas = ps.reguasSala.filter(r => !r.estimada).map(r => {
-      const k = ps.racks.find(q => q.n === r.rack);
-      return { id: novo(r.id), circuitos: r.circuitos.slice(), rack: k ? novo(k.id) : null };
-    });
-    return { energia: { reguas, racks }, novo };
-  };
+  let renUltimo = null;
+  const montagemDeEnergia = () => { const m = energiaEditavel(ctx, ps); renUltimo = m.projetoCom; return m; };
   const gravaEnergia = (energia, sel) => {
     if (sel) est.selE = sel;
-    salvar({ projeto: Object.assign({}, lista.projeto || {}, { energia }) }, { recalc: true });
+    salvar({ projeto: renUltimo(lista.projeto, energia) }, { recalc: true });
   };
   const sE = est.selE;
   card.querySelectorAll('[data-e]').forEach(inp => inp.addEventListener('change', () => {

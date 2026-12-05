@@ -51,6 +51,13 @@ export function saidasDaSala(ps) {
 }
 /* Da sala: racks repartidos na sala inteira ou por tela, a processadora e as folhas (auto | separadas | juntas) */
 export const SALA_PADRAO = { racks: 'sala', processadora: '', folhas: 'auto', folha: 'a3' };
+export const SEM_PROCESSADORA = 'nenhuma';
+/* as escolhas de processadora da sala ([valor, texto]); a escrita à mão antes continua aparecendo */
+export function opcoesProcessadora(atual) {
+  const hs = ['H2', 'H5', 'H9', 'H15'], a = String(atual || '');
+  return [['', '— sem modelo —']].concat(hs.map(h => [h, 'Novastar ' + h]), [[SEM_PROCESSADORA, 'Nenhuma (sem processadora)']])
+    .concat(a && a !== SEM_PROCESSADORA && !hs.includes(a) ? [[a, a + ' (escrita antes)']] : []);
+}
 
 export function configTela(cfg) { return Object.assign({}, PROJETO_PADRAO, cfg || {}); }
 
@@ -314,7 +321,10 @@ export function chaveCtrl(ps, c) {
 /* Quando a sugestão automática vira montagem da pessoa (ids novos), os lugares arrastados vão junto */
 export function layoutRenomeado(ps, novo, layout) {
   const ren = new Map();
-  for (const c of ps.processamento.ctrls) if (!c.manual) ren.set(chaveCtrl(ps, c), 'ctrl:' + novo(c.id));
+  for (const c of ps.processamento.ctrls) if (!c.manual) {
+    ren.set(chaveCtrl(ps, c), 'ctrl:' + novo(c.id));
+    ren.set('txt:rotulo:' + chaveCtrl(ps, c), 'txt:rotulo:ctrl:' + novo(c.id));
+  }
   const out = {};
   for (const [folha, lay] of Object.entries(layout || {})) {
     out[folha] = {};
@@ -330,6 +340,16 @@ export function textosRenomeados(ps, novo, textos) {
   return out;
 }
 
+/* Aparelho que ganhou id novo (rack automático que virou da pessoa): o lugar arrastado, o rótulo arrastado e o
+ * texto escrito por cima vão junto. ren = Map('rack:auto-k1' → 'rack:<id novo>') */
+export function chavesRenomeadas(ren, layout, textos) {
+  const r = k => ren.get(k) || (k.startsWith('txt:rotulo:') && ren.has(k.slice(11)) ? 'txt:rotulo:' + ren.get(k.slice(11)) : k);
+  const lay = {}, tx = {};
+  for (const [f, L] of Object.entries(layout || {})) { lay[f] = {}; for (const [k, v] of Object.entries(L || {})) lay[f][r(k)] = v; }
+  for (const [k, v] of Object.entries(textos || {})) tx[k.startsWith('rotulo:') && ren.has(k.slice(7)) ? 'rotulo:' + ren.get(k.slice(7)) : k] = v;
+  return { layout: lay, textos: tx };
+}
+
 /* a chave de um circuito na sala: "<id da tela>:<número do circuito>" */
 export const chaveCircuito = (it, n) => String((it.tela && it.tela.id) || it.nome || "tela") + ":" + n;
 
@@ -338,6 +358,9 @@ export const chaveCircuito = (it, n) => String((it.tela && it.tela.id) || it.nom
  * As réguas de todas as telas vão para os racks da sala (Syngenta, Plenária: 8 réguas → 2 racks de 4). */
 export function planoSala(telas, sala) {
   const sc = Object.assign({}, SALA_PADRAO, sala || {});
+  // processadora 'nenhuma': tirada na prancha (sem ela, 2+ telas desenhariam a caixa genérica)
+  const semProc = sc.processadora === SEM_PROCESSADORA;
+  if (semProc) sc.processadora = '';
   const out = [];
   for (const t of telas || []) {
     const p = t.painel || {};
@@ -501,7 +524,7 @@ export function planoSala(telas, sala) {
   for (const c of ctrls) ctrl[c.tipo] = (ctrl[c.tipo] || 0) + 1;
   const soma = k => out.reduce((s, it) => s + it[k], 0);
   return {
-    cfg: sc, telas: out, racks, reguasSala: vivas, controladoras: ctrl, energia_manual: !!man,
+    cfg: sc, telas: out, racks, reguasSala: vivas, controladoras: ctrl, energia_manual: !!man, sem_proc: semProc,
     processamento: { ctrls, manual: !!proc, portas: portasSala, soltas },
     portas: soma('portas'), circuitos: soma('circuitos'), reguas: vivas.length,
     w_total: out.reduce((s, it) => s + it.g.potencia_max_w, 0)
@@ -1164,7 +1187,7 @@ function salaTecnica(P, ps, area, modo, k, alvos = []) {
       P.push({ t: 'circle', x, y: y1 + 0.8 * k, r: 0.8 * k, stroke: '#dc2626', sw: 0.3 * k });
       P.push({ t: 'text', x: x + 1.3 * k, y: y1 + 1.4 * k, txt: 'solta', size: 4.4 * k, bold: true, color: '#dc2626' });
     }
-    const proc = ps.cfg.processadora || (geo.length > 1 ? 'Processadora' : '');
+    const proc = ps.sem_proc ? '' : ps.cfg.processadora || (geo.length > 1 ? 'Processadora' : '');
     if (proc) {
       // processadora H: o desenho da série H, na altura do modelo (encolhe se não couber até o carimbo)
       const mod = modeloProcessadora(proc), alt = mod ? PROCESSADORAS[mod].alt : 13 / 34;

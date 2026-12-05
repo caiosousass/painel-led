@@ -8,7 +8,7 @@ import { novaTela } from './listas.js';
 import { abrir3D } from './tres.js';
 import { folhasDaLista, svgDaFolha, exportarProjeto, NOME_FOLHA, FORMATOS, formatoDaLista } from './projeto.js';
 import { planoDeRecalculo, recalcularLista, editavel } from './lista.js';
-import { htmlMontagem, ligarMontagem } from './montagem.js';
+import { htmlMontagem, ligarMontagem, energiaEditavel } from './montagem.js';
 import { barraSalas, ligarBarraSalas } from './evento.js';
 import * as Cab from '../cabeamento.js';
 
@@ -178,8 +178,9 @@ function selecaoHtml(ctx, ps, sel) {
   if (sel.tipo === 'tela') {
     const it = ps.telas.find(x => x.tela && 'tela:' + x.tela.id === sel.chave);
     if (!it) return '';
-    return `<div class="pj-sel"><div class="pj-sel-t"><b>${B.esc(it.nome || 'Painel')}</b> <span class="mut2">${it.pl ? B.num(it.pl.largura_m) + ' × ' + B.num(it.pl.altura_m) + ' m' : ''} · Ctrl+C / Ctrl+V duplica · Delete tira</span>${fechar}</div>
-      <div class="pj-sel-b"><button class="btn sm pj-tela-dup">Duplicar</button><button class="btn sm pj-tela-tirar">Tirar da sala</button></div></div>`;
+    const mod = ctx.item(it.tela.painel);
+    return `<div class="pj-sel"><div class="pj-sel-t"><b>${B.esc(it.nome || 'Painel')}</b> <span class="mut2">${[mod ? B.esc(mod.nome.replace('Case de Led ', '')) : '', it.pl ? B.num(it.pl.largura_m) + ' × ' + B.num(it.pl.altura_m) + ' m' : ''].filter(Boolean).join(' · ')}</span>${fechar}</div>
+      <div class="pj-sel-b"><button class="btn sm pri pj-tela-editar">Editar</button><button class="btn sm pj-tela-dup" title="Ctrl+C / Ctrl+V">Duplicar</button><button class="btn sm danger pj-tela-tirar" title="Delete">Excluir</button></div></div>`;
   }
   if (sel.tipo === 'ctrl') {
     const c = lista.find(q => q.id === sel.id);
@@ -187,9 +188,41 @@ function selecaoHtml(ctx, ps, sel) {
     const X = C[c.tipo];
     return `<div class="pj-sel"><div class="pj-sel-t"><b>${M.nomeCtrl(c)}</b> <span class="mut2">${X.nome} · ${c.usadas} de ${X.portas} saídas</span>${fechar}</div>
       <div class="grade g3 m1"><label class="campo"><span>Tipo</span><select data-ps="tipo">${Object.entries(C).map(([t, Y]) => `<option value="${t}" ${t === c.tipo ? 'selected' : ''}>${Y.nome} (${Y.portas} saídas)</option>`).join('')}</select></label>
-      <div class="pj-sel-b"><button class="btn sm pj-ctrl-soltar">Desligar os cabos dela</button><button class="btn sm pj-ctrl-tirar">Tirar</button></div></div></div>`;
+      <div class="pj-sel-b"><button class="btn sm pj-ctrl-dup" title="Ctrl+C / Ctrl+V">Duplicar</button><button class="btn sm pj-ctrl-soltar">Desligar os cabos</button><button class="btn sm danger pj-ctrl-tirar" title="Delete">Excluir</button></div></div></div>`;
+  }
+  if (sel.tipo === 'rack') {
+    const k = ps.racks.find(q => 'rack:' + q.id === sel.chave);
+    if (!k) return '';
+    return `<div class="pj-sel"><div class="pj-sel-t"><b>Rack ${k.n}</b> <span class="mut2">${pl1(k.reguas.length, 'régua', 'réguas')} · ${B.num(k.w / 1000, 1)} kW</span>${fechar}</div>
+      <div class="grade g3 m1"><label class="campo"><span>Tipo</span><select data-ps="rack-tipo">${Object.entries(M.RACKS).map(([r, n]) => `<option value="${r}" ${r === k.tipo ? 'selected' : ''}>${n} saídas</option>`).join('')}</select></label>
+      <div class="pj-sel-b"><button class="btn sm pj-rack-novo" title="Outro rack: leva metade das réguas deste">+ Rack</button><button class="btn sm danger pj-rack-tirar" title="Delete — as réguas vão para os outros racks">Excluir</button></div></div></div>`;
+  }
+  if (sel.tipo === 'proc') {
+    const atual = ps.cfg.processadora || '';
+    return `<div class="pj-sel"><div class="pj-sel-t"><b>Processadora</b> <span class="mut2">${atual ? B.esc(atual) : 'sem modelo'} · ${pl1(ps.processamento.ctrls.length, 'controladora', 'controladoras')}</span>${fechar}</div>
+      <div class="grade g3 m1"><label class="campo"><span>Modelo</span><select data-ps="proc">${Cab.opcoesProcessadora(atual).filter(([v]) => v !== Cab.SEM_PROCESSADORA).map(([v, t]) => `<option value="${B.esc(v)}" ${v === atual ? 'selected' : ''}>${B.esc(t)}</option>`).join('')}</select></label>
+      <div class="pj-sel-b"><button class="btn sm danger pj-proc-tirar" title="Delete">Excluir</button></div></div></div>`;
   }
   return '';
+}
+
+/* o painel da seleção flutua junto do que foi tocado (em tela estreita, fica embaixo da folha) */
+let flutuarAgora = null;
+window.addEventListener('resize', () => { if (flutuarAgora) flutuarAgora(); });
+function flutuar(palco) {
+  const p = palco && palco.querySelector('.pj-sel'), a = palco && palco.querySelector('.pj-alvo.sel');
+  if (!p) return;
+  p.classList.remove('flutua');
+  p.style.left = p.style.top = '';
+  if (!a || !palco.isConnected || palco.clientWidth < 560) return;
+  p.classList.add('flutua');
+  const P = palco.getBoundingClientRect(), R = a.getBoundingClientRect(), w = p.offsetWidth, h = p.offsetHeight;
+  const x = Math.max(4, Math.min(P.width - w - 4, R.left + R.width / 2 - P.left - w / 2));
+  let y = R.bottom - P.top + 8;                                                    // embaixo do item…
+  if (y + h > P.height - 4) y = R.top - P.top - h - 8 >= 4 ? R.top - P.top - h - 8   // …sem espaço: em cima
+    : Math.max(4, P.height - h - 4);
+  p.style.left = x + 'px';
+  p.style.top = y + 'px';
 }
 
 function ligarPrancha(el, ctx, lista, id) {
@@ -267,8 +300,17 @@ function ligarPrancha(el, ctx, lista, id) {
     return pj;
   };
   let arr = null, quadro = 0;
+  const SELECIONA = ['porta', 'ctrl', 'tela', 'rack', 'proc'];
+  caixa.addEventListener('contextmenu', e => {
+    const alvo = e.target.closest('[data-alvo]');
+    if (!alvo || !SELECIONA.includes(alvo.dataset.tipo)) return;
+    e.preventDefault();
+    selPrancha.set(id, { tipo: alvo.dataset.tipo, chave: alvo.dataset.alvo, id: alvo.dataset.id });
+    ctx.atualizar();
+  });
   caixa.addEventListener('pointerdown', e => {
     const alvo = e.target.closest('[data-alvo]');
+    if (!alvo && e.button === 0 && selPrancha.get(id)) { selPrancha.delete(id); return ctx.atualizar(); }
     if (!alvo || e.button > 0) return;
     const x = +alvo.getAttribute('x'), y = +alvo.getAttribute('y'), w = +alvo.getAttribute('width'), h = +alvo.getAttribute('height');
     const p = paraFolha(e);
@@ -309,10 +351,10 @@ function ligarPrancha(el, ctx, lista, id) {
     arr = null;
     caixa.classList.remove('arrastando');
     if (!a.mexeu) {
-      // tocar: texto → escrever por cima; porta/controladora → selecionar
+      // tocar: texto → escrever por cima; painel, rack, aparelho, processadora ou porta → selecionar
       if (a.tipo === 'texto') return editarTexto(a.chave);
       if (a.tipo === 'nota' || a.tipo === 'seta') return editarNota(a.id);
-      if (a.tipo === 'porta' || a.tipo === 'ctrl' || a.tipo === 'tela') { selPrancha.set(id, { tipo: a.tipo, chave: a.chave, id: a.id }); return ctx.atualizar(); }
+      if (SELECIONA.includes(a.tipo)) { selPrancha.set(id, { tipo: a.tipo, chave: a.chave, id: a.id }); return ctx.atualizar(); }
       return;
     }
     if (a.tipo === 'texto' && a.fixo) return;
@@ -385,9 +427,12 @@ function ligarPrancha(el, ctx, lista, id) {
   };
 
   // ---- barra: aparelho novo, lugares/ligações automáticas ----
-  el.querySelectorAll('.pj-novo').forEach(b => { b.onclick = () => {
+  const novoCtrl = tipo => {
     const nid = ctx.novoId();
-    mudarProc(pr => { pr.ctrls.push({ id: nid, tipo: b.dataset.tipo }); }, { tipo: 'ctrl', id: nid });
+    return mudarProc(pr => { pr.ctrls.push({ id: nid, tipo }); }, { tipo: 'ctrl', id: nid });
+  };
+  el.querySelectorAll('.pj-novo').forEach(b => { b.onclick = () => {
+    novoCtrl(b.dataset.tipo);
     B.toast('Aparelho posto na folha: arraste as bolinhas verdes das portas até ele.');
   }; });
   bt('.pj-lay-auto', () => { const lay = Object.assign({}, (lista.projeto || {}).layout || {}); delete lay[folha.tipo]; return gravar(proj({ layout: lay })); });
@@ -414,6 +459,13 @@ function ligarPrancha(el, ctx, lista, id) {
       if (outra) pr.ligacoes[outra] = { ctrl: atual.ctrl, saida: atual.saida };   // troca de lugar com o cabo que estava lá
       pr.ligacoes[sel.chave] = { ctrl: atual.ctrl, saida: nova };
     }, sel);
+    if (q === 'rack-tipo' && sel) return mudarEnergia((en, novo) => {
+      const k = en.racks.find(x => x.id === novo(idRack(sel.chave)));
+      if (!k) return false;
+      k.tipo = v;
+      return { tipo: 'rack', chave: 'rack:' + k.id };
+    });
+    if (q === 'proc' && sel) return gravar(proj({ processadora: v }), { sel: { tipo: 'proc', chave: 'proc' } });
     if (q === 'tipo' && sel) return mudarProc((pr, novo) => {
       const cid = novo(sel.id), c = pr.ctrls.find(x => x.id === cid);
       if (!c) return false;
@@ -423,6 +475,7 @@ function ligarPrancha(el, ctx, lista, id) {
     }, novo => ({ tipo: 'ctrl', id: novo(sel.id) }));
   }));
   bt('.pj-soltar', () => sel && mudarProc(pr => { pr.ligacoes[sel.chave] = { solta: true }; }, sel));
+  bt('.pj-ctrl-dup', () => { const c = sel && psAgora().processamento.ctrls.find(q => q.id === sel.id); if (c) novoCtrl(c.tipo); });
   bt('.pj-tela-toda', () => sel && mudarProc(pr => {
     const atual = pr.ligacoes[sel.chave];
     if (!atual || atual.solta) return false;
@@ -450,22 +503,97 @@ function ligarPrancha(el, ctx, lista, id) {
   }, null);
   bt('.pj-ctrl-tirar', tirarCtrl);
 
-  // ---- telas: duplicar e tirar (também Ctrl+C / Ctrl+V e Delete) ----
+  // ---- racks (energia): tipo, + rack, excluir — a sugestão do sistema vira montagem da pessoa ----
+  const mudarEnergia = fn => {
+    const m = energiaEditavel(ctx, psAgora()), s2 = fn(m.energia, m.novo);
+    if (s2 === false) return;
+    return gravar(m.projetoCom(lista.projeto, m.energia), { recalc: true, sel: s2 });
+  };
+  const idRack = chave => String(chave || '').replace(/^rack:/, '');
+  // rack novo: leva metade das réguas do rack selecionado (ou do que tem mais réguas)
+  const novoRack = tipo => mudarEnergia((en, novo) => {
+    const s0 = selPrancha.get(id), conta = k => en.reguas.filter(r => r.rack === k.id).length;
+    const base = (s0 && s0.tipo === 'rack' && en.racks.find(k => k.id === novo(idRack(s0.chave)))) || en.racks.slice().sort((a, b) => conta(b) - conta(a))[0];
+    const nid = ctx.novoId();
+    en.racks.push({ id: nid, tipo: tipo || (base && base.tipo) || (lista.projeto || {}).rack || 'rack-9' });
+    if (base) { const rs = en.reguas.filter(r => r.rack === base.id); rs.slice(Math.ceil(rs.length / 2)).forEach(r => { r.rack = nid; }); }
+    return { tipo: 'rack', chave: 'rack:' + nid };
+  });
+  // excluir: as réguas dele vão para os outros racks (o mais vazio primeiro)
+  const tirarRack = chave => mudarEnergia((en, novo) => {
+    const kid = novo(idRack(chave)), resto = en.racks.filter(k => k.id !== kid), dele = en.reguas.filter(r => r.rack === kid);
+    if (!resto.length && dele.length) { B.toast('A sala precisa de pelo menos um rack para as réguas — troque o tipo dele.'); return false; }
+    const conta = k => en.reguas.filter(r => r.rack === k.id).length;
+    for (const r of dele) r.rack = resto.slice().sort((a, b) => conta(a) - conta(b))[0].id;
+    en.racks = resto;
+    B.toast(dele.length ? 'Rack excluído: as réguas dele foram para os outros racks — Ctrl+Z desfaz.' : 'Rack excluído — Ctrl+Z desfaz.');
+    return null;
+  });
+  el.querySelectorAll('.pj-rack-novo').forEach(b => { b.onclick = () => novoRack(); });
+  bt('.pj-rack-tirar', () => sel && tirarRack(sel.chave));
+
+  // ---- processadora: modelo, excluir, pôr de novo ----
+  const tirarProc = () => { B.toast('Processadora excluída — Ctrl+Z desfaz (ou + Processadora).'); return gravar(proj({ processadora: Cab.SEM_PROCESSADORA }), { sel: null }); };
+  bt('.pj-proc-tirar', tirarProc);
+  bt('.pj-proc-nova', () => { B.toast('Processadora posta: escolha o modelo na barra dela.'); return gravar(proj({ processadora: 'H2' }), { sel: { tipo: 'proc', chave: 'proc' } }); });
+
+  // ---- telas: editar, pôr, duplicar e excluir (também Ctrl+C / Ctrl+V e Delete) ----
   const idTela = chave => String(chave || '').replace(/^tela:/, '');
-  const colarTela = modelo => {
-    const ps = psAgora(), pos = Cab.posicoesDaSala(ps), telas = JSON.parse(JSON.stringify(lista.telas || []));
+  // põe a tela na sala, à direita das outras (as que estavam no automático ficam onde estão)
+  const porNaSala = (c, telasBase) => {
+    const ps = psAgora(), pos = Cab.posicoesDaSala(ps), telas = telasBase || JSON.parse(JSON.stringify(lista.telas || []));
     let fim = 0;
     for (const it of ps.telas) if (it.pl) {
       const t = telas.find(x => x.id === it.tela.id);
       if (t && !t.pos) t.pos = { x: +pos.get(it).toFixed(2) };
       fim = Math.max(fim, pos.get(it) + it.pl.largura_m);
     }
-    const c = JSON.parse(JSON.stringify(modelo));
-    c.id = ctx.novoId(); c.nome = (modelo.nome || 'Painel') + ' (cópia)'; delete c.calc_uid;
-    c.pos = { x: +(fim + 1).toFixed(2) };
+    c.pos = { x: +(fim + (fim ? 1 : 0)).toFixed(2) };
     telas.push(c);
     return gravar(proj({}), { recalc: true, telas, sel: { tipo: 'tela', chave: 'tela:' + c.id } });
   };
+  const colarTela = modelo => {
+    const c = JSON.parse(JSON.stringify(modelo));
+    c.id = ctx.novoId(); c.nome = (modelo.nome || 'Painel') + ' (cópia)'; delete c.calc_uid;
+    return porNaSala(c);
+  };
+  // editar (ou pôr um novo): nome, modelo e medida, sem sair da prancha
+  const editarTela = async (t0, nova) => {
+    const t = JSON.parse(JSON.stringify(t0)), modo = t.modo || 'medida';
+    const leds = ctx.est.catalogo.filter(c => c.cat === 'led' && (c.ativo !== false || c.id === t.painel));
+    const v2 = x => (x == null ? '' : String(x).replace('.', ','));
+    const medidas = modo === 'medida' ? [['largura_m', 'Largura (m)'], ['altura_m', 'Altura (m)']] : modo === 'grade' ? [['colunas', 'Colunas'], ['linhas', 'Linhas']] : [];
+    const v = await B.modal({
+      titulo: nova ? 'Novo painel na sala' : 'Editar painel',
+      corpo: `<label class="campo"><span>Nome</span><input class="f-nome" placeholder="Ex.: Lateral esq., Central" value="${B.esc(t.nome || '')}"></label>
+        <div class="grade g3 m1" style="margin-top:8px"><label class="campo"><span>Modelo</span><select class="f-painel">${t.painel ? '' : '<option value="" selected>— escolher —</option>'}${leds.map(c => `<option value="${B.esc(c.id)}" ${c.id === t.painel ? 'selected' : ''}>${B.esc(c.nome.replace('Case de Led ', ''))}</option>`).join('')}</select></label>
+        ${medidas.map(([k, r]) => `<label class="campo"><span>${r}</span><input class="f-m" data-m="${k}" inputmode="decimal" value="${v2(t[k])}"></label>`).join('')}</div>
+        ${medidas.length ? '' : '<p class="dica" style="margin:6px 0 0">Este painel está em m² / gabinetes: a medida muda em <i>Painéis da sala</i>.</p>'}`,
+      aoAbrir: m => { const i = (nova && m.querySelector('.f-m')) || m.querySelector('.f-nome'); i.focus(); i.select(); },
+      botoes: [{ txt: 'Cancelar', valor: null }, { txt: nova ? 'Pôr na sala' : 'Salvar', cls: 'pri',
+        // a janela fica aberta até ter modelo e medida
+        validar: m => {
+          const ruim = [m.querySelector('.f-painel')].filter(i => !i.value).concat([...m.querySelectorAll('.f-m')].filter(i => !(B.lerNum(i.value) > 0)));
+          m.querySelectorAll('.erro').forEach(i => i.classList.remove('erro'));
+          ruim.forEach(i => i.classList.add('erro'));
+          if (ruim.length) { ruim[0].focus(); B.toast(ruim[0].classList.contains('f-painel') ? 'Escolha o modelo do painel.' : 'Informe a medida (maior que zero).', { tipo: 'erro' }); }
+          return !ruim.length;
+        },
+        valor: m => ({
+        nome: m.querySelector('.f-nome').value.trim(), painel: m.querySelector('.f-painel').value,
+        med: Object.fromEntries([...m.querySelectorAll('.f-m')].map(i => [i.dataset.m, B.lerNum(i.value)])) }) }]
+    });
+    if (!v) return;
+    Object.assign(t, { nome: v.nome, painel: v.painel }, v.med);
+    if (nova) return porNaSala(t);
+    const telas = (lista.telas || []).map(x => (x.id === t.id ? t : x));
+    return gravar(proj({}), { recalc: true, telas, sel: { tipo: 'tela', chave: 'tela:' + t.id } });
+  };
+  bt('.pj-tela-editar', () => { const t = sel && (lista.telas || []).find(x => x.id === idTela(sel.chave)); if (t) editarTela(t); });
+  bt('.pj-tela-nova', () => {
+    const ult = (lista.telas || [])[(lista.telas || []).length - 1];
+    editarTela(novaTela(ctx, Object.assign({ nome: 'Painel ' + ((lista.telas || []).length + 1) }, ult && ult.painel ? { painel: ult.painel } : {})), true);
+  });
   const tirarTela = chave => {
     const tid = idTela(chave), t = (lista.telas || []).find(x => x.id === tid);
     if (!t) return;
@@ -490,11 +618,19 @@ function ligarPrancha(el, ctx, lista, id) {
       areaTransf = { tipo: 'tela', tela: JSON.parse(JSON.stringify(t)) };
       return B.toast(`${t.nome || 'Painel'} copiado — Ctrl+V cola um igual (nesta ou noutra sala).`);
     }
-    B.toast('Selecione um painel ou um aparelho para copiar.');
+    if (sAtual.tipo === 'rack') {
+      const k = psAgora().racks.find(q => 'rack:' + q.id === sAtual.chave);
+      if (!k) return;
+      areaTransf = { tipo: 'rack', rackTipo: k.tipo };
+      return B.toast(`Rack de ${M.RACKS[k.tipo]} saídas copiado — Ctrl+V põe outro igual.`);
+    }
+    if (sAtual.tipo === 'proc') return B.toast('A sala tem uma processadora só.');
+    B.toast('Selecione um painel, rack ou aparelho para copiar.');
   };
   const colar = () => {
     if (!areaTransf) return;
     if (areaTransf.tipo === 'tela') return colarTela(areaTransf.tela);
+    if (areaTransf.tipo === 'rack') return novoRack(areaTransf.rackTipo);
     const nid = ctx.novoId();
     return mudarProc(pr => { pr.ctrls.push({ id: nid, tipo: areaTransf.ctrlTipo }); }, { tipo: 'ctrl', id: nid });
   };
@@ -503,6 +639,8 @@ function ligarPrancha(el, ctx, lista, id) {
     if (!sAtual) return;
     if (sAtual.tipo === 'ctrl') return tirarCtrl();
     if (sAtual.tipo === 'tela') return tirarTela(sAtual.chave);
+    if (sAtual.tipo === 'rack') return tirarRack(sAtual.chave);
+    if (sAtual.tipo === 'proc') return tirarProc();
     if (sAtual.tipo === 'porta') return mudarProc(pr => { pr.ligacoes[sAtual.chave] = { solta: true }; }, sAtual);
   };
   atalhoPrancha = {
@@ -511,6 +649,9 @@ function ligarPrancha(el, ctx, lista, id) {
     temSel: () => !!selPrancha.get(id),
     limparSel: () => { selPrancha.delete(id); ctx.atualizar(); }
   };
+  const palco = el.querySelector('.pj-palco');
+  flutuarAgora = () => flutuar(palco);
+  flutuar(palco);
 }
 
 export function render(ctx, [id]) {
@@ -559,16 +700,21 @@ export function render(ctx, [id]) {
     ${pode && folhas.length ? (() => {
       const f = folhas[fi], h = historico.get(id) || { antes: [], depois: [] }, pj = lista.projeto || {};
       const temLay = Object.keys((pj.layout || {})[f.tipo] || {}).length, temTxt = Object.keys(pj.textos || {}).length, temLig = !!(pj.processamento && pj.processamento.ctrls);
+      const tec = ['ac', 'sinal', 'ambos'].includes(f.tipo), comAc = f.tipo === 'ac' || f.tipo === 'ambos', comSinal = f.tipo === 'sinal' || f.tipo === 'ambos';
+      const semProc = comSinal && !(f.alvos || []).some(a => a.tipo === 'proc');
       return `<div class="pj-barra">
-        ${f.tipo === 'sinal' || f.tipo === 'ambos' ? `<span class="peq mut2">Pôr:</span>${Object.entries(M.CONTROLADORAS).map(([t, C]) => `<button class="btn sm pj-novo" data-tipo="${t}">+ ${C.nome}</button>`).join('')}` : ''}
+        ${tec ? `<span class="peq mut2">Acrescentar:</span><button class="btn sm pj-tela-nova" title="Outro painel na sala (nome, modelo e medida)">+ Painel</button>` : ''}
+        ${comAc ? '<button class="btn sm pj-rack-novo" title="Outro rack: leva metade das réguas do que tem mais">+ Rack</button>' : ''}
+        ${semProc ? '<button class="btn sm pj-proc-nova">+ Processadora</button>' : ''}
+        ${comSinal ? Object.entries(M.CONTROLADORAS).map(([t, C]) => `<button class="btn sm pj-novo" data-tipo="${t}">+ ${C.nome}</button>`).join('') : ''}
         ${f.tipo !== 'lista' ? '<button class="btn sm pj-nota-nova" title="Acrescentar um texto (com seta, se quiser) nesta folha">+ Texto</button>' : '<span class="peq mut2">A lista sai do jeito que está na aba Lista da sala.</span>'}
         ${f.tipo !== 'titulo' && f.tipo !== 'lista' ? `<span class="pj-zoom-g"><button class="btn sm pj-zoom" data-z="-1" title="Desenho menor">−</button><span class="peq mut2">Desenho ${Math.round((+((pj.layout || {})[f.tipo] || {}).zoom || 1) * 100)}%</span><button class="btn sm pj-zoom" data-z="1" title="Desenho maior">+</button></span>` : ''}
         <span class="cresce"></span>
         <button class="btn sm pj-desf" ${h.antes.length ? '' : 'disabled'} title="Desfazer (Ctrl+Z)">↶ Desfazer</button>
         <button class="btn sm pj-ref" ${h.depois.length ? '' : 'disabled'} title="Refazer (Ctrl+Y)">↷ Refazer</button></div>`
-        + `<div class="proj-prev pj-folha pode">${svgDaFolha(ctx, lista, f, { alvos: true, sel: selPrancha.get(id) })}</div>`
-        + selecaoHtml(ctx, ps, selPrancha.get(id))
-        + (f.tipo === 'lista' ? '' : `<div class="pj-arraste peq mut2">${B.ico('info')} <span class="cresce">Arraste painéis, aparelhos e textos para mudar o lugar · bolinha verde da porta até uma controladora/CVT liga o cabo · toque num texto para escrever por cima · + Texto acrescenta um texto (com seta).</span>
+        + `<div class="pj-palco"><div class="proj-prev pj-folha pode">${svgDaFolha(ctx, lista, f, { alvos: true, sel: selPrancha.get(id) })}</div>`
+        + selecaoHtml(ctx, ps, selPrancha.get(id)) + '</div>'
+        + (f.tipo === 'lista' ? '' : `<div class="pj-arraste peq mut2">${B.ico('info')} <span class="cresce">Toque (ou botão direito) num painel, rack, aparelho ou na processadora para editar, duplicar ou excluir · arraste para mudar o lugar · bolinha verde da porta até uma controladora/CVT liga o cabo · toque num texto para escrever por cima · + Texto acrescenta um texto (com seta).</span>
           ${temLay ? '<button class="btn sm pj-lay-auto">Lugares automáticos</button>' : ''}${temLig ? '<button class="btn sm pj-lig-auto">Ligações automáticas</button>' : ''}${temTxt ? '<button class="btn sm pj-txt-auto">Textos padrão</button>' : ''}</div>`);
     })() : folhas.length ? `<div class="proj-prev pj-folha">${svgDaFolha(ctx, lista, folhas[fi])}</div>` : '<p class="muted">Ponha um painel com modelo e medida (L × A) — o desenho aparece aqui.</p>'}
     <div class="pj-resumo">
@@ -590,8 +736,7 @@ export function render(ctx, [id]) {
       <label class="campo"><span>Réguas por rack</span><input inputmode="numeric" data-sc="reguas_rack" data-k="pj-rr" value="${v(sc.reguas_rack || cfg0.reguas_rack)}" ${pode ? '' : 'disabled'}></label>
       <label class="campo"><span>Limite por régua (kW)</span><input inputmode="decimal" data-todas="kw_regua" data-k="pj-kr" value="${v(cfg0.kw_regua)}" ${pode ? '' : 'disabled'}></label>
       <label class="campo"><span>Limite por circuito (kW)</span><input inputmode="decimal" data-todas="kw_circuito" data-k="pj-kc" value="${v(cfg0.kw_circuito)}" ${pode ? '' : 'disabled'}></label>
-      <label class="campo"><span>Processadora</span><select data-sc="processadora" ${pode ? '' : 'disabled'}>${[['', '— sem processadora —'], ['H2', 'Novastar H2'], ['H5', 'Novastar H5'], ['H9', 'Novastar H9'], ['H15', 'Novastar H15']]
-        .concat(sc.processadora && !['H2', 'H5', 'H9', 'H15'].includes(sc.processadora) ? [[sc.processadora, sc.processadora + ' (escrita antes)']] : [])
+      <label class="campo"><span>Processadora</span><select data-sc="processadora" ${pode ? '' : 'disabled'}>${Cab.opcoesProcessadora(sc.processadora)
         .map(([val, txt]) => `<option value="${B.esc(val)}" ${val === (sc.processadora || '') ? 'selected' : ''}>${B.esc(txt)}</option>`).join('')}</select></label>
       <label class="campo"><span>Folha do PDF</span>${sel('folha', Object.entries(FORMATOS).map(([k, F]) => [k, F.nome]), formatoDaLista(lista))}</label>
       <label class="campo"><span>Folhas</span>${sel('folhas', [['auto', 'Automático'], ['separadas', 'AC e Sinal separadas'], ['juntas', 'Uma folha só (AC e Sinal)']], sc.folhas)}</label>

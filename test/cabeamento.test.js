@@ -301,3 +301,34 @@ test('lista de material como folha do projeto: letra de impressão, quebra em fo
   const todos = longa.flatMap(f => tx(f).filter(p => /^Item /.test(p.txt)).map(p => p.txt));
   assert.equal(new Set(todos).size, 200);                                                 // nenhum item some
 });
+
+test('prancha: processadora excluída (nenhuma), rack novo/excluído com o lugar e o nome indo junto', async () => {
+  const { energiaEditavel } = await import('../js/ui/montagem.js');
+  const cat = catalogoInicial();
+  const telas = [{ id: 'e', nome: 'Esq', painel: 'led-v10', modo: 'medida', largura_m: 4, altura_m: 3 }, { id: 'd', nome: 'Dir', painel: 'led-v10', modo: 'medida', largura_m: 4, altura_m: 3 }];
+  const alvos = ps => Cab.folhasTecnicas(ps, { sala: 'S' }, { folhas: 'separadas' }).flatMap(f => f.alvos || []);
+  // 2 telas sem modelo: a caixa genérica; "nenhuma": sem processadora nenhuma (e o carimbo diz —)
+  assert.ok(alvos(M.planoSala(telas, cat, {})).some(a => a.tipo === 'proc'));
+  const semP = M.planoSala(telas, cat, { processadora: Cab.SEM_PROCESSADORA });
+  assert.equal(semP.sem_proc, true);
+  assert.equal(semP.cfg.processadora, '');
+  assert.ok(!alvos(semP).some(a => a.tipo === 'proc'));
+  assert.deepEqual(Cab.opcoesProcessadora('Minha X').map(o => o[0]), ['', 'H2', 'H5', 'H9', 'H15', 'nenhuma', 'Minha X']);
+  // rack: a sugestão vira da pessoa; o lugar arrastado e o nome escrito acompanham o id novo
+  const ps = M.planoSala(telas, cat, { layout: { ac: { 'rack:auto-k1': { fx: 0.3, fy: 0.8 }, 'txt:rotulo:rack:auto-k1': { dx: 5, dy: 0 } } }, textos: { 'rotulo:rack:auto-k1': 'Rack palco' } });
+  assert.ok(ps.racks.length >= 1 && ps.racks[0].id === 'auto-k1');
+  let n = 0;
+  const m = energiaEditavel({ novoId: () => 'x' + (++n) }, ps);
+  const kid = m.novo('auto-k1');
+  assert.notEqual(kid, 'auto-k1');
+  m.energia.racks.push({ id: 'novo', tipo: 'rack-5' });
+  const pj = m.projetoCom({ layout: ps.cfg.layout, textos: ps.cfg.textos }, m.energia);
+  assert.deepEqual(pj.layout.ac['rack:' + kid], { fx: 0.3, fy: 0.8 });
+  assert.deepEqual(pj.layout.ac['txt:rotulo:rack:' + kid], { dx: 5, dy: 0 });
+  assert.equal(pj.textos['rotulo:rack:' + kid], 'Rack palco');
+  const ps2 = M.planoSala(telas, cat, pj);
+  assert.equal(ps2.racks.length, ps.racks.length + 1);                     // o rack novo entra (vazio, para receber réguas)
+  assert.ok(ps2.racks.some(k => k.id === 'novo' && k.tipo === 'rack-5'));
+  assert.equal(ps2.reguas, ps.reguas);                                     // nenhuma régua some
+  assert.ok(alvos(ps2).some(a => a.tipo === 'rack' && a.chave === 'rack:novo'));
+});
