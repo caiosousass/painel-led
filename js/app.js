@@ -115,10 +115,16 @@ async function iniciar() {
 /* Regras padrão novas: troca sozinho se ninguém editou regra à mão; se editou, só avisa (Ajustes). */
 async function atualizarRegrasPadrao() {
   if (!D.estado.regras.length || (D.meta('regras_versao') || 1) >= VERSAO_REGRAS) return;
-  // versão 9: os CVTs saem da lista (outro setor separa) — tira as regras deles mesmo que outras tenham sido editadas
-  const cvts = D.estado.regras.filter(r => ['cvt10', 'cvt4k-s'].includes(r.item) && /^ctrl_cvt/.test(r.base || ''));
-  if (cvts.length && ctx.admin()) await D.excluir('regras', cvts.map(r => r.id), { silencioso: true });
   const novas = regrasIniciais();
+  // pedidos do Caio que valem mesmo com outras regras editadas: v9 — os CVTs saem da lista (outro setor separa);
+  // v10 — o cabo USB AB só vai com Taurus (a MCTRL660 já tem no kit)
+  if (ctx.admin()) {
+    const cvts = D.estado.regras.filter(r => ['cvt10', 'cvt4k-s'].includes(r.item) && /^ctrl_cvt/.test(r.base || ''));
+    const usbVelha = D.estado.regras.filter(r => r.item === 'usb-ab' && r.cond && r.cond.base === 'controladoras');
+    if (cvts.length || usbVelha.length) await D.excluir('regras', cvts.concat(usbVelha).map(r => r.id), { silencioso: true });
+    const usb = novas.find(r => r.item === 'usb-ab');
+    if (usbVelha.length && usb && !D.estado.regras.some(r => r.id === usb.id)) await D.salvar('regras', [usb], { silencioso: true });
+  }
   // compara o conteúdo (não só o id: a versão 4 só pôs o P1.9 na lista de painéis da regra do jumper)
   const chave = r => JSON.stringify([r.id, r.item, r.escopo, r.base, r.fator, r.reserva, r.adicional, r.arred, r.multiplo, r.minimo, r.maximo, r.teto || 0,
     [...(r.paineis || [])].sort(), [...(r.montagens || [])].sort(), r.cond || null, r.ativa !== false]);

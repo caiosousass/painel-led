@@ -288,16 +288,16 @@ function basesDoProjeto(it) {
     portas: it.portas, cabos_dados: it.cabos_dados, circuitos_projeto: it.circuitos, reguas: it.reguas, racks,
     racks_5: tipo === 'rack-5' ? racks : 0, racks_9: tipo === 'rack-9' ? racks : 0, racks_12: tipo === 'rack-12' ? racks : 0,
     controladoras: (CONTROLADORAS[it.ctrl.item] || {}).fibra ? 0 : it.ctrl.qtd, ctrl_660: ctrl('send-660'), ctrl_tb1: ctrl('taurus-tb1'), ctrl_tb60: ctrl('taurus-tb60'),
-    ctrl_cvt10: ctrl('cvt10'), ctrl_cvt4k: ctrl('cvt4k-s')
+    ctrl_cvt10: ctrl('cvt10'), ctrl_cvt4k: ctrl('cvt4k-s'), ctrl_taurus: ctrl('taurus-tb1') + ctrl('taurus-tb60')
   };
 }
 
 // Bases que a tela de regras oferece (a tela é quem dá nome humano a elas).
 export const BASES_TELA = ['gabinetes', 'cases', 'colunas', 'linhas', 'largura_m', 'altura_m', 'm2', 'circuitos', 'circuitos_projeto', 'portas',
-  'cabos_dados', 'reguas', 'racks', 'racks_5', 'racks_9', 'racks_12', 'controladoras', 'ctrl_660', 'ctrl_tb1', 'ctrl_tb60', 'ctrl_cvt10', 'ctrl_cvt4k',
+  'cabos_dados', 'reguas', 'racks', 'racks_5', 'racks_9', 'racks_12', 'controladoras', 'ctrl_660', 'ctrl_tb1', 'ctrl_tb60', 'ctrl_taurus', 'ctrl_cvt10', 'ctrl_cvt4k',
   'apoios', 'mf_192', 'mf_144', 'mf_096', 'pesos', 'mf_segunda_linha', 'tela'];
 export const BASES_LISTA = ['lista', 'gabinetes', 'gabinetes_chao', 'cases', 'circuitos', 'telas', 'telas_chao', 'm2',
-  'circuitos_projeto', 'portas', 'reguas', 'racks', 'racks_5', 'racks_9', 'racks_12', 'controladoras', 'ctrl_660', 'ctrl_tb1', 'ctrl_tb60', 'ctrl_cvt10', 'ctrl_cvt4k'];
+  'circuitos_projeto', 'portas', 'reguas', 'racks', 'racks_5', 'racks_9', 'racks_12', 'controladoras', 'ctrl_660', 'ctrl_tb1', 'ctrl_tb60', 'ctrl_taurus', 'ctrl_cvt10', 'ctrl_cvt4k'];
 
 /* ============================================================
  * Motor de regras
@@ -405,7 +405,8 @@ export function calcularSugestoes(telas, catalogo, regras, { sala } = {}) {
     // as do setor de LED: o CVT (fibra da série H) é separado por outro setor
     controladoras: Object.entries(ps.controladoras).filter(([c]) => !(CONTROLADORAS[c] || {}).fibra).reduce((a, [, q]) => a + q, 0),
     ctrl_660: ps.controladoras['send-660'] || 0, ctrl_tb1: ps.controladoras['taurus-tb1'] || 0, ctrl_tb60: ps.controladoras['taurus-tb60'] || 0,
-    ctrl_cvt10: ps.controladoras['cvt10'] || 0, ctrl_cvt4k: ps.controladoras['cvt4k-s'] || 0 };
+    ctrl_cvt10: ps.controladoras['cvt10'] || 0, ctrl_cvt4k: ps.controladoras['cvt4k-s'] || 0,
+    ctrl_taurus: (ps.controladoras['taurus-tb1'] || 0) + (ps.controladoras['taurus-tb60'] || 0) };
 
   const juntar = (o, extra) => {
     if (!itens.has(o.item)) itens.set(o.item, { qtd: 0, origens: [] });

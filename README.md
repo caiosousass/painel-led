@@ -149,7 +149,8 @@ projeto, local, tipo de projeto, engenheiro(a) responsável, data, escala, OS, c
   lugar da controladora: **CVT10** (10 portas) ou **CVT4K-S** (16 portas) — o cabo até a H sai preto e mais
   grosso, escrito "fibra". Cada aparelho é desenhado pela frente real dele (MCTRL660, TB60, TB1, CVT10, CVT4K-S
   e a frente da série H, na altura de cada modelo), no mesmo traço do rack. A **processadora e os CVTs ficam só no
-  desenho**: não entram na lista (quem separa é outro setor); sala só com CVT também não leva o cabo USB AB.
+  desenho**: não entram na lista (quem separa é outro setor). O cabo **USB AB** só vai quando tem **Taurus** (TB1 /
+  TB60), 1 por lista — a MCTRL660 já leva o dela no kit.
   As bolinhas levam a **ordem do cabo**: verde onde o cabo entra (1, 2…) e, com **redundância** (Cabo de dados:
   2 por porta), a vermelha do fim da corrente vira **1B, 2B…** (onde entra o cabo reserva). No AC, a verde leva
   o número do circuito. A etiqueta fica em cima à esquerda do gabinete e o cabo corre no canto de baixo à direita

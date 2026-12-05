@@ -175,6 +175,11 @@ test('série H: CVT10 / CVT4K-S como extensor de fibra, processadora H desenhada
   assert.ok(q('rj-20m') > 0);                                                        // o resto do sinal continua
   const r10 = M.calcularSugestoes([T('c', 10, 4, 'cvt10')], cat, regrasIniciais(), { sala: { processadora: 'H9' } });
   assert.equal((r10.itens.get('cvt10') || { qtd: 0 }).qtd, 0);
+  // USB AB: só com Taurus (1 por lista); a MCTRL660 já tem no kit
+  const usb = ctrl => (M.calcularSugestoes([T('c', 10, 4, ctrl)], cat, regrasIniciais(), {}).itens.get('usb-ab') || { qtd: 0 }).qtd;
+  assert.deepEqual(['send-660', 'taurus-tb60', 'taurus-tb1', 'cvt10'].map(usb), [0, 1, 1, 0]);
+  const duas = M.calcularSugestoes([T('a', 4, 2, 'taurus-tb60'), T('b', 4, 2, 'taurus-tb1')], cat, regrasIniciais(), {});
+  assert.equal((duas.itens.get('usb-ab') || { qtd: 0 }).qtd, 1);
 });
 
 test('AC: etiqueta em cada gabinete — R (régua da sala), CI (circuito), G (ordem no circuito), W (consumo)', () => {

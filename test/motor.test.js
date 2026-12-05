@@ -633,11 +633,11 @@ test('projeto: Foyer 4 × 3 m sai na horizontal (3 portas de 2 fileiras), como n
   assert.deepEqual(v.dados.portas.map(p => p.cols.length), [3, 3, 2]);
 });
 
-test('lista Borges e Costa (3,5 × 2 m V10): controladora + reserva, USB, rack 9 + rack 5 com 8 camlocks', () => {
+test('lista Borges e Costa (3,5 × 2 m V10): controladora + reserva (USB AB vem no kit da MCTRL660), rack 9 + rack 5 com 8 camlocks', () => {
   const r = M.calcularSugestoes([{ id: 't', painel: 'led-v10', modo: 'medida', largura_m: 3.5, altura_m: 2, montagem: 'chao', palco: { sobre: true, altura_m: 0.5, mf: 'chao' } }], catalogoInicial(), regrasIniciais());
   const q = id => (r.itens.get(id) || { qtd: 0 }).qtd;
   assert.equal(q('send-660'), 2);
-  assert.equal(q('usb-ab'), 1);
+  assert.equal(q('usb-ab'), 0);                     // a MCTRL660 já leva o USB AB no kit (05/12/2026)
   assert.equal(q('rack-9'), 1);
   assert.equal(q('rack-5'), 1);
   assert.equal(q('camlock-150'), 8);
