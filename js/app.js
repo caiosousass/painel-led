@@ -115,12 +115,15 @@ async function iniciar() {
 /* Regras padrão novas: troca sozinho se ninguém editou regra à mão; se editou, só avisa (Ajustes). */
 async function atualizarRegrasPadrao() {
   if (!D.estado.regras.length || (D.meta('regras_versao') || 1) >= VERSAO_REGRAS) return;
+  // versão 9: os CVTs saem da lista (outro setor separa) — tira as regras deles mesmo que outras tenham sido editadas
+  const cvts = D.estado.regras.filter(r => ['cvt10', 'cvt4k-s'].includes(r.item) && /^ctrl_cvt/.test(r.base || ''));
+  if (cvts.length && ctx.admin()) await D.excluir('regras', cvts.map(r => r.id), { silencioso: true });
   const novas = regrasIniciais();
   // compara o conteúdo (não só o id: a versão 4 só pôs o P1.9 na lista de painéis da regra do jumper)
   const chave = r => JSON.stringify([r.id, r.item, r.escopo, r.base, r.fator, r.reserva, r.adicional, r.arred, r.multiplo, r.minimo, r.maximo, r.teto || 0,
     [...(r.paineis || [])].sort(), [...(r.montagens || [])].sort(), r.cond || null, r.ativa !== false]);
   const atuais = new Set(D.estado.regras.map(chave));
-  if (novas.every(r => atuais.has(chave(r)))) { await D.setMeta('regras_versao', VERSAO_REGRAS); return; } // outro aparelho já atualizou
+  if (novas.every(r => atuais.has(chave(r))) && D.estado.regras.length === novas.length) { await D.setMeta('regras_versao', VERSAO_REGRAS); return; } // outro aparelho já atualizou
   const mexeu = D.estado.atividade.some(x => ['regra', 'regra_criada'].includes(x.acao) && !/ao padrão/.test(x.texto || ''));
   if (mexeu || !ctx.admin()) { D.regrasNovas = true; return; }
   await D.excluir('regras', D.estado.regras.map(r => r.id), { silencioso: true });

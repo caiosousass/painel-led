@@ -168,11 +168,13 @@ test('série H: CVT10 / CVT4K-S como extensor de fibra, processadora H desenhada
   const sinal = Cab.folhasTecnicas(ps, { sala: 'Plenária' }, { folhas: 'separadas' }).find(f => f.tipo === 'sinal');
   const textos = sinal.prims.filter(p => p.t === 'text').map(p => p.txt);
   assert.ok(textos.includes('Processadora H9') && textos.includes('fibra') && textos.includes('CVT4K-S'));
-  // a lista conta o CVT4K-S (e não MCTRL660)
+  // o CVT4K-S e a processadora ficam fora da lista (outro setor separa) — e nem MCTRL660, nem o USB dela
   const r = M.calcularSugestoes([T('c', 10, 4, 'cvt4k-s')], cat, regrasIniciais(), { sala: { processadora: 'H9' } });
   const q = id => (r.itens.get(id) || { qtd: 0 }).qtd;
-  assert.equal(q('cvt4k-s'), 1);
-  assert.equal(q('send-660'), 0);
+  assert.deepEqual(['cvt4k-s', 'cvt10', 'send-660', 'usb-ab'].map(q), [0, 0, 0, 0]);
+  assert.ok(q('rj-20m') > 0);                                                        // o resto do sinal continua
+  const r10 = M.calcularSugestoes([T('c', 10, 4, 'cvt10')], cat, regrasIniciais(), { sala: { processadora: 'H9' } });
+  assert.equal((r10.itens.get('cvt10') || { qtd: 0 }).qtd, 0);
 });
 
 test('AC: etiqueta em cada gabinete — R (régua da sala), CI (circuito), G (ordem no circuito), W (consumo)', () => {

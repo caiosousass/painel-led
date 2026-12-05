@@ -183,7 +183,7 @@ const P19_CHAPINHA = ['led-p19', 'led-p19-q'];
 
 /* Sobe a cada mudança nas regras padrão: aparelhos com as regras antigas (e não editadas) se atualizam sozinhos.
  * 3 = réguas, racks e cabos de dados vêm do projeto da tela (13/10/2026). */
-export const VERSAO_REGRAS = 8; // 8: CVT10 / CVT4K-S do projeto (extensores de fibra da série H) · 4: P1.9 usa jumper de 1 m · 5: P1.9 com chapinha do NT e parafuso do V10 · 6: estrutura do Calculator (palco, pesos por metro, segunda linha) · 7: projeto da sala (racks da sala, circuitos, controladoras)
+export const VERSAO_REGRAS = 9; // 9: CVT10 / CVT4K-S saem da lista (outro setor separa, como a processadora) · 8: CVT10 / CVT4K-S do projeto (extensores de fibra da série H) · 4: P1.9 usa jumper de 1 m · 5: P1.9 com chapinha do NT e parafuso do V10 · 6: estrutura do Calculator (palco, pesos por metro, segunda linha) · 7: projeto da sala (racks da sala, circuitos, controladoras)
 
 export function regrasIniciais() {
   const r = [
@@ -200,14 +200,13 @@ export function regrasIniciais() {
     R({ escopo: 'lista', item: 'rack-5', base: 'racks_5', obs: 'Do projeto da sala, quando ela usa rack de 5 saídas.' }),
     R({ escopo: 'lista', item: 'camlock-150', base: 'itens:rack-9,rack-12', fator: 5, obs: '5 camlocks por rack trifásico (R, S, T, N e terra).' }),
     R({ escopo: 'lista', item: 'camlock-150', base: 'item:rack-5', fator: 3, obs: '3 camlocks por rack de 5 saídas (fase, neutro e terra) — Borges e Costa: 1 rack 9 + 1 rack 5 = 8 camlocks.' }),
-    // processamento: as controladoras de cada tela (o projeto escolhe), 1 de reserva e o cabo USB para configurar
+    // processamento: as controladoras de cada tela (o projeto escolhe), 1 de reserva e o cabo USB para configurar.
+    // A processadora (série H) e os CVTs ficam só no desenho: quem separa é outro setor (decisão do Caio, 05/12/2026)
     R({ item: 'send-660', base: 'ctrl_660', obs: 'Do projeto: MCTRL660 da tela — cada uma segura 4 portas e 2,3 milhões de pixels.' }),
     R({ item: 'taurus-tb60', base: 'ctrl_tb60', obs: 'Do projeto, quando a tela usa Taurus TB60 (4 portas, 2,3 milhões de pixels).' }),
-    R({ item: 'cvt10', base: 'ctrl_cvt10', obs: 'Do projeto, quando a tela usa CVT10 (extensor de fibra da série H: 10 portas).' }),
-    R({ item: 'cvt4k-s', base: 'ctrl_cvt4k', obs: 'Do projeto, quando a tela usa CVT4K-S (extensor de fibra da série H: 16 portas).' }),
     R({ item: 'taurus-tb1', base: 'ctrl_tb1', obs: 'Do projeto, quando a tela usa Taurus TB1 (1 porta, 650 mil pixels).' }),
     R({ escopo: 'lista', item: 'send-660', base: 'lista', cond: { base: 'ctrl_660', op: '>', valor: 0 }, obs: '1 MCTRL660 de reserva por lista (Borges e Costa: 1 tela com 2 portas levou 2).' }),
-    R({ escopo: 'lista', item: 'usb-ab', base: 'lista', cond: { base: 'controladoras', op: '>', valor: 0 }, obs: '1 cabo USB AB por lista, para configurar a controladora.' }),
+    R({ escopo: 'lista', item: 'usb-ab', base: 'lista', cond: { base: 'controladoras', op: '>', valor: 0 }, obs: '1 cabo USB AB por lista, para configurar a controladora (MCTRL660 / Taurus — o CVT não conta).' }),
     R({ item: 'prol-media', base: 'item:regua-pc', fator: 1.5, adicional: 2, maximo: 24, obs: 'Prolonga do rack até a régua: ≈ 1,5 por régua + 2, até 24.' }),
     R({ item: 'prol-longa', base: 'item:regua-pc', fator: 0.25, arred: 'baixo', maximo: 4, obs: '1 prolonga longa a cada 4 réguas, até 4.' }),
 
