@@ -82,7 +82,7 @@ async function gravarLinhas(ctx, atuais, novas) {
 export function planoDeRecalculo(ctx, lista) {
   const { M } = ctx;
   const atuais = ctx.linhasDa(lista.id);
-  const sug = M.calcularSugestoes(lista.telas || [], ctx.est.catalogo, ctx.regrasAtivas(), { sala: lista.projeto });
+  const sug = M.calcularSugestoes(lista.telas || [], ctx.est.catalogo, ctx.regrasAtivas(), { sala: lista.projeto, linhas: atuais });
   const r = M.aplicarSugestoes(atuais, sug.itens, { novoId: ctx.novoId, listaId: lista.id });
   return { atuais, sug, novas: r.linhas, diff: r.diff, temSep: atuais.some(M.temSeparacao) };
 }
@@ -250,7 +250,7 @@ export function render(ctx, [id]) {
   ${barraSalas(ctx, lista, 'lista')}
 
   <div class="card"><h2>Painéis de LED <span class="conta">${(lista.telas || []).length}</span><span class="dir"><button class="btn sm ir-projeto">${B.ico('painel')} Projeto da sala</button></span></h2>
-    ${telasHtml || '<p class="muted">Nenhum painel. Adicione o modelo e a medida — o sistema monta a lista.</p>'}
+    ${telasHtml || '<p class="muted">Nenhum painel — lista de complemento: ponha os itens em <b>Adicionar item à mão</b> (rack posto à mão já traz os camlocks; régua, as prolongas). Vai mandar painel? Adicione o modelo e a medida e o sistema monta a lista.</p>'}
     ${pode ? `<button class="btn add-tela">${B.ico('add')} Adicionar painel</button>` : ''}
   </div>
 
@@ -262,7 +262,7 @@ export function render(ctx, [id]) {
       ${B.barra(prog.pct, prog.pct === 100 ? 'verde' : '')}
       <p class="dica" style="margin:6px 0 10px">${sep && sep.pode ? 'Toque no quadrado quando o item estiver separado. Separou só uma parte? Toque no número e diga quantos.' : 'Só para ver — a separação desta lista está fechada ou você não tem acesso à separação.'}</p>
       ${sep && sep.pode && ativas.some(l => M.statusSeparacao(l) === 'pendente') ? `<button class="btn ok sm sep-todos" style="margin:0 0 10px">${B.ico('check')} Marcar todos como separados (${ativas.filter(l => M.statusSeparacao(l) === 'pendente').length})</button>` : ''}` : ''}
-    ${itensHtml || '<p class="muted">Os itens aparecem aqui assim que houver um painel com medida.</p>'}
+    ${itensHtml || `<p class="muted">${(lista.telas || []).length ? 'Os itens aparecem aqui assim que houver um painel com medida.' : 'Lista sem painel: use <b>Adicionar item à mão</b> abaixo.'}</p>`}
     ${pode ? `<button class="btn add-item" style="margin-top:8px">${B.ico('add')} Adicionar item à mão</button>` : ''}
     ${removidas.length ? `<div style="margin-top:12px"><button class="link ver-removidos">${mostrarRemovidos ? 'Esconder' : 'Ver'} itens tirados da lista (${removidas.length})</button>
       ${mostrarRemovidos ? removidas.map(l => `<div class="linha-flex peq" style="margin:6px 0"><span class="cresce mut2"><s>${B.esc(ctx.nomeItem(l.item))}</s> — a regra sugere ${B.num(l.sug)}</span>${pode ? `<button class="btn sm devolver" data-id="${B.esc(l.id)}">Devolver</button>` : ''}</div>`).join('') : ''}</div>` : ''}
@@ -538,7 +538,8 @@ async function adicionarManual(ctx, lista, item, qtd, perguntarRegra) {
     sep_qtd: null, sep_marca: null, sep_por: null, sep_em: null, ret_ok: null, ret_avaria: null, ret_por: null, ret_em: null
   }, { silencioso: true });
   ctx.atualizar();
-  if (!perguntarRegra || existe || !ctx.pode('regras')) return;
+  // lista sem painel (complemento) não ensina regra: o que vai nela não vale para as outras listas
+  if (!perguntarRegra || existe || !ctx.pode('regras') || !(lista.telas || []).length) return;
   // aprender: item que nenhuma regra sugeriu pode virar regra
   const cat = ctx.est.catalogo;
   let gab = 0;
@@ -564,9 +565,10 @@ async function adicionarManual(ctx, lista, item, qtd, perguntarRegra) {
 async function liberarLista(ctx, lista) {
   const { B, M } = ctx;
   const linhas = ctx.linhasDa(lista.id);
-  if (!linhas.some(M.linhaAtiva)) return B.toast('A lista está vazia — adicione um painel com medida.');
+  if (!linhas.some(M.linhaAtiva)) return B.toast('A lista está vazia — adicione um painel com medida ou um item à mão.');
   const { freq } = ctx.frequencias(lista);
-  const esq = M.esquecidos(linhas, freq, { limiar: 0.6, catalogo: ctx.est.catalogo });
+  // lista sem painel (complemento) não leva cases, jumpers etc. — não cobra o que "costuma ir"
+  const esq = (lista.telas || []).length ? M.esquecidos(linhas, freq, { limiar: 0.6, catalogo: ctx.est.catalogo }) : [];
   const faltas = M.faltasDeEstoque(lista, linhas, ctx.estadoEstoque(), { hoje: ctx.hoje() });
   const problemas = [];
   if (!lista.ida) problemas.push('A lista está <b>sem data de ida</b> — o estoque não consegue reservar o material.');

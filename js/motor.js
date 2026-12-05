@@ -333,8 +333,11 @@ function regraValeParaTela(r, tela) {
 /* Avalia um conjunto de regras em cascata (regra cuja base é a quantidade de outro item espera
  * aquele item ficar pronto). O que não consegue ficar pronto está num ciclo — vira erro, não trava.
  * valores: bases numéricas; somaInicial: quantidades de itens já conhecidas (ex.: soma das telas).
+ * fixos: itens cuja quantidade o técnico decidiu na lista (posto à mão ou fixado) — quem depende
+ * deles conta essa quantidade, não a sugerida (3 racks fixados → camlocks de 3 racks).
  */
-function avaliar(regras, valores, somaInicial, resolveItem) {
+function avaliar(regras, valores, somaInicial, resolveItem, fixos) {
+  const fx = fixos || new Map();
   const qtd = new Map(Object.entries(somaInicial || {}));
   const origens = [];
   const produtores = new Map();
@@ -346,7 +349,7 @@ function avaliar(regras, valores, somaInicial, resolveItem) {
   }
   const feitas = new Set();
   const pendentes = regras.filter(r => resolveItem(r.item));
-  const prontaItem = it => (produtores.get(it) || []).every(r => feitas.has(r.id));
+  const prontaItem = it => fx.has(it) || (produtores.get(it) || []).every(r => feitas.has(r.id));
   let andou = true;
   while (andou) {
     andou = false;
@@ -357,7 +360,7 @@ function avaliar(regras, valores, somaInicial, resolveItem) {
       feitas.add(r.id); andou = true;
       const vals = valores;
       let valorBase;
-      if (deps.length) valorBase = deps.reduce((s, it) => s + (qtd.get(it) || 0), 0);
+      if (deps.length) valorBase = deps.reduce((s, it) => s + (fx.has(it) ? fx.get(it) : (qtd.get(it) || 0)), 0);
       else valorBase = num(vals[r.base]);
       if (!condicaoOk(r.cond, vals)) continue;
       let { qtd: q, bruto } = quantidadeDaRegra(r, valorBase);
@@ -387,8 +390,10 @@ function avaliar(regras, valores, somaInicial, resolveItem) {
  * Devolve { itens: Map(item → {qtd, origens[]}), telas: [{id, bases, erro}], erros: [] }
  * origens de cada item dizem tela, regra, base, fator e resultado — a tela escreve
  * "80 gabinetes × 1 = 80" a partir disso.
+ * linhas (opcional): as linhas atuais da lista. O que foi posto à mão também puxa os acessórios pelas
+ * mesmas regras (rack à mão → camlocks; régua à mão → prolongas), mesmo numa lista sem painel.
  */
-export function calcularSugestoes(telas, catalogo, regras, { sala } = {}) {
+export function calcularSugestoes(telas, catalogo, regras, { sala, linhas } = {}) {
   const cat = indexar(catalogo);
   // o projeto da sala inteira: racks repartidos entre as telas, controladoras de cada tela
   const ps = planoSala(telas, cat, sala);
@@ -440,10 +445,35 @@ export function calcularSugestoes(telas, catalogo, regras, { sala } = {}) {
     }
   }
 
-  if (totais.telas) {
-    const daLista = ativas.filter(r => r.escopo === 'lista');
-    const resolve = id => (id !== '@painel' && cat.has(id) ? id : null);
-    const res = avaliar(daLista, totais, somaTelas, resolve);
+  // O que está na lista por decisão do técnico: posto à mão (origem manual) ou com a quantidade fixada.
+  const aMao = {}, fixos = new Map();
+  for (const l of linhas || []) {
+    if (!l || l.recusado || !l.item) continue;
+    if (l.origem === 'manual') aMao[l.item] = (aMao[l.item] || 0) + num(l.qtd);
+    if (l.origem === 'manual' || l.travado) fixos.set(l.item, (fixos.get(l.item) || 0) + num(l.qtd));
+  }
+  const resolveLista = id => (id !== '@painel' && cat.has(id) ? id : null);
+  const somaLista = Object.assign({}, somaTelas);
+  // Regras de tela que partem de outro item (régua → prolongas) valem também para o que foi posto à mão
+  // — só o que passa do que as telas já trouxeram, para não contar duas vezes.
+  const extraMao = {};
+  for (const [it, q] of Object.entries(aMao)) { const e = q - (somaTelas[it] || 0); if (e > EPS) extraMao[it] = e; }
+  if (Object.keys(extraMao).length) {
+    const avulsas = ativas.filter(r => r.escopo !== 'lista' && !(Array.isArray(r.paineis) && r.paineis.length) &&
+      depsDaBase(r.base).length && !depsDaBase(r.base).includes('@painel'));
+    const res = avaliar(avulsas, {}, extraMao, resolveLista);
+    for (const id of res.ciclo) erros.push({ tipo: 'ciclo', regra: id, tela: null });
+    for (const o of res.origens) {
+      juntar(o, { tela: null, tela_nome: 'Itens postos à mão' });
+      somaLista[o.item] = (somaLista[o.item] || 0) + o.qtd;
+    }
+  }
+
+  if (totais.telas || fixos.size) {
+    let daLista = ativas.filter(r => r.escopo === 'lista');
+    // sem painel (lista de complemento): só as regras que partem de itens — nada de "1 por lista"
+    if (!totais.telas) daLista = daLista.filter(r => depsDaBase(r.base).length);
+    const res = avaliar(daLista, totais, somaLista, resolveLista, fixos);
     for (const id of res.ciclo) erros.push({ tipo: 'ciclo', regra: id, tela: null });
     for (const o of res.origens) juntar(o, { tela: null, tela_nome: '' });
   }

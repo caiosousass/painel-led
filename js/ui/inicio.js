@@ -55,7 +55,7 @@ export function render(ctx) {
   return `
   <div class="cab"><div><h1>${saud}${nome ? ', ' + B.esc(nome) : ''}</h1>
     <div class="sub">${B.dataSemana(hoje)}</div></div>
-    ${ctx.pode('listas') ? `<div class="acoes"><button class="btn pri nova">${B.ico('add')} Nova lista</button></div>` : ''}</div>
+    ${ctx.pode('listas') ? `<div class="acoes"><button class="btn pri nova">${B.ico('add')} Nova lista</button><button class="btn nova-compl" title="Só rack de energia, cabos, um complemento… — começa vazia, sem painel">${B.ico('add')} Sem painel</button></div>` : ''}</div>
 
   <div class="stats">
     <div class="stat clic" data-ir="listas"><div class="rot">Listas abertas</div><b>${abertas.length}</b><div class="sub">${proximas.filter(l => M.D.dif(hoje, l.ida) <= 7).length} saem em 7 dias</div></div>
@@ -97,6 +97,8 @@ export function ligar(el, ctx) {
   ligarCartoes(el, ctx);
   const n = el.querySelector('.nova');
   if (n) n.onclick = () => import('./listas.js').then(m => m.novaLista(ctx));
+  const nc = el.querySelector('.nova-compl');
+  if (nc) nc.onclick = () => import('./listas.js').then(m => m.novaLista(ctx, { telas: [] }));
   const s = el.querySelector('.semear');
   if (s) s.onclick = async () => { s.disabled = true; await ctx.painelSemente(); ctx.atualizar(); };
 }

@@ -697,3 +697,45 @@ test('produção da equipe soma a bancada; produção só da bancada', () => {
   assert.equal(b.total, 12);
   assert.deepEqual(b.pessoas, ['Bruno', 'Ana']);
 });
+
+test('lista sem painel (complemento): rack posto à mão traz os camlocks, régua traz as prolongas — e nada de "1 por lista"', () => {
+  const cat = catalogoInicial(), regras = regrasIniciais();
+  const mao = (item, qtd) => ({ id: 'm-' + item, item, qtd, origem: 'manual', travado: false, recusado: false });
+  const q = (r, id) => (r.itens.get(id) || { qtd: 0 }).qtd;
+  // sem painel e sem nada à mão: nada sugerido
+  assert.equal(M.calcularSugestoes([], cat, regras).itens.size, 0);
+  // 2 racks de 9 + 1 rack de 5 à mão → 2 × 5 + 3 = 13 camlocks; sem o rack 5 "1 por lista" nem USB
+  let r = M.calcularSugestoes([], cat, regras, { linhas: [mao('rack-9', 2), mao('rack-5', 1)] });
+  assert.equal(q(r, 'camlock-150'), 13);
+  assert.deepEqual([...r.itens.keys()], ['camlock-150']);
+  // 4 réguas à mão → prolongas pela regra da régua (4 × 1,5 + 2 = 8; 1 longa a cada 4)
+  r = M.calcularSugestoes([], cat, regras, { linhas: [mao('regua-pc', 4)] });
+  assert.equal(q(r, 'prol-media'), 8);
+  assert.equal(q(r, 'prol-longa'), 1);
+  assert.match(r.itens.get('prol-media').origens[0].tela_nome, /mão/);
+  // item tirado da lista (recusado) não puxa nada
+  r = M.calcularSugestoes([], cat, regras, { linhas: [Object.assign(mao('rack-9', 2), { recusado: true })] });
+  assert.equal(r.itens.size, 0);
+});
+
+test('rack a mais numa lista com painel: os camlocks seguem a quantidade da lista (fixada ou posta à mão)', () => {
+  const cat = catalogoInicial(), regras = regrasIniciais();
+  const telas = [{ id: 't', painel: 'led-v10', modo: 'medida', largura_m: 3.5, altura_m: 2, montagem: 'chao', palco: { sobre: true, altura_m: 0.5, mf: 'chao' } }];
+  const q = (r, id) => (r.itens.get(id) || { qtd: 0 }).qtd;
+  // Borges e Costa: o projeto dá 1 rack 9 + 1 rack 5 = 8 camlocks
+  assert.equal(q(M.calcularSugestoes(telas, cat, regras), 'camlock-150'), 8);
+  // o técnico fixou 2 racks de 9 → 2 × 5 + 3 = 13
+  const fix = { id: 'l1', item: 'rack-9', qtd: 2, sug: 1, origem: 'regra', travado: true, recusado: false };
+  let r = M.calcularSugestoes(telas, cat, regras, { linhas: [fix] });
+  assert.equal(q(r, 'camlock-150'), 13);
+  assert.equal(q(r, 'rack-9'), 1);            // a sugestão continua a do projeto; a linha fica com os 2 do técnico
+  // rack de 12 posto à mão (não vem do projeto) → +5
+  r = M.calcularSugestoes(telas, cat, regras, { linhas: [{ id: 'l2', item: 'rack-12', qtd: 1, origem: 'manual', travado: false, recusado: false }] });
+  assert.equal(q(r, 'camlock-150'), 13);
+  // aplicar não duplica a linha posta à mão e o recálculo seguinte fica igual (não oscila)
+  const linhas0 = [{ id: 'l2', lista: 'L', item: 'rack-12', qtd: 1, sug: null, origem: 'manual', travado: false, recusado: false, origens: [] }];
+  const a1 = M.aplicarSugestoes(linhas0, r.itens, { novoId, listaId: 'L' });
+  assert.equal(a1.linhas.filter(l => l.item === 'rack-12').length, 1);
+  const r2 = M.calcularSugestoes(telas, cat, regras, { linhas: a1.linhas });
+  assert.equal(M.aplicarSugestoes(a1.linhas, r2.itens, { novoId, listaId: 'L' }).diff.length, 0);
+});

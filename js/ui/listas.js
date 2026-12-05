@@ -103,13 +103,14 @@ export function render(ctx) {
   }
   return `
   <div class="cab"><div><h1>Listas</h1><div class="sub">Uma lista por evento — ou uma por sala, quando o evento tem salas ou hotéis separados. Monta, separa no galpão e confere a volta.</div></div></div>
-  ${ctx.pode('listas') ? `<div class="grade g4 m1" style="margin-bottom:6px">
+  ${ctx.pode('listas') ? `<div class="grade g5 m1" style="margin-bottom:6px">
     <button class="btn pri grande novo-projeto">${B.ico('painel')} Novo projeto</button>
     <button class="btn grande nova">${B.ico('add')} Nova lista</button>
+    <button class="btn grande nova-compl" title="Só rack de energia, cabos, um complemento… — começa vazia, sem painel">${B.ico('add')} Lista sem painel</button>
     <button class="btn grande importar">${B.ico('upload')} Importar OS (.xlsx ou .pdf)</button>
     <button class="btn grande duplicar">${B.ico('copy')} Duplicar uma anterior</button>
   </div>
-  <p class="dica" style="margin:0 0 14px">Projeto e lista andam juntos: comece pelo desenho da sala e a lista sai pronta — ou pela lista, e o projeto já está lá. Importando a OS, sai tudo de uma vez.</p>` : ''}
+  <p class="dica" style="margin:0 0 14px">Projeto e lista andam juntos: comece pelo desenho da sala e a lista sai pronta — ou pela lista, e o projeto já está lá. Importando a OS, sai tudo de uma vez. Só um complemento (rack de energia, cabos…)? Use a <b>lista sem painel</b>.</p>` : ''}
   <input type="file" accept=".xlsx,.pdf,application/pdf" class="arq-os" hidden>
   <div class="abas" style="margin-bottom:10px">
     ${[['abertas', 'Abertas'], ['evento', 'No evento'], ['retornadas', 'Retornadas'], ['todas', 'Todas']].map(([k, t]) => `<button data-f="${k}" class="${filtro === k ? 'on' : ''}">${t} (${conta(k)})</button>`).join('')}
@@ -130,6 +131,7 @@ export function ligar(el, ctx) {
   });
   if (!ctx.pode('listas')) return;
   el.querySelector('.nova').onclick = () => novaLista(ctx);
+  el.querySelector('.nova-compl').onclick = () => novaLista(ctx, { telas: [] });
   el.querySelector('.novo-projeto').onclick = () => novaLista(ctx, null, { abrir: 'projeto' });
   el.querySelector('.duplicar').onclick = () => duplicarAnterior(ctx);
   const arq = el.querySelector('.arq-os');

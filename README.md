@@ -27,6 +27,13 @@ equipe usar junto — e o administrador ver de qualquer lugar — ligue o modo o
    cada tela (Plenária 12 × 4 m, Foyer 3 × 2 m…). O sistema monta a lista inteira. Cada item mostra o
    **por quê** ("84 gabinetes + 5% = 88,2 → 90"). Mudou a quantidade? Ela fica **fixa** e o recálculo não
    mexe mais. Tirou um item? Ele não volta sozinho.
+   - **O que você põe à mão também puxa os acessórios**, pelas mesmas regras: rack posto à mão (ou a mais, mudando
+     a quantidade) traz os **camlocks** (5 por rack de 9 / 12, 3 por rack de 5); régua posta à mão traz as
+     **prolongas** (1,5 por régua + 2; 1 longa a cada 4). O *por quê?* mostra "Itens postos à mão: …".
+   - **Lista sem painel (complemento)** — botão em *Listas* (no Início: *Sem painel*): começa vazia, para quando
+     vai só um complemento (rack de energia, cabos…). Os itens entram por **Adicionar item à mão**; sem painel, as
+     regras "1 por lista" (rack 5, ferramentas…) não entram, o *Costuma ir* não cobra cases e jumpers, e o item
+     posto à mão não vira regra para as outras listas.
    - **Importar OS** (.xlsx ou o PDF da proposta — o PDF é lido no próprio navegador, sem biblioteca): só entram as linhas de painel de LED (iluminação, áudio, estrutura e acessórios ficam de
      fora). A **ida** fica **1 dia antes** da montagem e a **volta 1 dia depois** do último dia do evento — o
      material sai na véspera e chega no dia seguinte, e o estoque fica reservado com folga. O horário da OS
@@ -87,6 +94,7 @@ Antes: olhar a OS e a implantação → fazer a lista → fazer o projeto de AC 
   **atualizar** a que veio de lá antes. Os dados vão no endereço, depois do `#` — não passam por servidor.
 - **Novo projeto** (em Listas): desenha a sala aqui mesmo — as telas lado a lado, na ordem da folha.
 - **Nova lista**: o projeto da sala já existe — botão **Projeto da sala** na lista.
+- **Lista sem painel**: só a lista, para um complemento (rack de energia, cabos…) — sem projeto.
 - **Importar OS**: cria a lista e o projeto de uma vez e abre o projeto (OS com várias salas: abre o evento).
 
 ## Montagem da sala (o editor, no jeito do SmartLCT da NovaStar)
@@ -326,4 +334,4 @@ banco de verdade — exclusão vira marcação, para todos os aparelhos ficarem 
 | `js/ui/*.js` | as telas |
 | `js/permissoes.js` | quem pode o quê (módulos, níveis, modelos prontos) — o banco usa a mesma tabela |
 | `supabase-led.sql` | banco, permissões por pessoa (RLS), tempo real e o administrador |
-| `test/` | `node --test` dentro de `led/` — 86 testes (perdas, cabeamento, portas à mão, energia, processamento e projeto técnico, critérios de aceite, Honda 6 × 3,5 m, Syngenta, Borges e Costa, sincronização offline) |
+| `test/` | `node --test` dentro de `led/` — 88 testes (perdas, cabeamento, portas à mão, energia, processamento e projeto técnico, critérios de aceite, Honda 6 × 3,5 m, Syngenta, Borges e Costa, sincronização offline) |
