@@ -264,6 +264,11 @@ test('folha de título da sala (fora da numeração), textos livres com seta, te
   const txt = f => f.prims.filter(p => p.t === 'text').map(p => p.txt);
   assert.ok(['Auditório', 'JOB: 34630', 'Cliente: IBET', 'Local: Hotel Renaissance'].every(t => txt(fl[0]).includes(t)));
   assert.ok(txt(fl[1]).includes('5/16') && txt(fl[2]).includes('6/16'));   // a de título não conta
+  // o modelo da Projetech: o símbolo no canto, as 2 linhas sob o título e as 4 barras
+  assert.equal(fl[0].prims.filter(p => p.t === 'simbolo').length, 1);
+  assert.equal(fl[0].prims.filter(p => p.t === 'line').length, 2);
+  assert.equal(fl[0].prims.filter(p => p.t === 'rect' && p.fill).length, 4);
+  assert.ok(/<linearGradient/.test(Cab.svg(fl[0])));
   // texto livre com seta, título arrastado 40 mm, desenho em 50%
   const ps = M.planoSala(telas, cat, { folhas: 'separadas', notas: [{ id: 'n', folha: 'sinal', txt: 'Backdrop\nQ15', fx: 0.1, fy: 0.2, cor: 'vermelho', tam: 8, seta: { fx: 0.4, fy: 0.4 } }],
     layout: { sinal: { zoom: 0.5, 'txt:titulo:sinal': { dx: 40, dy: 0 } } } });

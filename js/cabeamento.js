@@ -924,42 +924,50 @@ function notasDaFolha(P, alvos, ps, modo, F, U) {
   }
 }
 
-/* A folha de título da sala (como a capa de cada sala nas implantações da Projetech): o logo em cima, o nome da
- * sala grande, JOB / Cliente / Local, as faixas azuis e o símbolo grande no canto. Os textos são editáveis. */
+/* A folha de título da sala — a capa de cada sala nas implantações da Projetech, medida na capa de referência
+ * (A3: moldura de 404 × 281 mm). Tudo em mm da moldura vezes s (A4 encolhe; a 16:9 só alarga: o que é da
+ * esquerda fica preso na esquerda, o da direita na direita e o logo no meio):
+ *  - as faixas claras finas de alto a baixo e as azuis grossas — a da esquerda na altura do texto, a da direita
+ *    desce do alto e some embaixo do anel;
+ *  - o logo no meio, o nome da sala grande com as DUAS linhas embaixo (azul comprida, clara curta, as duas
+ *    saindo da faixa azul) e JOB / Cliente / Local;
+ *  - o símbolo do canto (anel + bola, em degradê do ciano para o azul), cortado pela moldura.
+ * Os textos são editáveis. */
+export const SIMBOLO_CORES = { anel: ['#0cd5fd', '#204df2'], disco: ['#10bafa', '#1888f6'] };
 export function folhaTitulo(ps, meta, { formato, razaoLogo } = {}) {
-  const F = FORMATOS[formato] || FORMATOS.a3, W = F.w, H = F.h, U = Math.max(1, H / 210), MG = 8;
-  const P = [], alvos = [], azul = '#1e9bf0', claro = '#bfe3fb';
+  const F = FORMATOS[formato] || FORMATOS.a3, W = F.w, H = F.h, MG = 8;
+  const L = MG, T = MG, R = W - MG, B = H - MG, s = (B - T) / 281, m = v => v * s;
+  const P = [], alvos = [], azul = '#14a0f8', claro = '#c6e8fd';
   const its = ps.telas.filter(it => it.pl);
   const salaPad = meta.sala || (its.length === 1 ? its[0].nome : '') || 'Sala';
-  // o símbolo grande no canto (anel + bola), cortado pela moldura: desenha e cobre o que passa dela de branco
-  const cx = W - MG - W * 0.075, cy = H - MG - H * 0.13, R = H * 0.31;
-  P.push({ t: 'circle', x: cx, y: cy, r: R * 0.82, stroke: '#22b8f5', sw: R * 0.36 });
-  P.push({ t: 'circle', x: cx, y: cy, r: R * 0.42, fill: '#1c8ff0' });
-  P.push({ t: 'rect', x: 0, y: H - MG, w: W, h: MG + 1, fill: '#ffffff' });
-  P.push({ t: 'rect', x: W - MG, y: 0, w: MG + 1, h: H, fill: '#ffffff' });
-  // faixas
-  P.push({ t: 'rect', x: MG + W * 0.012, y: MG, w: 0.9 * U, h: H - 2 * MG, fill: claro });
-  P.push({ t: 'rect', x: MG + W * 0.025, y: H * 0.31, w: 4.2 * U, h: H * 0.45, fill: azul });
-  P.push({ t: 'rect', x: W - MG - W * 0.055, y: MG, w: 4.6 * U, h: H * 0.6, fill: azul });
-  P.push({ t: 'rect', x: W - MG - W * 0.03, y: MG, w: 0.9 * U, h: H - 2 * MG, fill: claro });
-  P.push({ t: 'rect', x: MG, y: MG, w: W - 2 * MG, h: H - 2 * MG, stroke: '#6b7280', sw: 0.3 * U });
-  // logo
-  const lw = W * 0.27, lh = lw / (razaoLogo || 3.5);
-  P.push({ t: 'img', src: 'logo', x: (W - lw) / 2, y: H * 0.1, w: lw, h: lh });
-  // nome da sala e os dados
-  const x0 = W * 0.135, yT = H * 0.47, sT = 52 * U;
+  const cx = R - m(39.75), cy = B - m(42.95), ro = m(75.32);
+  // faixas (as da direita acabam embaixo do anel)
+  P.push({ t: 'rect', x: L + m(7.52), y: T, w: m(2.02), h: B - T, fill: claro });
+  P.push({ t: 'rect', x: R - m(9.4), y: T, w: m(2.02), h: cy - m(60) - T, fill: claro });
+  P.push({ t: 'rect', x: L + m(12.43), y: T + m(78.39), w: m(10.12), h: m(129.76), fill: azul });
+  P.push({ t: 'rect', x: R - m(22.69), y: T, w: m(10.12), h: cy - m(62) - T, fill: azul });
+  // o símbolo do canto, cortado pela moldura
+  P.push({ t: 'simbolo', cx, cy, ro, ri: m(58.52), rd: m(35.34), x0: cx - ro, y0: cy - ro, x1: R, y1: B, cores: SIMBOLO_CORES });
+  P.push({ t: 'rect', x: L, y: T, w: R - L, h: B - T, stroke: '#333333', sw: m(0.3) });
+  // logo (o logo.png tem margem transparente: a parte que aparece fica com 116 mm, como na capa)
+  const lw = m(121.4), lh = lw / (razaoLogo || 3.5);
+  P.push({ t: 'img', src: 'logo', x: (L + R - lw) / 2, y: T + m(25.11), w: lw, h: lh });
+  // nome da sala, as duas linhas e os dados
+  const x0 = L + m(48.6), yT = T + m(123.97), sT = 73.4 * s;
   const nome = textoDe(ps, 'sala', salaPad);
   P.push({ t: 'text', id: 'txt:sala', x: x0, y: yT, txt: nome, size: sT, color: '#0a0a0a' });
   alvoTexto(alvos, ps, 'sala', 'Nome da sala', salaPad, x0, yT, sT, false);
-  P.push({ t: 'line', x1: MG + W * 0.045, y1: yT + 3.2 * U, x2: W * 0.48, y2: yT + 3.2 * U, stroke: '#7cc6f5', sw: 0.35 * U });
-  const sL = 26 * U, passo = sL * MM_PT * 1.25;
+  const xb = L + m(22.55);   // as linhas saem da beira da faixa azul
+  P.push({ t: 'line', x1: xb, y1: T + m(127.64), x2: L + m(197.42), y2: T + m(127.64), stroke: '#48b5f9', sw: m(0.38) });
+  P.push({ t: 'line', x1: xb, y1: T + m(130.44), x2: L + m(130.03), y2: T + m(130.44), stroke: claro, sw: m(0.41) });
+  const sL = 36.7 * s, passo = m(14.73);
   [['os', 'JOB: ', meta.os], ['cliente', 'Cliente: ', meta.cliente], ['local', 'Local: ', meta.local]].forEach(([ch, rot, pad], i) => {
-    const v = textoDe(ps, ch, pad || ''), yb = yT + 17 * U + i * passo;
+    const v = textoDe(ps, ch, pad || ''), yb = T + m(153.0) + i * passo;
     if (!v) return;
     P.push({ t: 'text', id: 'txt:' + ch, x: x0, y: yb, txt: rot + v, size: sL, color: '#0a0a0a' });
     alvos.push({ tipo: 'texto', chave: ch, nome: rot.replace(': ', ''), padrao: pad || '', valor: v, x: x0, y: yb - sL * MM_PT * 0.85, w: larguraTexto(rot + v, sL, false), h: sL * MM_PT * 1.15 });
   });
-  notasDaFolha(P, alvos, ps, 'titulo', F, U);
+  notasDaFolha(P, alvos, ps, 'titulo', F, Math.max(1, H / 210));   // os textos livres no tamanho das outras folhas
   moverTextos(P, alvos, (ps.cfg.layout || {}).titulo);
   return { tipo: 'titulo', prims: P, formato: F, escala: 0, area: { x: MG, y: MG, w: W - 2 * MG, h: H - 2 * MG }, alvos };
 }
@@ -1458,6 +1466,7 @@ export function svg(folha, imagens = {}, { classe = '', alvos = false, sel = nul
       const rot = p.ang ? ` transform="rotate(${-p.ang} ${f(p.x)} ${f(p.y)})"` : '';
       out.push(`<text x="${f(p.x)}" y="${f(p.y)}" font-size="${f(p.size * MM_PT)}" font-family="Helvetica,Arial,sans-serif"${p.bold ? ' font-weight="700"' : ''}${p.cs ? ` letter-spacing="${f(p.cs)}"` : ''} fill="${p.color || '#000'}" text-anchor="${anc}"${rot}>${esc(p.txt)}</text>`);
     } else if (p.t === 'img' && imagens[p.src]) out.push(`<image href="${esc(imagens[p.src])}" x="${f(p.x)}" y="${f(p.y)}" width="${f(p.w)}" height="${f(p.h)}" preserveAspectRatio="xMidYMid meet"/>`);
+    else if (p.t === 'simbolo') out.push(simboloSvg(p, f));
   }
   // alças invisíveis por cima dos aparelhos que dá para arrastar (só na prévia do app)
   const ehSel = a => sel && a.tipo === sel.tipo && (a.tipo === 'ctrl' ? a.id === sel.id : a.chave === sel.chave);
@@ -1509,7 +1518,44 @@ export function pdf(doc, folha, imagens = {}) {
     } else if (p.t === 'img' && imagens[p.src]) {
       const im = imagens[p.src], k = Math.min(p.w / im.w, p.h / im.h), w = im.w * k, h = im.h * k;
       doc.addImage(im.data, 'PNG', p.x + (p.w - w) / 2, p.y + (p.h - h) / 2, w, h, 'pj-' + p.src, 'FAST');
+    } else if (p.t === 'simbolo') {
+      // o degradê vai como imagem (o jsPDF não pinta degradê); sem navegador, as cores do meio
+      const png = simboloPng(p);
+      if (png) doc.addImage(png, 'PNG', p.x0, p.y0, p.x1 - p.x0, p.y1 - p.y0, 'pj-simb-' + [p.x0, p.y0, p.x1, p.y1].map(v => Math.round(v * 10)).join('-'), 'FAST');
+      else {
+        doc.setDrawColor(p.cores.anel[0]); doc.setLineWidth(p.ro - p.ri); doc.circle(p.cx, p.cy, (p.ro + p.ri) / 2, 'S');
+        doc.setFillColor(p.cores.disco[1]); doc.circle(p.cx, p.cy, p.rd, 'F');
+      }
     }
   }
   opacidade(null);
+}
+
+/* O símbolo da Projetech no canto da folha de título: anel + bola, cada um com o degradê na diagonal (ciano em
+ * cima à esquerda, azul embaixo à direita), cortado no retângulo x0,y0 → x1,y1 (a moldura). */
+let nSimbolo = 0;
+function simboloSvg(p, f) {
+  const id = 'pjs' + (++nSimbolo), k = Math.SQRT1_2;
+  const grad = (g, r, [c0, c1]) => `<linearGradient id="${id}${g}" gradientUnits="userSpaceOnUse" x1="${f(p.cx - r * k)}" y1="${f(p.cy - r * k)}" x2="${f(p.cx + r * k)}" y2="${f(p.cy + r * k)}"><stop offset="0" stop-color="${c0}"/><stop offset="1" stop-color="${c1}"/></linearGradient>`;
+  return `<defs>${grad('a', p.ro, p.cores.anel)}${grad('d', p.rd, p.cores.disco)}<clipPath id="${id}c"><rect x="${f(p.x0)}" y="${f(p.y0)}" width="${f(p.x1 - p.x0)}" height="${f(p.y1 - p.y0)}"/></clipPath></defs>`
+    + `<g clip-path="url(#${id}c)"><circle cx="${f(p.cx)}" cy="${f(p.cy)}" r="${f((p.ro + p.ri) / 2)}" fill="none" stroke="url(#${id}a)" stroke-width="${f(p.ro - p.ri)}"/>`
+    + `<circle cx="${f(p.cx)}" cy="${f(p.cy)}" r="${f(p.rd)}" fill="url(#${id}d)"/></g>`;
+}
+const simbolosPng = new Map();
+function simboloPng(p) {
+  if (typeof document === 'undefined') return null;
+  const chave = JSON.stringify([p.cx, p.cy, p.ro, p.ri, p.rd, p.x0, p.y0, p.x1, p.y1, p.cores]);
+  if (simbolosPng.has(chave)) return simbolosPng.get(chave);
+  const px = 10, cv = document.createElement('canvas');   // 10 px/mm ≈ 254 dpi
+  cv.width = Math.max(1, Math.round((p.x1 - p.x0) * px)); cv.height = Math.max(1, Math.round((p.y1 - p.y0) * px));
+  const g = cv.getContext('2d'), k = Math.SQRT1_2;
+  g.scale(px, px); g.translate(-p.x0, -p.y0);
+  const grad = (r, [c0, c1]) => { const q = g.createLinearGradient(p.cx - r * k, p.cy - r * k, p.cx + r * k, p.cy + r * k); q.addColorStop(0, c0); q.addColorStop(1, c1); return q; };
+  g.beginPath(); g.arc(p.cx, p.cy, (p.ro + p.ri) / 2, 0, Math.PI * 2);
+  g.lineWidth = p.ro - p.ri; g.strokeStyle = grad(p.ro, p.cores.anel); g.stroke();
+  g.beginPath(); g.arc(p.cx, p.cy, p.rd, 0, Math.PI * 2);
+  g.fillStyle = grad(p.rd, p.cores.disco); g.fill();
+  const png = cv.toDataURL('image/png');
+  simbolosPng.set(chave, png);
+  return png;
 }
