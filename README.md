@@ -183,9 +183,13 @@ projeto, local, tipo de projeto, engenheiro(a) responsável, data, escala, OS, c
   2 por porta), a vermelha do fim da corrente vira **1B, 2B…** (onde entra o cabo reserva: pelo lado contrário,
   assim uma quebra no meio da corrente não apaga nada). Cada controladora ganha a **gêmea de reserva**, o mesmo
   aparelho com as mesmas saídas — painel de 16 portas: 16 cabos no **CVT 1** e 16 no **CVT 1 BKP** (MCTRL660:
-  Sending card 1 BKP…). Na folha de Sinal os cabos da reserva são **vermelhos** e saem da bolinha 1B (corrente que acaba no alto:
-  o cabo desce dela pela beira do gabinete, sem cobrir o caminho azul); no editor de montagem (4 · Processamento)
-  a BKP aparece ao lado da principal, com os cabos vermelhos, e tocar nela escolhe a principal; a
+  Sending card 1 BKP…). Na folha de Sinal os cabos da reserva são **vermelhos**, e **todo cabo vai até a bolinha dele** (o preto até a
+  verde, o vermelho até a 1B), sempre pelo caminho mais limpo: bolinha na fileira de baixo → sai da borda, embaixo
+  dela; bolinha no alto, sozinha na coluna → desce reto pela faixa livre entre a bolinha e a borda do gabinete (passa
+  ao lado das bolinhas de baixo); várias bolinhas empilhadas na coluna (faixas deitadas) → todas saem pelo lado mais
+  perto, por baixo das letras, e descem por fora do painel lado a lado, no mesmo passo, sem se cruzar
+  (`rotasAteBolinhas`). No editor de montagem (4 · Processamento) é igual: a BKP aparece ao lado da principal,
+  tocar nela escolhe a principal, e com muitas controladoras a fileira encolhe por igual para caber; a
   reserva fica ao lado da principal (dá para arrastar) e segue o tipo e as ligações dela. A lista conta as de
   reserva (sending cards em dobro). No AC, a verde leva
   o número do circuito. A etiqueta fica em cima à esquerda do gabinete e o cabo corre no canto de baixo à direita

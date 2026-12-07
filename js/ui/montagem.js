@@ -111,8 +111,15 @@ function cotaV(x, y1, y2, txt, u, lado = -1) {
 /* o desenho da sala; temp: { id → plano provisório } enquanto se desenha à mão */
 function svgSala(its, modo, temp, fixo, ps) {
   if (!its.length) return '<div class="mt-vazio">Ponha um painel com modelo e medida (L × A) para montar a sala.</div>';
-  const L = fixo || limites(its, modo), u = L.u, out = [];   // fixo: o enquadramento não muda no meio de um arrasto
+  const L0 = fixo || limites(its, modo), u = L0.u, out = [];   // fixo: o enquadramento não muda no meio de um arrasto
   const saidas = Cab.saidasDaSala(ps);   // a bolinha do cabo leva a saída da sending card (1–4)
+  // processamento: por onde os cabos chegam às bolinhas (os que descem por fora empurram a cota da altura)
+  const rp = modo === 'processamento' && ps && ps.processamento ? rotasProc(its, ps, u) : null;
+  const folgaE = o => (rp && rp.folgaEsq.get(o)) || 0, folgaD = o => (rp && rp.folgaDir.get(o)) || 0;
+  // o quadro abre o bastante para esses cabos e a cota continuarem inteiros
+  const L = rp && (rp.folgaEsq.size || rp.folgaDir.size)
+    ? Object.assign({}, L0, { x0: Math.min(L0.x0, ...its.map(o => o.x - u * 4.8 - folgaE(o))), x1: Math.max(L0.x1, ...its.map(o => o.x + o.w + u * 1.5 + folgaD(o))) })
+    : L0;
   // chão e régua em metros
   out.push(`<line x1="${L.x0}" y1="0" x2="${L.x1}" y2="0" stroke="#3a4670" stroke-width="${u * 0.35}"/>`);
   const passo = L.x1 - L.x0 > 40 ? 5 : L.x1 - L.x0 > 16 ? 2 : 1;
@@ -130,7 +137,7 @@ function svgSala(its, modo, temp, fixo, ps) {
       out.push(`<rect x="${sx}" y="${-o.base}" width="${sw}" height="${deck}" rx="${u * 0.3}" fill="#4a5578" stroke="#5f6b93" stroke-width="${u * 0.15}"/>`);
       const passo = [1, 2, 5, 10].find(p => p / (L.x1 - L.x0) > 0.015) || 10;
       for (let m = 0; m <= sw + 1e-6; m += passo) out.push(`<rect x="${Math.min(sx + m, sx + sw - legW)}" y="${-o.base + deck}" width="${legW}" height="${o.base - deck}" fill="#39425f"/>`);
-      out.push(cotaV(o.x - u * 1.8, -o.base, 0, n2(o.base) + ' m', u));
+      out.push(cotaV(o.x - u * 1.8 - folgaE(o), -o.base, 0, n2(o.base) + ' m', u));
     }
     const sinal = modo === 'sinal' || modo === 'processamento', energia = modo === 'energia', colorido = sinal || energia;
     const cor = new Map();
@@ -181,8 +188,8 @@ function svgSala(its, modo, temp, fixo, ps) {
     out.push(cotaH(y0 - u * 1.6, o.x, o.x + o.w, `${n2(o.w)} m${pxW ? ' — ' + fmt(pxW) + ' px' : ''}`, u));
     out.push(`<text x="${o.x + o.w / 2}" y="${y0 - u * 5.4}" font-size="${u * 2.5}" font-weight="700" text-anchor="middle" fill="${sel ? '#cfe0ff' : '#e5e9f5'}">${esc(o.t.nome || 'Painel')}</text>`);
     // altura à esquerda (se o vizinho deixa espaço)
-    const viz = its.some(q => q !== o && q.x + q.w > o.x - u * 4.5 && q.x < o.x);
-    if (!viz) out.push(cotaV(o.x - u * 1.8, y0, y0 + o.h, `${n2(o.h)} m${pxH ? ' — ' + fmt(pxH) + ' px' : ''}`, u));
+    const viz = its.some(q => q !== o && q.x + q.w > o.x - u * 4.5 - folgaE(o) && q.x < o.x);
+    if (!viz) out.push(cotaV(o.x - u * 1.8 - folgaE(o), y0, y0 + o.h, `${n2(o.h)} m${pxH ? ' — ' + fmt(pxH) + ' px' : ''}`, u));
     out.push('</g>');
   }
   if (modo === 'paineis') {
@@ -191,7 +198,7 @@ function svgSala(its, modo, temp, fixo, ps) {
     out.push(cotaV(xP + 1.7 * 0.34 + u * 1.8, -1.7, 0, '1,70 m', u, 1));
   }
   if (modo === 'energia' && ps) out.push(energiaSvg(its, ps, L));
-  if (modo === 'processamento' && ps) out.push(processamentoSvg(its, ps, L));
+  if (modo === 'processamento' && ps) out.push(processamentoSvg(its, ps, L, rp));
   const vw = L.x1 - L.x0, vh = L.yB - L.yT;
   return `<svg class="mt-svg ${modo === 'sinal' && est.mao ? 'pintando' : modo === 'paineis' ? 'paineis' : ''}" style="width:${est.zoom * 100}%;aspect-ratio:${vw.toFixed(3)} / ${vh.toFixed(3)}" viewBox="${L.x0} ${L.yT} ${vw} ${vh}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Montagem da sala">${out.join('')}</svg>`;
 }
@@ -234,42 +241,81 @@ function energiaSvg(its, ps, L) {
   return out.join('');
 }
 /* embaixo do chão: as controladoras (cada porta ligada na sua) e a processadora */
-function processamentoSvg(its, ps, L) {
-  const u = L.u, out = [];
+/* processamento: as controladoras (a reserva, CVT 1 BKP…, ao lado da principal) e por onde cada cabo chega à
+ * bolinha dele (verde = principal, vermelha 1B… = reserva) — a mesma regra da folha (Cab.rotasAteBolinhas).
+ * folgaEsq / folgaDir: quanto os cabos que descem por fora do painel ocupam de cada lado (a cota da altura vai para
+ * fora deles e o quadro abre para caber) */
+function rotasProc(its, ps, u) {
   const daTela = new Map(its.map(o => [o.it, o]));
-  const yC = u * 9.5, hC = u * 4.6, yP = u * 21, hP = u * 6.4, wP = u * 20;
-  // a reserva (CVT 1 BKP…) fica do lado da principal; o cabo dela (vermelho) sai do fim da corrente, a bolinha 1B
   const bkpDe = new Map((ps.processamento.bkps || []).map(b => [b.de, b]));
   const lista = ps.processamento.ctrls.flatMap(c => (bkpDe.has(c) ? [c, bkpDe.get(c)] : [c]));
-  // a caixa cabe o nome ("Sending card 1 BKP") e a linha de baixo, para uma não encostar na outra
+  const bola = (c, pt) => (c.bkp ? pt.caminho[pt.caminho.length - 1] : pt.caminho[0]);
+  const chaveB = (c, p) => (c.bkp ? 'b:' : 'p:') + p.ti + ':' + p.n;
+  const bolas = [], telaO = new Map(), donoDe = new Map();
+  for (const c of lista) for (const p of c.saidas) {
+    const o = p && daTela.get(ps.telas[p.ti]), pt = o && o.pl.dados.portas[p.n - 1];
+    if (!pt) continue;
+    if (!telaO.has(o)) {
+      const cw = o.w / o.pl.colunas, ch = o.h / o.pl.linhas, y0 = -(o.base + o.h);
+      telaO.set(o, { cx: k => o.x + (k + 0.5) * cw, cy: k => y0 + (k + 0.5) * ch, r: Math.min(cw, ch) * 0.27, x0: o.x, w: o.w, cw,
+        linhas: o.pl.linhas, colunas: o.pl.colunas, passo: Math.max(u * 0.6, Math.min(cw * 0.08, u * 1.6)) });
+    }
+    const [col, lin] = bola(c, pt);
+    bolas.push({ chave: chaveB(c, p), tela: telaO.get(o), col, lin, bk: !!c.bkp });
+    donoDe.set(chaveB(c, p), o);
+  }
+  const rotas = Cab.rotasAteBolinhas(bolas), folgaEsq = new Map(), folgaDir = new Map();
+  for (const [ch, rt] of rotas) {
+    const o = donoDe.get(ch);
+    if (rt.x < o.x) folgaEsq.set(o, Math.max(folgaEsq.get(o) || 0, o.x - rt.x));
+    if (rt.x > o.x + o.w) folgaDir.set(o, Math.max(folgaDir.get(o) || 0, rt.x - o.x - o.w));
+  }
+  return { daTela, lista, bola, chaveB, rotas, folgaEsq, folgaDir };
+}
+function processamentoSvg(its, ps, L, rp) {
+  const u = L.u, out = [];
+  const { daTela, lista, bola, chaveB, rotas } = rp || rotasProc(its, ps, u);
+  const yP = u * 21, hP = u * 6.4, wP = u * 20;
+  // a caixa cabe o nome ("Sending card 1 BKP") e a linha de baixo, para uma não encostar na outra; muitas
+  // controladoras (as de reserva dobram a conta): a fileira inteira encolhe por igual e cabe na largura
   const sub = c => { const C = Cab.CONTROLADORAS[c.tipo]; return C.nome + ' · ' + c.usadas + '/' + C.portas + ' · ' + n2(c.px / 1e6) + ' Mpx'; };
-  const wC = Math.max(u * 15, ...lista.map(c => Math.max(Cab.nomeCtrl(c).length * u * 2.1 * 0.6, sub(c).length * u * 1.45 * 0.56) + u * 2.4));
+  const w0 = Math.max(u * 15, ...lista.map(c => Math.max(Cab.nomeCtrl(c).length * u * 2.1 * 0.6, sub(c).length * u * 1.45 * 0.56) + u * 2.4));
+  const margem = u, larg = L.x1 - L.x0 - margem * 2, n = lista.length;
+  const f = n ? Math.min(1, larg / (n * w0 * 1.15 - w0 * 0.15)) : 1;
+  const wC = w0 * f, hC = u * 4.6 * f, yC = u * 9.5 + (u * 4.6 - hC) / 2, d = wC * 1.15;
   const pos = lista.map(c => {
     const sa = c.saidas.map(p => {
       const o = p && daTela.get(ps.telas[p.ti]), pt = o && o.pl.dados.portas[p.n - 1];
       if (!pt) return null;
-      const cw = o.w / o.pl.colunas;
-      if (!c.bkp) return [o.x + (pt.caminho[0][0] + 0.5) * cw, -o.base];
-      // pela beira do gabinete, sem cobrir o caminho azul; começa na borda da bolinha vermelha
-      const [col, lin] = pt.caminho[pt.caminho.length - 1], ch = o.h / o.pl.linhas, rr = Math.min(cw, ch) * 0.27;
-      return [o.x + (col + 0.5) * cw + Math.min(cw * 0.3, rr * 0.8), -o.base, -(o.base + o.h) + (lin + 0.5) * ch + rr * 0.6];
+      const rt = rotas.get(chaveB(c, p));
+      if (rt) return { x: rt.x, pts: rt.pts.concat([[rt.x, -o.base]]) };
+      const x = o.x + (bola(c, pt)[0] + 0.5) * (o.w / o.pl.colunas);   // bolinha na fileira de baixo: sai da borda
+      return { x, pts: [[x, -o.base]] };
     }).filter(Boolean);
-    return { c, sa, x: sa.length ? (Math.min(...sa.map(q => q[0])) + Math.max(...sa.map(q => q[0]))) / 2 : (L.x0 + L.x1) / 2 };
+    return { c, sa, x: sa.length ? (Math.min(...sa.map(q => q.x)) + Math.max(...sa.map(q => q.x))) / 2 : (L.x0 + L.x1) / 2 };
   }).sort((a, b) => a.x - b.x);
-  for (let i = 1; i < pos.length; i++) if (pos[i].x - pos[i - 1].x < wC * 1.15) pos[i].x = pos[i - 1].x + wC * 1.15;
-  const sobra = pos.length ? pos[pos.length - 1].x + wC / 2 - L.x1 : 0;
-  if (sobra > 0) pos.forEach(q => { q.x -= sobra; });
+  // cada uma embaixo dos cabos dela, sem encostar na vizinha e sem sair do quadro (nem pela direita, nem pela esquerda)
+  const esqQ = L.x0 + margem + wC / 2, dirQ = L.x1 - margem - wC / 2;
+  for (let i = 1; i < pos.length; i++) pos[i].x = Math.max(pos[i].x, pos[i - 1].x + d);
+  if (pos.length && pos[pos.length - 1].x > dirQ) {
+    pos[pos.length - 1].x = dirQ;
+    for (let i = pos.length - 2; i >= 0; i--) pos[i].x = Math.min(pos[i].x, pos[i + 1].x - d);
+  }
+  if (pos.length && pos[0].x < esqQ) {
+    pos[0].x = esqQ;
+    for (let i = 1; i < pos.length; i++) pos[i].x = Math.max(pos[i].x, pos[i - 1].x + d);
+  }
   const xP = pos.length ? (pos[0].x + pos[pos.length - 1].x) / 2 : (L.x0 + L.x1) / 2;
   for (const { c, sa, x } of pos) {
     // tocar na reserva escolhe a principal: ela segue o tipo e as saídas dela
     const idSel = c.bkp && c.de ? c.de.id : c.id;
     const C = Cab.CONTROLADORAS[c.tipo], marcada = est.selP && est.selP.tipo === 'ctrl' && est.selP.id === idSel;
     const passa = c.px > C.px || c.usadas > C.portas, cor = c.bkp ? '#f87171' : '#93a0c7';
-    for (const [sx, sy, sTopo] of sa) out.push(`<polyline points="${sTopo != null ? sx + ',' + sTopo + ' ' : ''}${sx},${sy} ${x},${yC}" fill="none" stroke="${marcada ? '#0ea5e9' : cor}" stroke-width="${u * (marcada ? 0.45 : 0.22)}" stroke-linejoin="round"/>`);
+    for (const { pts } of sa) out.push(`<polyline points="${pts.map(q => q.join(',')).join(' ')} ${x},${yC}" fill="none" stroke="${marcada ? '#0ea5e9' : cor}" stroke-width="${u * (marcada ? 0.45 : 0.22)}" stroke-linejoin="round"/>`);
     if (!ps.sem_proc) out.push(`<line x1="${x}" y1="${yC + hC}" x2="${xP}" y2="${yP}" stroke="#93a0c7" stroke-width="${u * 0.3}"/>`);
     out.push(`<g data-ctrl="${esc(idSel)}" style="cursor:pointer"><rect x="${x - wC / 2}" y="${yC}" width="${wC}" height="${hC}" rx="${u * 0.6}" fill="${c.bkp ? '#2a1f24' : '#1f2937'}" stroke="${marcada ? '#0ea5e9' : passa ? '#dc2626' : c.bkp ? '#f87171' : '#7c88b0'}" stroke-width="${u * (marcada || passa ? 0.7 : c.bkp ? 0.35 : 0.25)}"/>`
-      + `<text x="${x}" y="${yC + hC * 0.48}" font-size="${u * 2.1}" font-weight="700" text-anchor="middle" fill="#ffffff">${esc(Cab.nomeCtrl(c))}</text>`
-      + `<text x="${x}" y="${yC + hC * 0.85}" font-size="${u * 1.45}" text-anchor="middle" fill="${passa ? '#fca5a5' : '#93c5fd'}">${esc(sub(c))}</text></g>`);
+      + `<text x="${x}" y="${yC + hC * 0.48}" font-size="${u * 2.1 * f}" font-weight="700" text-anchor="middle" fill="#ffffff">${esc(Cab.nomeCtrl(c))}</text>`
+      + `<text x="${x}" y="${yC + hC * 0.85}" font-size="${u * 1.45 * f}" text-anchor="middle" fill="${passa ? '#fca5a5' : '#93c5fd'}">${esc(sub(c))}</text></g>`);
   }
   const marcadaP = est.selP && est.selP.tipo === 'proc';
   if (!ps.sem_proc) out.push(`<g data-proc="1" style="cursor:pointer"><rect x="${xP - wP / 2}" y="${yP}" width="${wP}" height="${hP}" rx="${u * 0.9}" fill="#374151" stroke="${marcadaP ? '#0ea5e9' : '#7c88b0'}" stroke-width="${u * (marcadaP ? 0.7 : 0.3)}"/>`

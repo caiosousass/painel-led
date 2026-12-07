@@ -524,28 +524,69 @@ test('vários painéis: cada um com a resolução dele em cima; no carimbo, o to
   assert.ok(t1.includes('2.016 × 1.008 px') && !t1.some(t => /resolução total/i.test(t)));
 });
 
-test('reserva com a corrente acabando no alto: o cabo vermelho desce da bolinha 1B; carimbo com o valor de cada painel', () => {
+test('todo cabo vai até a bolinha dele, sem passar por outra bolinha nem pelas letras; carimbo com o valor de cada painel', () => {
   const cat = catalogoInicial();
-  const ps = M.planoSala([
-    { id: 'c', nome: 'Central', painel: 'led-v10', modo: 'medida', largura_m: 6, altura_m: 3, projeto: { backup: true } },
-    { id: 'l', nome: 'Lateral', painel: 'led-p39-l1', modo: 'medida', largura_m: 3, altura_m: 2, projeto: { px_porta: 520000 } }
-  ], cat, { folhas: 'separadas' });
-  const pl = ps.telas[0].pl, fimP = pl.dados.portas[0].caminho.slice(-1)[0];
-  assert.ok(fimP[1] < pl.linhas - 1);   // a corrente acaba no alto (6 × 3: sobe na última coluna)
-  const sinal = Cab.folhasTecnicas(ps, { sala: 'Plenária' }, {}).find(f => f.tipo === 'sinal');
-  const reds = sinal.prims.filter(p => p.t === 'circle' && p.fill === '#dc2626');
-  const linhas = sinal.prims.filter(p => p.t === 'line' && p.stroke === '#dc2626');
-  const marcadas = sinal.prims.filter(p => p.t === 'text' && /^\dB$/.test(p.txt));
-  assert.equal(marcadas.length, pl.dados.portas.length);
-  for (const t of marcadas) {
-    const b = reds.find(c => Math.abs(c.x - t.x) < 1e-6);
-    // um cabo vermelho encosta na bolinha (na borda dela), e não só embaixo da tela
-    assert.ok(linhas.some(l => Math.hypot(l.x1 - b.x, l.y1 - b.y) <= b.r * 1.05), t.txt);
+  const T = (id, painel, l, a, pj) => ({ id, nome: id, painel, modo: 'medida', largura_m: l, altura_m: a, projeto: pj });
+  const casos = {
+    // 6 × 3: a corrente sobe na última coluna da porta e acaba no alto (1B lá em cima)
+    misto: [T('Central', 'led-v10', 6, 3, { backup: true }), T('Lateral', 'led-p39-l1', 3, 2, { px_porta: 520000 })],
+    // 5 × 3: faixas deitadas, todas as bolinhas empilhadas na coluna da esquerda
+    faixas: [T('Painel', 'led-v10', 5, 3, { backup: true })],
+    // uma coluna por porta: a 1 embaixo e a 1B em cima, na mesma coluna
+    colunas: [T('Painel', 'led-v10', 4, 3, { backup: true, px_porta: 170000 })]
+  };
+  const PT = 25.4 / 72, CABO = ['#111827', '#dc2626'];
+  for (const [nome, telas] of Object.entries(casos)) {
+    const ps = M.planoSala(telas, cat, { folhas: 'separadas' });
+    const sinal = Cab.folhasTecnicas(ps, { sala: 'Plenária' }, {}).find(f => f.tipo === 'sinal');
+    const textos = sinal.prims.filter(p => p.t === 'text');
+    // as bolinhas que recebem cabo: verdes (1, 2…) e vermelhas com número (1B…)
+    const bolas = sinal.prims.filter(p => p.t === 'circle' && (p.fill === '#16a34a' || p.fill === '#dc2626'))
+      .filter(b => textos.some(t => Math.abs(t.x - b.x) < 1e-6 && Math.abs(t.y - b.y) < b.r && /^\d+B?$/.test(t.txt)));
+    assert.ok(bolas.length >= 2 * ps.processamento.bkps.reduce((a, b) => a + b.usadas, 0), nome);
+    const segs = [];
+    for (const p of sinal.prims) {
+      if (!CABO.includes(p.stroke)) continue;
+      if (p.t === 'line') segs.push([[p.x1, p.y1], [p.x2, p.y2]]);
+      if (p.t === 'poly') for (let i = 1; i < p.pts.length; i++) segs.push([p.pts[i - 1], p.pts[i]]);
+    }
+    const dist = ([x, y], [[ax, ay], [bx, by]]) => {
+      const L2 = (bx - ax) ** 2 + (by - ay) ** 2, t = L2 ? Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / L2)) : 0;
+      return Math.hypot(x - ax - t * (bx - ax), y - ay - t * (by - ay));
+    };
+    for (const b of bolas) {
+      // encosta na borda da bolinha; na fileira de baixo pode sair da borda do painel, logo embaixo dela
+      const encosta = segs.some(s => s.some(([x, y]) => Math.abs(Math.hypot(x - b.x, y - b.y) - b.r) < b.r * 0.06));
+      const embaixo = segs.some(([[x1, y1], [x2]]) => x1 === x2 && Math.abs(x1 - b.x) < b.r * 0.1 && y1 > b.y && y1 - b.y < b.r * 3);
+      assert.ok(encosta || embaixo, `${nome}: cabo até a bolinha ${textos.find(t => Math.abs(t.x - b.x) < 1e-6 && Math.abs(t.y - b.y) < b.r).txt}`);
+      // nenhum cabo atravessa uma bolinha que não é a dele
+      for (const s of segs) {
+        if (s.some(([x, y]) => Math.hypot(x - b.x, y - b.y) < b.r * 1.06)) continue;
+        assert.ok(dist([b.x, b.y], s) > b.r * 0.9, `${nome}: cabo por cima de uma bolinha`);
+      }
+    }
+    // nem por cima das letras da etiqueta Novastar (C · P · RV · A · WH)
+    for (const t of textos.filter(t => /^(C|P|RV|A|WH)-/.test(t.txt))) {
+      const x0 = t.x, x1 = t.x + Cab.larguraTexto(t.txt, t.size, false), y1 = t.y, y0 = t.y - t.size * PT * 0.75;
+      for (const [[ax, ay], [bx, by]] of segs) {
+        const sx0 = Math.min(ax, bx), sx1 = Math.max(ax, bx), sy0 = Math.min(ay, by), sy1 = Math.max(ay, by);
+        assert.ok(sx1 < x0 || sx0 > x1 || sy1 < y0 || sy0 > y1, `${nome}: cabo por cima de "${t.txt}"`);
+      }
+    }
+    if (nome === 'faixas') {
+      // saem todas pelo lado esquerdo e descem por fora do painel, no mesmo passo
+      const cel = sinal.prims.filter(p => p.t === 'rect' && p.stroke === '#ffffff');
+      const x0P = Math.min(...cel.map(p => p.x)), yBaixo = Math.max(...cel.map(p => p.y + p.h));
+      const fora = [...new Set(segs.filter(([[ax, ay], [bx, by]]) => ax === bx && ax < x0P && Math.min(ay, by) < yBaixo).map(([[ax]]) => +ax.toFixed(4)))].sort((a, b) => a - b);
+      assert.equal(fora.length, 6);   // as 6 da coluna (1, 1B, 2, 2B, 3, 3B) descem por fora, lado a lado
+      const passos = fora.slice(1).map((x, i) => +(x - fora[i]).toFixed(3));
+      assert.ok(passos.every(p => Math.abs(p - passos[0]) < 1e-3), passos.join(' '));
+    }
+    if (nome === 'misto') {
+      const tx = textos.map(p => p.txt);
+      assert.ok(tx.includes('650.000 / 520.000 px'), 'limite por porta de cada painel');
+      assert.ok(tx.includes('2 por porta: Central'), 'cabo de dados: só o Central tem reserva');
+      assert.deepEqual(ps.controladoras, { 'send-660': 3 });
+    }
   }
-  const textos = sinal.prims.filter(p => p.t === 'text').map(p => p.txt);
-  assert.ok(textos.includes('650.000 / 520.000 px'), 'limite por porta de cada painel');
-  assert.ok(textos.includes('2 por porta: Central'), 'cabo de dados: só o Central tem reserva');
-  // o editor de montagem mostra a reserva também (a lista de controladoras inclui a BKP)
-  assert.equal(ps.processamento.bkps.length, 1);
-  assert.deepEqual(ps.controladoras, { 'send-660': 3 });
 });

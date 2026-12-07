@@ -637,6 +637,46 @@ export function posicoesDaSala(ps) {
 }
 
 // bolinha com texto no meio (o número do cabo), do tamanho que cabe nela
+/* Por onde cada cabo chega à bolinha dele (verde = onde a porta entra; vermelha 1B… = a reserva), na folha e no
+ * editor de montagem. bolas: [{ chave, tela, col, lin, bk }]; tela = { cx(col), cy(lin), r, x0, w, cw, linhas,
+ * colunas, passo } (y cresce para baixo). Devolve chave → { x, y, pts }: x = a descida, y = onde ela começa,
+ * pts = o trecho curto que liga à bolinha. Quem não está no mapa sai da borda de baixo, embaixo da bolinha.
+ *  · bolinha no alto e sozinha no alto da coluna: desce reto pela faixa livre entre a bolinha e a borda do
+ *    gabinete — passa ao lado das bolinhas de baixo, longe das letras e do caminho azul;
+ *  · 2+ bolinhas no alto da mesma coluna (faixas deitadas): todas as dessa coluna saem pelo lado mais perto do
+ *    painel, por baixo das letras, e descem por fora dele, lado a lado e no mesmo passo — a mais baixa por
+ *    dentro, assim nenhum trecho cruza outro.
+ * O trecho sai da bolinha um pouco abaixo do centro: não encosta no caminho azul, que passa pelo centro dela. */
+export function rotasAteBolinhas(bolas) {
+  const rotas = new Map(), porTela = new Map();
+  for (const b of bolas) {
+    if (!porTela.has(b.tela)) porTela.set(b.tela, new Map());
+    const cols = porTela.get(b.tela);
+    if (!cols.has(b.col)) cols.set(b.col, []);
+    cols.get(b.col).push(b);
+  }
+  for (const [t, cols] of porTela) {
+    const lados = { esq: [], dir: [] }, r = t.r, dy = r * 0.75, dx = r * 0.66;
+    for (const [col, bs] of cols) {
+      const altas = bs.filter(b => b.lin < t.linhas - 1);
+      if (altas.length > 1) { lados[col < t.colunas / 2 ? 'esq' : 'dir'].push(...bs); continue; }
+      for (const b of altas) {
+        const xc = t.cx(col), y = t.cy(b.lin) + dy, x = xc + (r + t.x0 + (col + 1) * t.cw - xc) / 2;
+        rotas.set(b.chave, { x, y, pts: [[xc + dx, y], [x, y]] });
+      }
+    }
+    for (const [lado, bs] of Object.entries(lados)) {
+      const e = lado === 'esq';
+      bs.sort((a, b) => b.lin - a.lin || (e ? a.col - b.col : b.col - a.col) || (a.bk ? 1 : 0) - (b.bk ? 1 : 0));
+      bs.forEach((b, j) => {
+        const xc = t.cx(b.col), y = t.cy(b.lin) + dy, x = e ? t.x0 - (j + 1) * t.passo : t.x0 + t.w + (j + 1) * t.passo;
+        rotas.set(b.chave, { x, y, pts: [[xc + (e ? -dx : dx), y], [x, y]] });
+      });
+    }
+  }
+  return rotas;
+}
+
 function bolinha(P, x, y, r, fill, stroke, txt) {
   P.push({ t: 'circle', x, y, r, fill, stroke, sw: 0.15 });
   if (!txt) return;
@@ -1275,23 +1315,35 @@ function salaTecnica(P, ps, area, modo, k, alvos = []) {
     const yC = juntas ? yRack : yBase + hBaixo * 0.3;
     // cada controladora: as portas ligadas nela descem até um barramento e dele até a controladora
     const geoDe = new Map(geo.map(g => [g.ti, g])), repetida = new Map();
+    const bolaDe = (c, pt) => (c.bkp ? pt.caminho[pt.caminho.length - 1] : pt.caminho[0]);
+    // todo cabo vai até a bolinha dele (verde = principal, vermelha = reserva): rotasAteBolinhas diz por onde
+    const bolas = [], telaG = new Map();
+    for (const c of lista) for (const p of c.saidas) {
+      const g = p && geoDe.get(p.ti), pt = g && g.pl.dados.portas[p.n - 1];
+      if (!pt || !g.cy) continue;
+      if (!telaG.has(g)) {
+        const cw = g.w / g.pl.colunas;
+        telaG.set(g, { cx: g.cx, cy: g.cy, r: g.rr || 0, x0: g.x0, w: g.w, cw, linhas: g.pl.linhas, colunas: g.pl.colunas, passo: Math.max(0.6 * k, Math.min(cw * 0.07, 1.8 * k)) });
+      }
+      const [col, lin] = bolaDe(c, pt);
+      bolas.push({ chave: (c.bkp ? 'b:' : 'p:') + p.ti + ':' + p.n, tela: telaG.get(g), col, lin, bk: !!c.bkp });
+    }
+    const subida = rotasAteBolinhas(bolas);
     const ctrls = lista.map(c => {
       const xs = [], pes = [], bk = !!c.bkp, yb = bk ? yBusB : yBusS, cor = bk ? vermelho : '#111827';
       for (const p of c.saidas) {
         const g = p && geoDe.get(p.ti), pt = g && g.pl.dados.portas[p.n - 1];
         if (!pt) continue;
-        const fim = pt.caminho[pt.caminho.length - 1], col = (bk ? fim : pt.caminho[0])[0], cw = g.w / g.pl.colunas, chave = p.ti + ':' + col, q = repetida.get(chave) || 0;
+        const sb = subida.get((bk ? 'b:' : 'p:') + p.ti + ':' + p.n);
+        if (sb) {
+          if (sb.pts) P.push({ t: 'poly', pts: sb.pts, stroke: cor, sw: 0.25 * k });
+          xs.push(sb.x); pes.push(sb.y - 0.4);
+          continue;
+        }
+        // bolinha na fileira de baixo: o cabo sai da borda, embaixo dela
+        const col = bolaDe(c, pt)[0], cw = g.w / g.pl.colunas, chave = p.ti + ':' + col, q = repetida.get(chave) || 0;
         repetida.set(chave, q + 1);
-        const x = (g.cx ? g.cx(col) : g.x0 + (col + 0.5) * cw) - q * Math.min(cw * 0.22, 1.6);
-        if (bk && g.cy && fim[1] < g.pl.linhas - 1) {
-          // a corrente acaba no alto: o cabo da reserva desce da bolinha vermelha pela beira do gabinete
-          // (entre o caminho azul e a borda), sem cobrir o caminho do cabo principal
-          // (outro cabo já desce nesta coluna: fica no lugar dele, ao lado, e um trecho curto liga à bolinha)
-          const r = g.rr || 0, yc = g.cy(fim[1]), xb = q ? x : x + (g.x0 + (col + 1) * cw - g.cx(col)) / 2, dx = xb - g.cx(col);
-          if (Math.abs(dx) < r * 0.95) pes.push(yc + Math.sqrt(r * r - dx * dx) - 0.4);
-          else { P.push({ t: 'line', x1: g.cx(col) + Math.sign(dx) * r, y1: yc, x2: xb, y2: yc, stroke: cor, sw: 0.25 * k }); pes.push(yc - 0.4); }
-          xs.push(xb);
-        } else { xs.push(x); pes.push(g.y0 + g.h); }
+        xs.push((g.cx ? g.cx(col) : g.x0 + (col + 0.5) * cw) - q * Math.min(cw * 0.22, 1.6)); pes.push(g.y0 + g.h);
       }
       const g0 = c.tela != null ? geoDe.get(c.tela) : null;
       if (!xs.length) return { c, x: g0 && !juntas ? g0.xm : (siMin + siMax) / 2, xb: null };
