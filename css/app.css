@@ -578,3 +578,15 @@ body.cheio-mt .mt-quadro{max-height:calc(100vh - 150px)}
 .chip.pat.on{background:var(--acc);border-color:var(--acc);color:#fff}
 .chip.pat.uso{border-color:var(--warn)}
 .pat-txt{font-weight:600}
+/* projeto inteiro do evento: as folhas em grade */
+.pe-grade{display:grid;gap:12px;margin-top:10px}
+.pe-grade.pe-p{grid-template-columns:repeat(3,minmax(0,1fr))}
+.pe-grade.pe-m{grid-template-columns:repeat(2,minmax(0,1fr))}
+.pe-grade.pe-g{grid-template-columns:minmax(0,1fr)}
+@media (max-width:900px){.pe-grade.pe-p{grid-template-columns:repeat(2,minmax(0,1fr))}.pe-grade.pe-m{grid-template-columns:minmax(0,1fr)}}
+.pe-folha{display:flex;flex-direction:column;gap:6px;min-width:0}
+.pe-folha .proj-prev{margin-top:0;cursor:pointer;transition:box-shadow .15s}
+.pe-folha .proj-prev:hover{box-shadow:0 0 0 2px var(--acc)}
+.pe-rod{display:flex;align-items:center;gap:6px;font-size:.85rem;min-width:0}
+.pe-rod .cresce{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pe-tam.on{background:var(--acc);color:#fff;border-color:var(--acc)}

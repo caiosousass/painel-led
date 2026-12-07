@@ -9,6 +9,7 @@ import * as Inicio from './ui/inicio.js';
 import * as Listas from './ui/listas.js';
 import * as Lista from './ui/lista.js';
 import * as Evento from './ui/evento.js';
+import * as Projevento from './ui/projevento.js';
 import * as Projsala from './ui/projsala.js';
 import * as Receber from './ui/receber.js';
 import * as Separar from './ui/separar.js';
@@ -27,7 +28,7 @@ const { esc, ico } = B;
 const raiz = document.getElementById('raiz');
 
 const ROTAS = {
-  inicio: Inicio, listas: Listas, lista: Lista, evento: Evento, projeto: Projsala, receber: Receber, separar: Separar, retorno: Retorno,
+  inicio: Inicio, listas: Listas, lista: Lista, evento: Evento, projevento: Projevento, projeto: Projsala, receber: Receber, separar: Separar, retorno: Retorno,
   estoque: Estoque, item: Estoque, perdas: Perdas, manutencao: Manutencao, bancada: Bancada,
   regras: Regras, catalogo: Catalogo, ajustes: Ajustes, equipe: Equipe
 };
@@ -431,7 +432,7 @@ function renderizar({ manterRolagem } = {}) {
   const sel = focoK && ativo.selectionStart != null ? [ativo.selectionStart, ativo.selectionEnd] : null;
 
   const mod = ROTAS[nome];
-  raiz.querySelectorAll('[data-r]').forEach(b => b.classList.toggle('on', b.dataset.r === (nome === 'lista' || nome === 'evento' || nome === 'projeto' || nome === 'receber' || nome === 'separar' || nome === 'retorno' ? 'listas' : nome === 'item' || nome === 'perdas' ? 'estoque' : nome)));
+  raiz.querySelectorAll('[data-r]').forEach(b => b.classList.toggle('on', b.dataset.r === (nome === 'lista' || nome === 'evento' || nome === 'projevento' || nome === 'projeto' || nome === 'receber' || nome === 'separar' || nome === 'retorno' ? 'listas' : nome === 'item' || nome === 'perdas' ? 'estoque' : nome)));
   try {
     if (!Perm.podeAbrir(D.usuario, nome)) {
       main.innerHTML = `<div class="card vazio">${ico('lock')}<div><b>Sem acesso a esta tela.</b><br>Peça ao administrador para liberar.</div><button class="btn" style="margin-top:12px" onclick="location.hash='#/${Perm.telaInicial(D.usuario)}'">Voltar</button></div>`;

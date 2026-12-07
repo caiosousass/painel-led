@@ -13,6 +13,35 @@ import { barraSalas, ligarBarraSalas } from './evento.js';
 import * as Cab from '../cabeamento.js';
 
 const folhaVista = new Map(); // lista → folha mostrada
+let abrirNova = null;          // lista que abre já com "+ Folha" (vindo do projeto do evento)
+/* Abre o projeto da sala numa folha (i = lugar nas folhas da sala); nova: já abre o "+ Folha" */
+export function abrirNaFolha(ctx, id, i, { nova } = {}) {
+  folhaVista.set(id, Math.max(0, i || 0));
+  abrirNova = nova ? id : null;
+  ctx.ir('projeto/' + id);
+}
+const nomeDaFolha = f => f.nome || NOME_FOLHA[f.tipo] || 'Folha';
+/* Excluir uma folha da sala (pergunta antes). fs0 = as folhas da sala; grava(projeto) salva. */
+export async function tirarFolha(ctx, lista, folha, fs0, grava, { desfaz = true } = {}) {
+  const { B } = ctx;
+  const key = folha.tipo, pj = lista.projeto || {}, desenho = f => f.tipo !== 'titulo' && f.tipo !== 'lista';
+  const proj = extra => Object.assign({}, pj, extra);
+  if (desenho(folha) && !fs0.some(f => desenho(f) && f.tipo !== key)) return B.toast('O projeto precisa de pelo menos uma folha de desenho — acrescente outra antes de excluir esta.');
+  const sala = lista.sala ? ' (' + lista.sala + ')' : '';
+  const ok = await B.confirmar(`Excluir a folha "${nomeDaFolha(folha)}"${sala}?`, folha.extra ? (desfaz ? 'Ela sai do projeto (Ctrl+Z desfaz).' : 'Ela sai do projeto (no projeto da sala, Ctrl+Z desfaz).')
+    : key === 'lista' ? 'A lista sai do PDF (a lista da sala continua igual). Para voltar: <b>+ Folha</b>.' : 'Ela sai do PDF. Para voltar: <b>+ Folha</b> → pôr de volta.', { sim: 'Excluir', perigo: true });
+  if (!ok) return;
+  if (key === 'titulo') return grava(proj({ capa: '0' }));
+  if (key === 'lista') return grava(proj({ listas_pdf: '0' }));
+  if (folha.extra) {
+    const sai = (pj.extras || []).find(x => x.id === folha.extra) || {}, layout = Object.assign({}, pj.layout), textos = Object.assign({}, pj.textos);
+    delete layout[key]; delete textos['titulo:' + key];
+    // as que vinham depois dela ficam no lugar dela
+    const extras = (pj.extras || []).filter(x => x.id !== folha.extra).map(x => (x.depois === key ? Object.assign({}, x, { depois: sai.depois }) : x));
+    return grava(proj({ extras, notas: (pj.notas || []).filter(n => n.folha !== key), layout, textos }));
+  }
+  return grava(proj({ ocultas: [...new Set((pj.ocultas || []).concat(key))] }));
+}
 
 const NOME_CTRL = { 'send-660': 'MCTRL660', 'taurus-tb60': 'Taurus TB60', 'taurus-tb1': 'Taurus TB1', 'cvt10': 'CVT10', 'cvt4k-s': 'CVT4K-S' };
 const pl1 = (n, s, p) => n + ' ' + (n === 1 ? s : p);
@@ -279,7 +308,6 @@ function ligarPrancha(el, ctx, lista, id) {
     img.onerror = () => { URL.revokeObjectURL(url); erro(new Error('Não deu para abrir essa imagem — use JPG ou PNG (de PDF, tire um print).')); };
     img.src = url;
   });
-  const nomeDaFolha = f => f.nome || NOME_FOLHA[f.tipo] || 'Folha';
   const porFolha = ex => {
     const pj = lista.projeto || {}, k = 'x:' + ex.id, extra = { extras: (pj.extras || []).concat([ex]) };
     if (ex.tipo === 'copia') {   // começa igual à folha de onde saiu (lugares, zoom, nomes arrastados e título)
@@ -326,23 +354,9 @@ function ligarPrancha(el, ctx, lista, id) {
     if (r.op === 'v:lista') return gravar(proj({ listas_pdf: '1' }));
     if (r.op.startsWith('v:')) return gravar(proj({ ocultas: (pj.ocultas || []).filter(m => m !== r.op.slice(2)) }));
   });
-  bt('.pj-folha-tirar', async () => {
-    const key = folha.tipo, pj = lista.projeto || {}, desenho = f => f.tipo !== 'titulo' && f.tipo !== 'lista';
-    if (desenho(folha) && !fs0.some(f => desenho(f) && f.tipo !== key)) return B.toast('O projeto precisa de pelo menos uma folha de desenho — acrescente outra antes de excluir esta.');
-    const ok = await B.confirmar(`Excluir a folha "${nomeDaFolha(folha)}"?`, folha.extra ? 'Ela sai do projeto (Ctrl+Z desfaz).'
-      : key === 'lista' ? 'A lista sai do PDF (a lista da sala continua igual). Para voltar: <b>+ Folha</b>.' : 'Ela sai do PDF. Para voltar: <b>+ Folha</b> → pôr de volta.', { sim: 'Excluir', perigo: true });
-    if (!ok) return;
-    if (key === 'titulo') return gravar(proj({ capa: '0' }), { sel: null });
-    if (key === 'lista') return gravar(proj({ listas_pdf: '0' }), { sel: null });
-    if (folha.extra) {
-      const sai = (pj.extras || []).find(x => x.id === folha.extra) || {}, layout = Object.assign({}, pj.layout), textos = Object.assign({}, pj.textos);
-      delete layout[key]; delete textos['titulo:' + key];
-      // as que vinham depois dela ficam no lugar dela
-      const extras = (pj.extras || []).filter(x => x.id !== folha.extra).map(x => (x.depois === key ? Object.assign({}, x, { depois: sai.depois }) : x));
-      return gravar(proj({ extras, notas: (pj.notas || []).filter(n => n.folha !== key), layout, textos }), { sel: null });
-    }
-    return gravar(proj({ ocultas: [...new Set((pj.ocultas || []).concat(key))] }), { sel: null });
-  });
+  bt('.pj-folha-tirar', () => tirarFolha(ctx, lista, folha, fs0, pj => gravar(pj, { sel: null })));
+  // vindo do projeto do evento com "+ Folha": abre a janela direto
+  if (abrirNova === id) { abrirNova = null; const b = el.querySelector('.pj-folha-nova'); if (b) setTimeout(() => b.click(), 0); }
   const trocarImg = el.querySelector('.pj-img-trocar');
   if (trocarImg) trocarImg.onchange = async e => {
     const a = e.target.files[0];

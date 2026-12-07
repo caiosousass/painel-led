@@ -95,20 +95,34 @@ export async function exportarProjetoEvento(ctx, listas) {
   return exportarProjetoDe(ctx, listas, ctx.M.nomeArquivo('Projeto', listas[0]));
 }
 
+/* As folhas de várias salas na ordem do PDF: cada sala (título + técnicas), numeração corrida, e no fim as listas.
+ * Cada uma vem com a sala (lista) e o lugar dela nas folhas da própria sala (i), para abrir e editar lá. */
+export function folhasDoEvento(ctx, listas, { hoje } = {}) {
+  hoje = hoje || ctx.hoje();
+  const contas = listas.map(l => folhasDaLista(ctx, l, { hoje, semListas: true }).filter(f => f.tipo !== 'titulo').length);   // a folha de título não conta
+  const comLista = listas.filter(listaNoPdf), contasL = comLista.map(l => folhasDaListaMaterial(ctx, l, { hoje }).length);
+  const total = contas.reduce((a, b) => a + b, 0) + contasL.reduce((a, b) => a + b, 0);
+  const out = [];
+  let n = 0;
+  listas.forEach((l, k) => { folhasDaLista(ctx, l, { hoje, inicio: n, total, semListas: true }).forEach((folha, i) => out.push({ folha, lista: l, i })); n += contas[k]; });
+  // no fim do projeto, as listas de todas as salas (cada uma nas suas folhas; na sala elas vêm depois das técnicas)
+  comLista.forEach((l, k) => {
+    const nSala = folhasDaLista(ctx, l, { hoje, semListas: true }).length;
+    folhasDaListaMaterial(ctx, l, { hoje, inicio: n, total }).forEach((folha, i) => out.push({ folha, lista: l, i: nSala + i }));
+    n += contasL[k];
+  });
+  let c = 0;
+  for (const o of out) o.n = o.folha.tipo === 'titulo' ? null : ++c;   // o número da folha no PDF (o título não conta)
+  return { folhas: out, tecnicas: contas.reduce((a, b) => a + b, 0), total };
+}
+
 async function exportarProjetoDe(ctx, listas, nome) {
   if (!window.jspdf) await carregarScript('vendor/jspdf.umd.min.js');
   const imagens = {};
   try { imagens.logo = await carregarImagem('logo.png', 1000); } catch (e) { /* sai sem logo */ }
-  const hoje = ctx.hoje();
-  const contas = listas.map(l => folhasDaLista(ctx, l, { hoje, semListas: true }).filter(f => f.tipo !== 'titulo').length);   // a folha de título não conta
-  if (!contas.reduce((a, b) => a + b, 0)) throw new Error('Nenhum painel com modelo e medida (L × A) para desenhar.');
-  const comLista = listas.filter(listaNoPdf), contasL = comLista.map(l => folhasDaListaMaterial(ctx, l, { hoje }).length);
-  const total = contas.reduce((a, b) => a + b, 0) + contasL.reduce((a, b) => a + b, 0);
-  const folhas = [];
-  let n = 0;
-  listas.forEach((l, i) => { folhas.push(...folhasDaLista(ctx, l, { hoje, inicio: n, total, semListas: true })); n += contas[i]; });
-  // no fim do projeto, as listas de todas as salas (cada uma nas suas folhas)
-  comLista.forEach((l, i) => { folhas.push(...folhasDaListaMaterial(ctx, l, { hoje, inicio: n, total })); n += contasL[i]; });
+  const ev = folhasDoEvento(ctx, listas);
+  if (!ev.tecnicas) throw new Error('Nenhum painel com modelo e medida (L × A) para desenhar.');
+  const folhas = ev.folhas.map(o => o.folha);
   if (!folhas.length) throw new Error('Nenhuma folha para exportar.');
   const { jsPDF } = window.jspdf;
   const F0 = folhas[0].formato;
