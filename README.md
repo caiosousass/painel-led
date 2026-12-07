@@ -148,8 +148,10 @@ projeto, local, tipo de projeto, engenheiro(a) responsável, data, escala, OS, c
   vermelho); os circuitos descem (cabo **fino**) até a ponta azul da **prolonga Steck** da régua e as prolongas
   descem (cabo **grosso**) até uma **tomada do rack de energia** da sala (as réguas da sala inteira repartidas
   nos racks). O rack é o do padrão da Projetech: caixa escura, painel cinza, tomadas Steck com disjuntor e LED,
-  pés. Quem vem da esquerda entra pela coluna da esquerda, da direita pela da direita, e de cima pelo meio — os
-  cabos não se cruzam.
+  pés. **Rack de 9 saídas é balanceado na vertical** (cada fileira é uma fase): as réguas descem pela coluna —
+  tomada de cima, do meio, de baixo — e só depois passam para a coluna seguinte, a partir do lado de onde vem a
+  maioria; a régua mais de fora vai na tomada mais de baixo. Nos outros racks: quem vem da esquerda entra pela
+  coluna da esquerda, da direita pela da direita, e de cima pelo meio. Os cabos nunca se cruzam.
 - **Cabeamento de Sinal** — cada porta com a sua cor e a etiqueta Novastar (C · P · RV · A · WH) em cada
   gabinete; as portas de cada tela descem até a **controladora** dela (MCTRL660: 4 portas e 2,3 milhões de
   pixels; ou Taurus TB60 / TB1) e as controladoras até a **processadora** da sala (Novastar H2, H5, H9 ou H15,
@@ -352,4 +354,4 @@ banco de verdade — exclusão vira marcação, para todos os aparelhos ficarem 
 | `js/ui/*.js` | as telas |
 | `js/permissoes.js` | quem pode o quê (módulos, níveis, modelos prontos) — o banco usa a mesma tabela |
 | `supabase-led.sql` | banco, permissões por pessoa (RLS), tempo real e o administrador |
-| `test/` | `node --test` dentro de `led/` — 91 testes (perdas, cabeamento, portas à mão, energia, processamento e projeto técnico, critérios de aceite, Honda 6 × 3,5 m, Syngenta, Borges e Costa, sincronização offline) |
+| `test/` | `node --test` dentro de `led/` — 92 testes (perdas, cabeamento, portas à mão, energia, processamento e projeto técnico, critérios de aceite, Honda 6 × 3,5 m, Syngenta, Borges e Costa, sincronização offline) |

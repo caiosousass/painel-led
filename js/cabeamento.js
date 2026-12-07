@@ -752,6 +752,55 @@ function tomadasDoRack(rs, socks, xr, w) {
   return out;
 }
 
+/* Rack de 9 saídas: é balanceado na VERTICAL (cada fileira é uma fase), então as réguas descem pela coluna —
+ * 1ª tomada de cima, a do meio, a de baixo — e só depois passam para a coluna seguinte (regra da equipe, 06/12/2026).
+ * Enche a partir do lado de onde vem a maioria das réguas. Na coluna da ponta o cabo entra pelo lado, por fora do
+ * rack; nas outras, a tomada de cima recebe por cima e as de baixo pelo vão entre as colunas. A régua mais de
+ * fora vai na tomada mais de baixo e faz a curva mais alto — assim nenhum cabo cruza outro.
+ * Devolve [{ r, s, lado: 'vert', pts }] (pts já é o caminho do cabo, da ponta da prolonga até a tomada). */
+export function tomadasVerticais(rs, socks, xr, w, yTip, yRk, k) {
+  const cols = socks.length ? socks[0].cols : 3;
+  const espelho = rs.filter(r => r.xm > xr).length > rs.filter(r => r.xm < xr).length;
+  const X = x => (espelho ? 2 * xr - x : x);            // trabalha sempre como se enchesse pela esquerda
+  const colF = s => (espelho ? cols - 1 - s.col : s.col);
+  const ordem = socks.slice().sort((a, b) => colF(a) - colF(b) || a.row - b.row);
+  const regs = rs.slice().sort((a, b) => X(a.xm) - X(b.xm));
+  const n = Math.min(regs.length, ordem.length);
+  const passo = Math.min(2 * k, (yRk - yTip) / (n + 2));
+  const vao = Math.min(1.3 * k, w * 0.05);
+  const esqF = xr - w / 2;                               // a borda do rack do lado de onde enche
+  const out = [];
+  for (let i = 0; i < n;) {
+    const c = colF(ordem[i]), grupo = [];
+    while (i < n && colF(ordem[i]) === c) grupo.push(i++);
+    const m = grupo.length;
+    // faixa livre entre esta coluna e a anterior (para as tomadas de baixo das colunas de dentro)
+    let fa = 0, fb = 0;
+    if (c > 0) {
+      const s = ordem[grupo[0]], sP = socks.find(x => colF(x) === c - 1 && x.row === s.row) || s;
+      const [a, b] = sP.x < s.x ? [sP.x + 1.24 * s.m, s.x - s.m / 2] : [s.x + 1.24 * s.m, sP.x - s.m / 2];
+      fa = Math.min(X(a), X(b)); fb = Math.max(X(a), X(b));
+    }
+    grupo.forEach((idx, j) => {
+      const r = regs[idx], s = ordem[grupo[m - 1 - j]];  // a de mais de fora vai na tomada mais de baixo
+      const yP = yRk - passo * (n - idx), xm = X(r.xm), sx = X(s.x), m2 = s.m / 2;
+      let p;
+      if (c === 0) {
+        const xl = Math.min(xm, esqF - vao * (m - j));
+        p = Math.abs(xl - xm) < 1e-6 ? [[xm, yTip], [xm, s.y], [sx - m2, s.y]]
+          : [[xm, yTip], [xm, yP], [xl, yP], [xl, s.y], [sx - m2, s.y]];
+      } else if (j === m - 1) {
+        p = [[xm, yTip], [xm, yP], [sx, yP], [sx, s.y - m2]];
+      } else {
+        const xl = fa + (fb - fa) * (j + 1) / m;
+        p = [[xm, yTip], [xm, yP], [xl, yP], [xl, s.y], [sx - m2, s.y]];
+      }
+      out.push({ r, s, lado: 'vert', pts: p.map(([x, y]) => [X(x), y]) });
+    });
+  }
+  return out;
+}
+
 /* ---------------- os aparelhos Novastar, desenhados pela frente real de cada um ----------------
  * Mesmo traço do rack: chapas escuras, portas claras, nome do modelo na frente. Cada função desenha com o
  * topo em y, centrada em cx, na largura w, e devolve { w, h } do que desenhou. */
@@ -1100,7 +1149,8 @@ function salaTecnica(P, ps, area, modo, k, alvos = []) {
       const padR = `Rack ${rk.n} · ${nS} saídas · ${rk.reguas.length} régua${rk.reguas.length === 1 ? '' : 's'}`;
       const socks = rackTecnico(P, rk.x, yRk, w, rackH, rk.tipo, textoDe(ps, 'rotulo:' + chave, padR), k, 'txt:rotulo:' + chave);
       alvoTexto(alvos, ps, 'rotulo:' + chave, 'Nome do rack', padR, rk.x, yRk + rackH * 1.14 + 3.6 * k, 6.5 * k, false, 'center');
-      const lig = tomadasDoRack(rk.rs, socks, rk.x, w);
+      // rack de 9: balanceado na vertical — as réguas descem pela coluna (uma em cada fase)
+      const lig = nS === 9 ? tomadasVerticais(rk.rs, socks, rk.x, w, yTip, yRk, k) : tomadasDoRack(rk.rs, socks, rk.x, w);
       // quem desce por cima: um nível de passagem para cada um, sem cruzar (o que vai mais longe passa mais alto)
       const dir = lig.filter(l => l.lado === 'cima' && l.s.x > l.r.xm + 0.3).sort((a, b) => a.r.xm - b.r.xm);
       const esq = lig.filter(l => l.lado === 'cima' && l.s.x < l.r.xm - 0.3).sort((a, b) => b.r.xm - a.r.xm);
@@ -1110,7 +1160,7 @@ function salaTecnica(P, ps, area, modo, k, alvos = []) {
       esq.forEach((l, i) => { l.y = yRk - passo * (1 + i); });
       for (const l of lig) {
         const { r, s: t } = l, m2 = t.m / 2;
-        const pts = l.lado === 'esq' ? [[r.xm, yTip], [r.xm, t.y], [t.x - m2, t.y]]
+        const pts = l.pts ? l.pts : l.lado === 'esq' ? [[r.xm, yTip], [r.xm, t.y], [t.x - m2, t.y]]
           : l.lado === 'dir' ? [[r.xm, yTip], [r.xm, t.y], [t.x + m2, t.y]]
           : l.y != null ? [[r.xm, yTip], [r.xm, l.y], [t.x, l.y], [t.x, t.y - m2]]
           : [[r.xm, yTip], [r.xm, l.y = (yTip + yRk) / 2], [t.x, l.y], [t.x, t.y - m2]];

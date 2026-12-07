@@ -385,3 +385,33 @@ test('folhas do projeto: excluir AC/Sinal, acrescentar em branco, com imagem e c
   // a folha de referência saiu (AC excluída): a cópia vai pro fim
   assert.deepEqual(fl({ ocultas: ['ac'], extras: [ex[2]] }).map(f => f.tipo), ['titulo', 'sinal', 'x:k']);
 });
+
+test('rack de 9: réguas descem pela coluna (uma em cada fase), sem cabo cruzado', async () => {
+  const { tomadasVerticais } = await import('../js/cabeamento.js');
+  // tomadas do rack de 9 (3 × 3): x por coluna, y por fileira
+  const socks = [];
+  for (let i = 0; i < 9; i++) { const col = i % 3, row = Math.floor(i / 3); socks.push({ x: 100 + col * 10, y: 200 + row * 8, m: 4, col, row, cols: 3 }); }
+  const xr = 110, w = 34, yTip = 150, yRk = 190, k = 1;
+  // 3 réguas por cima do rack → coluna da esquerda, de cima a baixo (fileiras 0, 1 e 2 = as 3 fases)
+  const rs3 = [{ xm: 104 }, { xm: 110 }, { xm: 116 }];
+  const l3 = tomadasVerticais(rs3, socks, xr, w, yTip, yRk, k);
+  assert.deepEqual(l3.map(l => l.s.col), [0, 0, 0]);
+  assert.deepEqual(l3.map(l => l.s.row).sort(), [0, 1, 2]);
+  assert.equal(l3.find(l => l.r === rs3[0]).s.row, 2);   // a mais de fora vai na de baixo
+  // 4 réguas, a maioria vindo da direita → enche pela coluna da direita e a 4ª vai na de cima da coluna do meio
+  const rs4 = [{ xm: 108 }, { xm: 140 }, { xm: 150 }, { xm: 160 }];
+  const l4 = tomadasVerticais(rs4, socks, xr, w, yTip, yRk, k);
+  assert.deepEqual(l4.map(l => [l.s.col, l.s.row]).sort(), [[1, 0], [2, 0], [2, 1], [2, 2]]);
+  // nenhum trecho horizontal de um cabo corta o trecho vertical de outro
+  const seg = l => { const o = []; for (let i = 1; i < l.pts.length; i++) o.push([l.pts[i - 1], l.pts[i]]); return o; };
+  for (const ls of [l3, l4]) for (const a of ls) for (const b of ls) {
+    if (a === b) continue;
+    for (const [p, q] of seg(a)) for (const [u, v] of seg(b)) {
+      if (p[1] !== q[1] || u[0] !== v[0]) continue;      // a horizontal, b vertical
+      const x = u[0], y = p[1];
+      const dentroX = x > Math.min(p[0], q[0]) + 1e-6 && x < Math.max(p[0], q[0]) - 1e-6;
+      const dentroY = y > Math.min(u[1], v[1]) + 1e-6 && y < Math.max(u[1], v[1]) - 1e-6;
+      assert.ok(!(dentroX && dentroY), `cabos cruzados em (${x}, ${y})`);
+    }
+  }
+});
