@@ -157,8 +157,8 @@ test('processamento: portas nas controladoras (automático enche saídas e pixel
 test('série H: CVT10 / CVT4K-S como extensor de fibra, processadora H desenhada pelo modelo', () => {
   const cat = catalogoInicial();
   const T = (id, l, a, ctrl) => ({ id, nome: id, painel: 'led-v10', modo: 'medida', largura_m: l, altura_m: a, projeto: { controladora: ctrl } });
-  // Central 10 x 4 m = 8 portas: cabe num CVT4K-S (16) ou num CVT10 (10); com MCTRL660 seriam 2
-  for (const [ctrl, tipo] of [['cvt4k-s', 'cvt4k-s'], ['cvt10', 'cvt10'], ['auto', 'send-660']]) {
+  // Central 10 x 4 m = 8 portas: cabe num CVT4K-S (16) ou num CVT10 (10); com MCTRL660 seriam 2; com H na sala o automático é o CVT4K-S (sem sending card)
+  for (const [ctrl, tipo] of [['cvt4k-s', 'cvt4k-s'], ['cvt10', 'cvt10'], ['auto', 'cvt4k-s'], ['send-660', 'send-660']]) {
     const ps = M.planoSala([T('c', 10, 4, ctrl)], cat, { processadora: 'H9' });
     assert.deepEqual(Object.keys(ps.controladoras), [tipo]);
     assert.equal(ps.controladoras[tipo], tipo === 'send-660' ? 2 : 1);
@@ -245,7 +245,7 @@ test('prancha editável: porta solta, textos por cima e tela arrastada', () => {
   // porta 2 desligada de propósito: não vai para a automática e aparece "solta"
   const ps = M.planoSala(telas, cat, { processadora: 'H9', processamento: { ctrls: [{ id: 'k1', tipo: 'cvt10' }], ligacoes: { 'c:1': { ctrl: 'k1', saida: 1 }, 'c:2': { solta: true } } } });
   assert.deepEqual(ps.processamento.soltas.map(p => p.chave), ['c:2']);
-  assert.deepEqual(ps.processamento.ctrls.map(c => c.tipo + ':' + c.saidas.filter(Boolean).map(p => p.n).join('')), ['cvt10:1', 'send-660:34']);
+  assert.deepEqual(ps.processamento.ctrls.map(c => c.tipo + ':' + c.saidas.filter(Boolean).map(p => p.n).join('')), ['cvt10:1', 'cvt4k-s:34']);
   const sinal = Cab.folhasTecnicas(ps, { sala: 'Plenária', cliente: 'Syngenta' }, { folhas: 'separadas' }).find(f => f.tipo === 'sinal');
   assert.ok(sinal.prims.some(p => p.t === 'text' && p.txt === 'solta'));
   // textos: o padrão vem da lista; o escrito por cima vale (vazio volta ao padrão)
@@ -425,5 +425,26 @@ test('processadora H15 da largura do CVT (as duas são de rack 19")', () => {
     const proc = sinal.alvos.find(a => a.tipo === 'proc'), ctrl = sinal.alvos.find(a => a.tipo === 'ctrl');
     assert.ok(proc.w >= ctrl.w * 0.85, `H15 ${proc.w.toFixed(1)} mm × CVT ${ctrl.w.toFixed(1)} mm`);
     assert.ok(proc.y + proc.h <= sinal.area.y + sinal.area.h + 0.01);   // cabe na área (não entra no carimbo)
+  }
+});
+
+test('OS com processadora H: lê o modelo e o CVT; sem H, nada muda', async () => {
+  const { processamentoDaOS } = await import('../js/os.js');
+  assert.deepEqual(processamentoDaOS([{ texto: 'Processador de vídeo Novastar H9' }]), { processadora: 'H9', controladora: 'cvt4k-s' });
+  assert.deepEqual(processamentoDaOS([{ texto: 'H15' }, { texto: 'Conversor de fibra CVT10' }]), { processadora: 'H15', controladora: 'cvt10' });
+  assert.equal(processamentoDaOS([{ texto: 'Sending card MCTRL660' }, { texto: 'Switcher VX1000' }, { texto: 'Cabo HDMI 15m' }]), null);
+  // sala com H9 e telas no automático: nenhuma sending card na conta
+  const cat = catalogoInicial();
+  const ps = M.planoSala([{ id: 'c', nome: 'c', painel: 'led-v10', modo: 'medida', largura_m: 6, altura_m: 3 }], cat, { processadora: 'H9' });
+  assert.deepEqual(Object.keys(ps.controladoras), ['cvt4k-s']);
+});
+
+test('folha de título: nome e local compridos encolhem antes da faixa azul e do anel', () => {
+  const cat = catalogoInicial();
+  const ps = M.planoSala([{ id: 'a', nome: 'a', painel: 'led-v10', modo: 'medida', largura_m: 6, altura_m: 3 }], cat, {});
+  for (const formato of ['a3', 'a4', '16:9']) {
+    const f = Cab.folhaTitulo(ps, { sala: 'Plenária - Sala Imperial A até J', os: '34333-33', cliente: 'Esfera', local: 'Royal Palm Tower Campinas (Anhanguera) · Campinas · SP' }, { formato });
+    const faixa = f.prims.filter(p => p.t === 'rect' && p.fill === '#14a0f8').sort((a, b) => b.x - a.x)[0];
+    for (const p of f.prims.filter(p => p.t === 'text')) assert.ok(p.x + Cab.larguraTexto(p.txt, p.size, false) < faixa.x, p.txt);
   }
 });

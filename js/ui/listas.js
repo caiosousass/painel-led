@@ -1,7 +1,7 @@
 /* Tela: Listas (início do fluxo) — três portas que dão no mesmo lugar: começar pelo PROJETO (desenha a sala e a
  * lista sai sozinha), pela LISTA (o projeto da sala já existe) ou IMPORTAR a OS (cria as duas de uma vez).
  * Mais duplicar uma anterior. */
-import { lerXlsx, abasDoPdf, interpretarOS } from '../os.js';
+import { lerXlsx, abasDoPdf, interpretarOS, processamentoDaOS } from '../os.js';
 import { textoDoPdf } from '../pdf.js';
 import { recalcularLista, menuLista } from './lista.js';
 
@@ -242,6 +242,7 @@ async function importarOS(ctx, arquivo, { abasEscolhidas, abasLidas } = {}) {
           <div class="peq mut2 f-palco-dica" style="align-self:end;padding-bottom:6px">${dicaPalco(montIni(t))}</div>
         </div>
       </div>`).join('') : '<p class="muted">Nenhuma linha de painel de LED com medida. A lista é criada só com o cabeçalho.</p>'}
+      ${(() => { const pr = processamentoDaOS(info.outros); return pr ? `<div class="card" style="margin:14px 0 0"><b>Processadora na OS: Novastar ${pr.processadora}</b><div class="peq mut2" style="margin-top:2px">Os painéis vão sem sending card: o sinal sai da ${pr.processadora} pela fibra até ${pr.controladora === 'cvt10' ? 'um CVT10' : 'um CVT4K-S'} perto da tela (dá para trocar no projeto da sala).</div></div>` : ''; })()}
       ${info.outros.length ? `<h3 style="margin:16px 0 6px;font-size:14px">Outros itens de vídeo da OS (conferir)</h3><div class="peq muted">${info.outros.map(o => `• ${B.num(o.qtd)} × ${B.esc(o.texto)}${o.sala ? ' <span class="mut2">(' + B.esc(o.sala) + ')</span>' : ''}`).join('<br>')}</div>` : ''}`,
     aoAbrir: (el, fechar) => {
       el.querySelectorAll('.tela[data-i]').forEach(d => {
@@ -308,6 +309,7 @@ async function importarOS(ctx, arquivo, { abasEscolhidas, abasLidas } = {}) {
   if (!porSala) {
     res.telas = escolhidas.length ? escolhidas.map(e => tela(e, e.t.nome)) : [novaTela(ctx)];
     res.obs = obsDe(info.outros, fora, null);
+    comProcessadora(res, processamentoDaOS(info.outros));
     // tudo numa sala só: ela vira o título do projeto ("Plenária"), e as telas ficam com o nome curto
     const salasEsc = [...new Set(escolhidas.map(e => normSala(e.t.sala)).filter(Boolean))];
     if (salasEsc.length === 1) {
@@ -331,11 +333,20 @@ async function importarOS(ctx, arquivo, { abasEscolhidas, abasLidas } = {}) {
       fora.filter(t => (t.sala || '') === sala || (k === 0 && !comTela.includes(t.sala || ''))), sala),
     status: 'rascunho', criada_em: ctx.agora(), criada_por: ctx.quem(), sep: null, conf: null, ret: null
   }));
+  // a processadora H da OS vai para a sala dela (a que não tem sala, para a primeira — como as anotações)
+  listas.forEach((l, k) => comProcessadora(l, processamentoDaOS(info.outros.filter(o => mesma(o.sala, l.sala) || (k === 0 && !comTela.some(s => mesma(s, o.sala)))))));
   for (const l of listas) await ctx.D.salvar('listas', l, { silencioso: true });
   await ctx.D.registrar('lista_criada', `importou a OS ${res.os || ''} como evento ${res.evento || ''} com ${listas.length} salas (${listas.map(l => l.sala).join(', ')})`, listas[0].id);
   for (const l of listas) await recalcularLista(ctx, l, { forcar: true });
   B.toast(`Evento criado com ${listas.length} sala${listas.length === 1 ? '' : 's'}.`);
   ctx.ir('evento/' + grupo);
+}
+
+/* Processadora H na OS: a sala fica com ela e as telas vão pelo CVT (sem sending card) */
+function comProcessadora(lista, pr) {
+  if (!pr) return;
+  lista.projeto = Object.assign({}, lista.projeto, { processadora: pr.processadora });
+  for (const t of lista.telas || []) t.projeto = Object.assign({}, t.projeto, { controladora: pr.controladora });
 }
 
 // "AUDITÓRIO FACE" (como a OS escreve) e "Auditório Face" (nome da sala na lista) são a mesma sala

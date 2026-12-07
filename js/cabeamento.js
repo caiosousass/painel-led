@@ -362,9 +362,12 @@ export function planoSala(telas, sala) {
   const semProc = sc.processadora === SEM_PROCESSADORA;
   if (semProc) sc.processadora = '';
   const out = [];
+  // com processadora série H na sala, a controladora automática é o CVT4K-S (a H manda pela fibra; sem sending card)
+  const comH = !!modeloProcessadora(sc.processadora);
   for (const t of telas || []) {
     const p = t.painel || {};
     const cfg = configTela(t.cfg);
+    if (comH && !CONTROLADORAS[cfg.controladora] && cfg.controladora !== 'nenhuma') cfg.controladora = 'cvt4k-s';
     const pl = planoTela(t);
     const e = t.estimativa || {};
     const gab = pl ? pl.gabinetes : num(e.gabinetes);
@@ -1025,9 +1028,22 @@ export function folhaTitulo(ps, meta, { formato, razaoLogo } = {}) {
   const lw = m(121.4), lh = lw / (razaoLogo || 3.5);
   P.push({ t: 'img', src: 'logo', x: (L + R - lw) / 2, y: T + m(25.11), w: lw, h: lh });
   // nome da sala, as duas linhas e os dados
-  const x0 = L + m(48.6), yT = T + m(123.97), sT = 73.4 * s;
-  const nome = textoDe(ps, 'sala', salaPad);
-  P.push({ t: 'text', id: 'txt:sala', x: x0, y: yT, txt: nome, size: sT, color: '#0a0a0a' });
+  const x0 = L + m(48.6), yT = T + m(123.97);
+  // os textos encolhem para não entrar na faixa azul da direita nem no anel do canto (até 40%; mais que isso, corta)
+  const yFaixa = cy - m(62), xFaixa = R - m(22.69) - m(4), folga = m(4);
+  const limite = yb => {
+    let x = yb - m(4) < yFaixa ? xFaixa : R - folga;
+    const d = cy - yb;
+    if (Math.abs(d) < ro) x = Math.min(x, cx - Math.sqrt(ro * ro - d * d) - folga);
+    return x - x0;
+  };
+  const caber = (txt, yb, pt) => {
+    const w = larguraTexto(txt, pt, false), max = limite(yb);
+    const size = w > max ? Math.max(pt * 0.4, pt * max / w) : pt;
+    return { size, txt: larguraTexto(txt, size, false) > max ? corta(txt, max - larguraTexto('…', size, false), size, false).replace(/\s+$/, '') + '…' : txt };
+  };
+  const nome = caber(textoDe(ps, 'sala', salaPad), yT, 73.4 * s), sT = nome.size;
+  P.push({ t: 'text', id: 'txt:sala', x: x0, y: yT, txt: nome.txt, size: sT, color: '#0a0a0a' });
   alvoTexto(alvos, ps, 'sala', 'Nome da sala', salaPad, x0, yT, sT, false);
   const xb = L + m(22.55);   // as linhas saem da beira da faixa azul
   P.push({ t: 'line', x1: xb, y1: T + m(127.64), x2: L + m(197.42), y2: T + m(127.64), stroke: '#48b5f9', sw: m(0.38) });
@@ -1036,8 +1052,9 @@ export function folhaTitulo(ps, meta, { formato, razaoLogo } = {}) {
   [['os', 'JOB: ', meta.os], ['cliente', 'Cliente: ', meta.cliente], ['local', 'Local: ', meta.local]].forEach(([ch, rot, pad], i) => {
     const v = textoDe(ps, ch, pad || ''), yb = T + m(153.0) + i * passo;
     if (!v) return;
-    P.push({ t: 'text', id: 'txt:' + ch, x: x0, y: yb, txt: rot + v, size: sL, color: '#0a0a0a' });
-    alvos.push({ tipo: 'texto', chave: ch, nome: rot.replace(': ', ''), padrao: pad || '', valor: v, x: x0, y: yb - sL * MM_PT * 0.85, w: larguraTexto(rot + v, sL, false), h: sL * MM_PT * 1.15 });
+    const c = caber(rot + v, yb, sL);
+    P.push({ t: 'text', id: 'txt:' + ch, x: x0, y: yb, txt: c.txt, size: c.size, color: '#0a0a0a' });
+    alvos.push({ tipo: 'texto', chave: ch, nome: rot.replace(': ', ''), padrao: pad || '', valor: v, x: x0, y: yb - sL * MM_PT * 0.85, w: larguraTexto(c.txt, c.size, false), h: sL * MM_PT * 1.15 });
   });
   notasDaFolha(P, alvos, ps, 'titulo', F, Math.max(1, H / 210));   // os textos livres no tamanho das outras folhas
   moverTextos(P, alvos, (ps.cfg.layout || {}).titulo);

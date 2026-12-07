@@ -349,6 +349,21 @@ function nomeSala(sala) {
 
 const RELEVANTES =/processador|novastar|sending|taurus|cvt|fibra|rack.*(painel|energia)|conversor|switcher|vx\d|h\d\b|h series|nova ?star/i;
 
+/* Processadora série H na OS ("Processador Novastar H9", "H15"…): a tela não leva sending card — o sinal vai da H
+ * pela fibra até um CVT (o que a OS disser: CVT10 ou CVT4K-S; sem dizer, CVT4K-S). Sem H: null (fica como está). */
+export function processamentoDaOS(outros) {
+  let processadora = null, controladora = null;
+  for (const o of outros || []) {
+    const t = String((o && o.texto) || '');
+    if (/cvt\s?-?4\s?k/i.test(t)) controladora = 'cvt4k-s';
+    else if (/cvt\s?-?10\b/i.test(t) && !controladora) controladora = 'cvt10';
+    const ehProc = /processad|novastar|nova ?star|h\s?-?series|s[ée]rie\s*h/i.test(t) || /^\s*h\s?-?(2|5|9|15)\b/i.test(t);
+    const m = ehProc && /(^|[^a-z0-9])h\s?-?(15|2|5|9)(?![0-9])/i.exec(t);
+    if (m && !processadora) processadora = 'H' + m[2];
+  }
+  return processadora ? { processadora, controladora: controladora || 'cvt4k-s' } : null;
+}
+
 export function interpretarOS(abas, catalogo, opts = {}) {
   const usadas = abasDaOS(abas, opts.abas);
   if (!usadas.length) throw new Error('Planilha vazia.');
