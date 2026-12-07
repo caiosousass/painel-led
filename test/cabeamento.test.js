@@ -479,6 +479,34 @@ test('redundância: 16 cabos principais num CVT e 16 reservas no CVT BKP, que en
   assert.equal((r.itens.get('send-660') || { qtd: 0 }).qtd, 9);   // 4 principais + 4 de reserva + 1 sobressalente da lista
 });
 
+test('portas repartidas por igual entre as controladoras (EDIDs iguais): 45 portas em 3 CVT4K-S = 15 + 15 + 15', () => {
+  const cat = catalogoInicial();
+  const T = (l, a, ctrl, backup) => ({ id: 'p', nome: 'Painel', painel: 'led-v10', modo: 'medida', largura_m: l, altura_m: a, projeto: { controladora: ctrl, backup } });
+  const usadas = ps => ps.processamento.ctrls.map(c => c.usadas);
+  // o caso do Caio: 45 x 4 m (2 colunas por porta) → antes 16 + 16 + 13
+  const ps = M.planoSala([T(45, 4, 'cvt4k-s')], cat, { processadora: 'H15' });
+  assert.equal(ps.portas, 45);
+  assert.deepEqual(usadas(ps), [15, 15, 15]);
+  assert.deepEqual(ps.controladoras, { 'cvt4k-s': 3 });   // a mesma quantidade de antes
+  assert.deepEqual(ps.processamento.ctrls.map(c => c.saidas.map(p => p.n).join(',')),
+    [1, 16, 31].map(i => Array.from({ length: 15 }, (_, k) => i + k).join(',')));   // em ordem: cada uma com um terço da tela
+  const sinal = Cab.folhasTecnicas(ps, { sala: 'Plenária' }, { folhas: 'separadas' }).find(f => f.tipo === 'sinal');
+  const textos = sinal.prims.filter(p => p.t === 'text').map(p => p.txt);
+  for (const n of [1, 2, 3]) assert.ok(textos.includes(`CVT ${n} · 15 portas`), 'CVT ' + n);
+  assert.equal(textos.filter(t => t === 'P1–P15: Painel').length, 3);
+  // não dá conta exata: as primeiras levam uma a mais (44 → 15 + 15 + 14, antes 16 + 16 + 12)
+  assert.deepEqual(usadas(M.planoSala([T(44, 4, 'cvt4k-s')], cat, { processadora: 'H15' })), [15, 15, 14]);
+  // redundância: a reserva espelha a principal
+  const r = M.planoSala([T(45, 4, 'cvt4k-s', true)], cat, { processadora: 'H15' });
+  assert.deepEqual(r.processamento.bkps.map(b => b.usadas), [15, 15, 15]);
+  // quando o limite é de pixels (MCTRL660: 3 portas de 592 mil px) também: 7 portas → 3 + 2 + 2, não 3 + 3 + 1
+  const m = M.planoSala([T(10.5, 3.5, 'send-660')], cat, {});
+  assert.equal(m.portas, 7);
+  assert.deepEqual(usadas(m), [3, 2, 2]);
+  // cabendo numa só, continua uma só
+  assert.deepEqual(usadas(M.planoSala([T(16, 4, 'cvt4k-s')], cat, { processadora: 'H15' })), [16]);
+});
+
 test('rack de 12: fases na horizontal (R S T R / S T R S / T R S T) — 3 réguas seguidas em 3 fases, sem cruzar', () => {
   const socks = [];
   for (let i = 0; i < 12; i++) { const col = i % 4, row = Math.floor(i / 4); socks.push({ x: 100 + col * 10 + 3, y: 50 + row * 8 + 4, m: 4, col, row, cols: 4 }); }

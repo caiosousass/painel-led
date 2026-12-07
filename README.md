@@ -128,8 +128,11 @@ No **Projeto da sala**, em cima, a sala vista de frente, em escala (zoom − / +
 4. **Processamento** — embaixo do chão, as **controladoras** (cada porta ligada na sua, com saídas usadas e pixels;
    vermelha quando passa) e a **processadora**. Toque numa porta para escolher a controladora (ou uma nova: MCTRL660,
    Taurus TB60 ou TB1) e a saída (ocupada troca de lugar), numa controladora para o tipo ou para tirá-la, e dê o nome
-   da processadora. No automático cada tela enche as controladoras dela até as saídas ou os pixels acabarem (12 portas
-   de 592 mil px → 3 por MCTRL660). A folha de Sinal desenha uma caixa por controladora com as portas dela.
+   da processadora. No automático cada tela usa quantas controladoras precisa (cada uma até as saídas ou os pixels:
+   12 portas de 592 mil px → 3 por MCTRL660) e reparte as portas **por igual** entre elas — 45 portas em 3 CVT4K-S =
+   15 + 15 + 15, não 16 + 16 + 13 —, para cada uma ficar com a mesma largura de imagem (EDIDs iguais); não dando conta
+   exata, as primeiras levam uma a mais (44 → 15 + 15 + 14). A folha de Sinal desenha uma caixa por controladora com
+   as portas dela.
 
 Cada mudança grava a sala: o projeto (PDF) e a lista (cabos de 20 m, powercon 10 m, réguas, racks, camlocks,
 controladoras) acompanham.
@@ -392,4 +395,4 @@ banco de verdade — exclusão vira marcação, para todos os aparelhos ficarem 
 | `js/ui/*.js` | as telas |
 | `js/permissoes.js` | quem pode o quê (módulos, níveis, modelos prontos) — o banco usa a mesma tabela |
 | `supabase-led.sql` | banco, permissões por pessoa (RLS), tempo real e o administrador |
-| `test/` | `node --test` dentro de `led/` — 100 testes (perdas, cabeamento, portas à mão, energia, processamento e projeto técnico, critérios de aceite, Honda 6 × 3,5 m, Syngenta, Borges e Costa, sincronização offline) |
+| `test/` | `node --test` dentro de `led/` — 101 testes (perdas, cabeamento, portas à mão, energia, processamento e projeto técnico, critérios de aceite, Honda 6 × 3,5 m, Syngenta, Borges e Costa, sincronização offline) |

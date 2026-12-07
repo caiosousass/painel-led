@@ -474,8 +474,11 @@ export function planoSala(telas, sala) {
   });
   // ---- processamento: cada porta numa saída de controladora; as controladoras vão para a processadora ----
   // sc.processamento (do editor) = { ctrls: [{ id, tipo }], ligacoes: { '<tela>:<porta>': { ctrl: '<id>', saida: 1… } } }
-  // Porta sem ligação vai para as controladoras automáticas da tela dela (enche cada uma até as saídas
-  // ou os pixels dela acabarem: 12 portas de 592 mil px → 3 por MCTRL660 → 4 controladoras).
+  // Porta sem ligação vai para as controladoras automáticas da tela dela: tantas quantas a tela precisa (cada
+  // uma até as saídas ou os pixels dela acabarem: 12 portas de 592 mil px → 3 por MCTRL660 → 4 controladoras)
+  // e as portas repartidas POR IGUAL entre elas — 45 portas em 3 CVT4K-S = 15 + 15 + 15, não 16 + 16 + 13:
+  // cada controladora fica com a mesma largura de imagem e os EDIDs saem iguais (pedido do Caio). Não dando
+  // conta exata, as primeiras levam uma porta a mais (44 → 15 + 15 + 14).
   const portasSala = [], porPorta = new Map();
   out.forEach((it, ti) => {
     if (it.pl) for (const p of it.pl.dados.portas) portasSala.push({ chave: chaveCircuito(it, p.n), ti, n: p.n, px: p.pixels });
@@ -502,15 +505,18 @@ export function planoSala(telas, sala) {
     const resto = portasSala.filter(p => p.ti === ti && !ligadas.has(p.chave));
     const tipoC = it.cfg.controladora === 'nenhuma' ? null : CONTROLADORAS[it.cfg.controladora] ? it.cfg.controladora : 'send-660';
     if (!resto.length || !tipoC) return;
-    const C = CONTROLADORAS[tipoC];
-    let cur = null;
+    const C = CONTROLADORAS[tipoC], pxDe = g => g.reduce((s, p) => s + p.px, 0);
+    const cheias = [];   // enchendo uma por uma: é o mínimo de controladoras
     for (const p of resto) {
-      if (!cur || cur.saidas.length >= C.portas || (cur.saidas.length && cur.px + p.px > C.px)) {
-        cur = { id: `auto-c-${ti}-${ctrls.length + 1}`, tipo: tipoC, saidas: [], px: 0, auto: true };
-        ctrls.push(cur);
-      }
-      cur.saidas.push(p); cur.px += p.px;
+      const cur = cheias[cheias.length - 1];
+      if (!cur || cur.length >= C.portas || (cur.length && pxDe(cur) + p.px > C.px)) cheias.push([p]);
+      else cur.push(p);
     }
+    let a = 0;
+    const iguais = dividir(resto.length, cheias.length).map(q => resto.slice(a, a += q));
+    // a mesma quantidade de controladoras, por igual (se alguma passasse dos pixels, fica como enchia)
+    const grupos = iguais.every(g => g.length < 2 || pxDe(g) <= C.px) ? iguais : cheias;
+    for (const g of grupos) ctrls.push({ id: `auto-c-${ti}-${ctrls.length + 1}`, tipo: tipoC, saidas: g, auto: true });
   });
   const porFamilia = {};
   ctrls.forEach((c, i) => {
