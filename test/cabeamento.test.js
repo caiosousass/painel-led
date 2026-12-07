@@ -508,3 +508,18 @@ test('rack de 12: fases na horizontal (R S T R / S T R S / T R S T) — 3 régua
       for (const a of segs(lig[i])) for (const b of segs(lig[j])) assert.ok(!cruza(a, b), `cruzou: ${xs} (${i} × ${j})`);
   }
 });
+
+test('vários painéis: cada um com a resolução dele em cima; no carimbo, o total lado a lado e os pitches', () => {
+  const cat = catalogoInicial();
+  const T = (id, p, l, a) => ({ id, nome: id, painel: p, modo: 'medida', largura_m: l, altura_m: a });
+  const ps = M.planoSala([T('Lateral E', 'led-p39-l1', 3, 2), T('Central', 'led-v10', 6, 3), T('Lateral D', 'led-p39-l1', 3, 2)], cat, { folhas: 'separadas' });
+  const sinal = Cab.folhasTecnicas(ps, { sala: 'Plenária' }, {}).find(f => f.tipo === 'sinal');
+  const textos = sinal.prims.filter(p => p.t === 'text').map(p => p.txt);
+  for (const t of ['Lateral E · 3 x 2 m · 768 × 512 px', 'Central · 6 x 3 m · 2.016 × 1.008 px', 'Lateral D · 3 x 2 m · 768 × 512 px']) assert.ok(textos.includes(t), t);
+  assert.ok(textos.some(t => /resolução total/i.test(t)) && textos.includes('3.552 × 1.008 px'));
+  assert.ok(textos.includes('3,91 / 2,98 mm'));
+  // um painel só: o carimbo continua "Resolução" com a dele
+  const um = Cab.folhasTecnicas(M.planoSala([T('Central', 'led-v10', 6, 3)], cat, { folhas: 'separadas' }), { sala: 'Plenária' }, {}).find(f => f.tipo === 'sinal');
+  const t1 = um.prims.filter(p => p.t === 'text').map(p => p.txt);
+  assert.ok(t1.includes('2.016 × 1.008 px') && !t1.some(t => /resolução total/i.test(t)));
+});

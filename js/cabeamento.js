@@ -1179,9 +1179,13 @@ function salaTecnica(P, ps, area, modo, k, alvos = []) {
     alvos.push({ tipo: 'tela', chave: 'tela:' + idT, nome: g.it.nome || 'Painel', x: g.x0, y: g.y0, w: g.w, h: g.h });
     gradeTecnica(P, g, modo, ondeLiga, alvos, ondeRegua);
     if (geo.length > 1) {
-      const pad = `${g.it.nome || 'Painel'} · ${n2t(g.pl.largura_m)} x ${n2t(g.pl.altura_m)} m`, txt = corta(textoDe(ps, 'tela:' + idT, pad), Math.max(g.w * 1.2, 24 * k), 6.5 * k, true);
-      P.push({ t: 'text', id: 'txt:tela:' + idT, x: g.xm, y: g.y0 - 1.6 * k, txt, size: 6.5 * k, bold: true, align: 'center', color: '#111827' });
-      alvoTexto(alvos, ps, 'tela:' + idT, 'Nome do painel na folha', pad, g.xm, g.y0 - 1.6 * k, 6.5 * k, true, 'center');
+      // nome, medida e a resolução de cada painel (com 2+ painéis o carimbo só tem o total); encolhe até 60% antes de cortar
+      const pxT = g.pl.px_l ? ` · ${fmtNum(g.pl.colunas * g.pl.px_l)} × ${fmtNum(g.pl.linhas * g.pl.px_a)} px` : '';
+      const pad = `${g.it.nome || 'Painel'} · ${n2t(g.pl.largura_m)} x ${n2t(g.pl.altura_m)} m${pxT}`, t0 = textoDe(ps, 'tela:' + idT, pad);
+      const maxW = Math.max(g.w * 1.2, 24 * k), w0 = larguraTexto(t0, 6.5 * k, true);
+      const sz = w0 > maxW ? Math.max(6.5 * k * 0.6, 6.5 * k * maxW / w0) : 6.5 * k, txt = corta(t0, maxW, sz, true);
+      P.push({ t: 'text', id: 'txt:tela:' + idT, x: g.xm, y: g.y0 - 1.6 * k, txt, size: sz, bold: true, align: 'center', color: '#111827' });
+      alvoTexto(alvos, ps, 'tela:' + idT, 'Nome do painel na folha', pad, g.xm, g.y0 - 1.6 * k, sz, true, 'center');
     }
   }
   const xMin = area.x, xMax = area.x + area.w, xMeio = (xMin + xMax) / 2;
@@ -1511,6 +1515,8 @@ function carimboDaSala(P, Q, ps, meta, modo, esc, alvos, { numero, total, razaoL
   const pxW = its.reduce((a, it) => a + it.pl.colunas * it.pl.px_l, 0), pxH = Math.max(0, ...its.map(it => it.pl.linhas * it.pl.px_a));
   const modelos = [...new Set(ps.telas.map(it => it.painel.modelo).filter(Boolean))];
   const pitch = g0 && g0.pl.px_l ? (g0.pl.largura_m / g0.pl.colunas) * 1000 / g0.pl.px_l : 0;
+  // pitch de cada modelo da sala (P2.9 com P3.9: os dois)
+  const pitches = [...new Set(its.filter(it => it.pl.px_l).map(it => fmtNum((it.pl.largura_m / it.pl.colunas) * 1000 / it.pl.px_l, 2)))];
   const dimensao = its.length === 1 ? `${fmtNum(g0.pl.largura_m, 2)} × ${fmtNum(g0.pl.altura_m, 2)} m` : its.length ? `${its.length} painéis` : '—';
   const escala = esc > 0 ? '1:' + fmtNum(Math.round(1000 / esc)) : '—';
   const kw = w => fmtNum(w / 1000, 2) + ' kW';
@@ -1518,7 +1524,8 @@ function carimboDaSala(P, Q, ps, meta, modo, esc, alvos, { numero, total, razaoL
   const ctrls = Object.entries(ps.controladoras).map(([c, q]) => q + ' × ' + CONTROLADORAS[c].nome).join(' + ');
   const cfg0 = g0 ? g0.cfg : PROJETO_PADRAO;
   const racksTxt = ps.racks.length ? ps.racks.length + ' × ' + (RACKS[ps.racks[0].tipo] || 9) + ' saídas' : '—';
-  const sinal = [['Resolução', `${fmtNum(pxW)} × ${fmtNum(pxH)} px`], ['Pixel pitch', pitch ? fmtNum(pitch, 2) + ' mm' : '—'], ['Portas', fmtNum(ps.portas)], ['Dimensão', dimensao], ['Escala', escala]];
+  // com 2+ painéis: o total lado a lado (cada painel leva a dele em cima do desenho)
+  const sinal = [[its.length > 1 ? 'Resolução total' : 'Resolução', `${fmtNum(pxW)} × ${fmtNum(pxH)} px`], ['Pixel pitch', pitches.length ? pitches.join(' / ') + ' mm' : pitch ? fmtNum(pitch, 2) + ' mm' : '—'], ['Portas', fmtNum(ps.portas)], ['Dimensão', dimensao], ['Escala', escala]];
   const grupos = modo === 'ac'
     ? [fisico, [['Circuitos', fmtNum(ps.circuitos)], ['Réguas', fmtNum(ps.reguas)], ['Racks', racksTxt], ['Dimensão', dimensao], ['Escala', escala]],
       [['Modelo', modelos.join(' + ') || '—'], ['Limite por circuito', fmtNum(cfg0.kw_circuito, 1) + ' kW'], ['Limite por régua', fmtNum(cfg0.kw_regua, 1) + ' kW'], ['Réguas por rack', String(cfg0.reguas_rack)], ['Processadora', ps.cfg.processadora || '—']]]

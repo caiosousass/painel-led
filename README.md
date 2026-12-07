@@ -161,6 +161,10 @@ projeto, local, tipo de projeto, engenheiro(a) responsável, data, escala, OS, c
   cima inteira, depois a do meio), então 3 réguas seguidas ficam em 3 fases. Na fileira de cima o cabo desce por
   cima da tomada; nas de baixo, pelo vão à esquerda dela (na 1ª coluna, por fora do rack). No rack de 5: quem vem da esquerda entra pela
   coluna da esquerda, da direita pela da direita, e de cima pelo meio. Os cabos nunca se cruzam.
+- **Resolução com vários painéis**: cada painel leva a dele em cima do desenho ("Central · 6 x 3 m · 2.016 × 1.008 px";
+  a letra encolhe um pouco antes de cortar), e o carimbo traz a **Resolução total** — a soma das larguras pela
+  altura do mais alto, como se estivessem lado a lado na saída da processadora. Pitch misturado sai com os dois
+  ("3,91 / 2,98 mm"). Com um painel só, o carimbo continua "Resolução" com a dele.
 - **Cabeamento de Sinal** — cada porta com a sua cor e a etiqueta Novastar (C · P · RV · A · WH) em cada
   gabinete; as portas de cada tela descem até a **controladora** dela (MCTRL660: 4 portas e 2,3 milhões de
   pixels; ou Taurus TB60 / TB1) e as controladoras até a **processadora** da sala (Novastar H2, H5, H9 ou H15,
@@ -375,4 +379,4 @@ banco de verdade — exclusão vira marcação, para todos os aparelhos ficarem 
 | `js/ui/*.js` | as telas |
 | `js/permissoes.js` | quem pode o quê (módulos, níveis, modelos prontos) — o banco usa a mesma tabela |
 | `supabase-led.sql` | banco, permissões por pessoa (RLS), tempo real e o administrador |
-| `test/` | `node --test` dentro de `led/` — 97 testes (perdas, cabeamento, portas à mão, energia, processamento e projeto técnico, critérios de aceite, Honda 6 × 3,5 m, Syngenta, Borges e Costa, sincronização offline) |
+| `test/` | `node --test` dentro de `led/` — 98 testes (perdas, cabeamento, portas à mão, energia, processamento e projeto técnico, critérios de aceite, Honda 6 × 3,5 m, Syngenta, Borges e Costa, sincronização offline) |
