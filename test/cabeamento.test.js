@@ -523,3 +523,29 @@ test('vários painéis: cada um com a resolução dele em cima; no carimbo, o to
   const t1 = um.prims.filter(p => p.t === 'text').map(p => p.txt);
   assert.ok(t1.includes('2.016 × 1.008 px') && !t1.some(t => /resolução total/i.test(t)));
 });
+
+test('reserva com a corrente acabando no alto: o cabo vermelho desce da bolinha 1B; carimbo com o valor de cada painel', () => {
+  const cat = catalogoInicial();
+  const ps = M.planoSala([
+    { id: 'c', nome: 'Central', painel: 'led-v10', modo: 'medida', largura_m: 6, altura_m: 3, projeto: { backup: true } },
+    { id: 'l', nome: 'Lateral', painel: 'led-p39-l1', modo: 'medida', largura_m: 3, altura_m: 2, projeto: { px_porta: 520000 } }
+  ], cat, { folhas: 'separadas' });
+  const pl = ps.telas[0].pl, fimP = pl.dados.portas[0].caminho.slice(-1)[0];
+  assert.ok(fimP[1] < pl.linhas - 1);   // a corrente acaba no alto (6 × 3: sobe na última coluna)
+  const sinal = Cab.folhasTecnicas(ps, { sala: 'Plenária' }, {}).find(f => f.tipo === 'sinal');
+  const reds = sinal.prims.filter(p => p.t === 'circle' && p.fill === '#dc2626');
+  const linhas = sinal.prims.filter(p => p.t === 'line' && p.stroke === '#dc2626');
+  const marcadas = sinal.prims.filter(p => p.t === 'text' && /^\dB$/.test(p.txt));
+  assert.equal(marcadas.length, pl.dados.portas.length);
+  for (const t of marcadas) {
+    const b = reds.find(c => Math.abs(c.x - t.x) < 1e-6);
+    // um cabo vermelho encosta na bolinha (na borda dela), e não só embaixo da tela
+    assert.ok(linhas.some(l => Math.hypot(l.x1 - b.x, l.y1 - b.y) <= b.r * 1.05), t.txt);
+  }
+  const textos = sinal.prims.filter(p => p.t === 'text').map(p => p.txt);
+  assert.ok(textos.includes('650.000 / 520.000 px'), 'limite por porta de cada painel');
+  assert.ok(textos.includes('2 por porta: Central'), 'cabo de dados: só o Central tem reserva');
+  // o editor de montagem mostra a reserva também (a lista de controladoras inclui a BKP)
+  assert.equal(ps.processamento.bkps.length, 1);
+  assert.deepEqual(ps.controladoras, { 'send-660': 3 });
+});

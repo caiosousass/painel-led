@@ -661,7 +661,7 @@ function gradeTecnica(P, g, modo, ondeLiga, alvos, ondeRegua) {
   const pt = m * 0.1 / MM_PT, etiqueta = pt >= 1.6;
   const cx = etiqueta ? c => g.x0 + (c + 1) * cw - m * 0.18 : c => g.x0 + (c + 0.5) * cw;
   const cy = etiqueta ? r => g.y0 + (r + 1) * ch - m * 0.18 : r => g.y0 + (r + 0.5) * ch;
-  g.cx = cx;   // a descida até a controladora sai do mesmo ponto
+  g.cx = cx; g.cy = cy; g.rr = Math.max(0.55, m * 0.13);   // a descida até a controladora sai do mesmo ponto (a da reserva, da bolinha vermelha)
   if (etiqueta && sinal) {
     // C = qual controladora da sala (MCTRL660 1, 2…) e P = a saída dela onde entra o cabo desta porta;
     // sem controladora (Nenhuma), C-1 e a ordem do cabo
@@ -1280,9 +1280,18 @@ function salaTecnica(P, ps, area, modo, k, alvos = []) {
       for (const p of c.saidas) {
         const g = p && geoDe.get(p.ti), pt = g && g.pl.dados.portas[p.n - 1];
         if (!pt) continue;
-        const col = pt.caminho[bk ? pt.caminho.length - 1 : 0][0], cw = g.w / g.pl.colunas, chave = p.ti + ':' + col, q = repetida.get(chave) || 0;
+        const fim = pt.caminho[pt.caminho.length - 1], col = (bk ? fim : pt.caminho[0])[0], cw = g.w / g.pl.colunas, chave = p.ti + ':' + col, q = repetida.get(chave) || 0;
         repetida.set(chave, q + 1);
-        xs.push((g.cx ? g.cx(col) : g.x0 + (col + 0.5) * cw) - q * Math.min(cw * 0.22, 1.6)); pes.push(g.y0 + g.h);
+        const x = (g.cx ? g.cx(col) : g.x0 + (col + 0.5) * cw) - q * Math.min(cw * 0.22, 1.6);
+        if (bk && g.cy && fim[1] < g.pl.linhas - 1) {
+          // a corrente acaba no alto: o cabo da reserva desce da bolinha vermelha pela beira do gabinete
+          // (entre o caminho azul e a borda), sem cobrir o caminho do cabo principal
+          // (outro cabo já desce nesta coluna: fica no lugar dele, ao lado, e um trecho curto liga à bolinha)
+          const r = g.rr || 0, yc = g.cy(fim[1]), xb = q ? x : x + (g.x0 + (col + 1) * cw - g.cx(col)) / 2, dx = xb - g.cx(col);
+          if (Math.abs(dx) < r * 0.95) pes.push(yc + Math.sqrt(r * r - dx * dx) - 0.4);
+          else { P.push({ t: 'line', x1: g.cx(col) + Math.sign(dx) * r, y1: yc, x2: xb, y2: yc, stroke: cor, sw: 0.25 * k }); pes.push(yc - 0.4); }
+          xs.push(xb);
+        } else { xs.push(x); pes.push(g.y0 + g.h); }
       }
       const g0 = c.tela != null ? geoDe.get(c.tela) : null;
       if (!xs.length) return { c, x: g0 && !juntas ? g0.xm : (siMin + siMax) / 2, xb: null };
@@ -1523,14 +1532,18 @@ function carimboDaSala(P, Q, ps, meta, modo, esc, alvos, { numero, total, razaoL
   const fisico = [['Gabinetes', fmtNum(tot.gab) + ' un'], ['Cases', fmtNum(tot.cases) + ' un'], ['Peso total', fmtNum(tot.kg, 1) + ' kg'], ['Consumo médio', kw(tot.med)], ['Consumo máximo', kw(tot.max)]];
   const ctrls = Object.entries(ps.controladoras).map(([c, q]) => q + ' × ' + CONTROLADORAS[c].nome).join(' + ');
   const cfg0 = g0 ? g0.cfg : PROJETO_PADRAO;
+  // um valor por painel: iguais viram um só; diferentes ficam lado a lado (como o pitch: 650.000 / 520.000 px)
+  const cada = (f, fmt) => { const v = [...new Set(its.map(it => fmt(f(it.cfg || PROJETO_PADRAO, it))))]; return v.length ? v.join(' / ') : fmt(f(PROJETO_PADRAO)); };
+  const comBkp = its.filter(it => it.cfg && it.cfg.backup);
+  const caboDados = !comBkp.length ? '1 por porta' : comBkp.length === its.length ? '2 por porta' : '2 por porta: ' + comBkp.map(it => it.nome || 'Painel').join(', ');
   const racksTxt = ps.racks.length ? ps.racks.length + ' × ' + (RACKS[ps.racks[0].tipo] || 9) + ' saídas' : '—';
   // com 2+ painéis: o total lado a lado (cada painel leva a dele em cima do desenho)
   const sinal = [[its.length > 1 ? 'Resolução total' : 'Resolução', `${fmtNum(pxW)} × ${fmtNum(pxH)} px`], ['Pixel pitch', pitches.length ? pitches.join(' / ') + ' mm' : pitch ? fmtNum(pitch, 2) + ' mm' : '—'], ['Portas', fmtNum(ps.portas)], ['Dimensão', dimensao], ['Escala', escala]];
   const grupos = modo === 'ac'
     ? [fisico, [['Circuitos', fmtNum(ps.circuitos)], ['Réguas', fmtNum(ps.reguas)], ['Racks', racksTxt], ['Dimensão', dimensao], ['Escala', escala]],
-      [['Modelo', modelos.join(' + ') || '—'], ['Limite por circuito', fmtNum(cfg0.kw_circuito, 1) + ' kW'], ['Limite por régua', fmtNum(cfg0.kw_regua, 1) + ' kW'], ['Réguas por rack', String(cfg0.reguas_rack)], ['Processadora', ps.cfg.processadora || '—']]]
+      [['Modelo', modelos.join(' + ') || '—'], ['Limite por circuito', cada(c => c.kw_circuito, v => fmtNum(v, 1)) + ' kW'], ['Limite por régua', cada(c => c.kw_regua, v => fmtNum(v, 1)) + ' kW'], ['Réguas por rack', cada(c => c.reguas_rack, String)], ['Processadora', ps.cfg.processadora || '—']]]
     : modo === 'sinal'
-      ? [fisico, sinal, [['Modelo', modelos.join(' + ') || '—'], ['Controladora', ctrls || '—'], ['Processadora', ps.cfg.processadora || '—'], ['Limite por porta', g0 ? fmtNum(g0.pl.dados.px_porta) + ' px' : '—'], ['Cabo de dados', cfg0.backup ? '2 por porta' : '1 por porta']]]
+      ? [fisico, sinal, [['Modelo', modelos.join(' + ') || '—'], ['Controladora', ctrls || '—'], ['Processadora', ps.cfg.processadora || '—'], ['Limite por porta', g0 ? cada((c, it) => it.pl.dados.px_porta, fmtNum) + ' px' : '—'], ['Cabo de dados', caboDados]]]
       : [fisico, sinal, [['Modelo', modelos.join(' + ') || '—'], ['Controladora', ctrls || '—'], ['Circuitos', fmtNum(ps.circuitos)], ['Réguas', fmtNum(ps.reguas)], ['Racks', racksTxt]]];
   const tag = ((modelos[0] || '').match(/P\d+(?:[.,]\d+)?/i) || [''])[0].toUpperCase().replace(',', '.');
   // cada campo do carimbo: [rótulo, valor, chave, padrão] — o padrão vem da lista; dá para escrever por cima

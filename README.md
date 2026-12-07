@@ -164,7 +164,9 @@ projeto, local, tipo de projeto, engenheiro(a) responsável, data, escala, OS, c
 - **Resolução com vários painéis**: cada painel leva a dele em cima do desenho ("Central · 6 x 3 m · 2.016 × 1.008 px";
   a letra encolhe um pouco antes de cortar), e o carimbo traz a **Resolução total** — a soma das larguras pela
   altura do mais alto, como se estivessem lado a lado na saída da processadora. Pitch misturado sai com os dois
-  ("3,91 / 2,98 mm"). Com um painel só, o carimbo continua "Resolução" com a dele.
+  ("3,91 / 2,98 mm"). Com um painel só, o carimbo continua "Resolução" com a dele. Os limites também saem de
+  cada painel: "Limite por porta 650.000 / 520.000 px", e "Cabo de dados 2 por porta: Central" quando só uma
+  tela tem redundância.
 - **Cabeamento de Sinal** — cada porta com a sua cor e a etiqueta Novastar (C · P · RV · A · WH) em cada
   gabinete; as portas de cada tela descem até a **controladora** dela (MCTRL660: 4 portas e 2,3 milhões de
   pixels; ou Taurus TB60 / TB1) e as controladoras até a **processadora** da sala (Novastar H2, H5, H9 ou H15,
@@ -181,7 +183,9 @@ projeto, local, tipo de projeto, engenheiro(a) responsável, data, escala, OS, c
   2 por porta), a vermelha do fim da corrente vira **1B, 2B…** (onde entra o cabo reserva: pelo lado contrário,
   assim uma quebra no meio da corrente não apaga nada). Cada controladora ganha a **gêmea de reserva**, o mesmo
   aparelho com as mesmas saídas — painel de 16 portas: 16 cabos no **CVT 1** e 16 no **CVT 1 BKP** (MCTRL660:
-  Sending card 1 BKP…). Na folha de Sinal os cabos da reserva são **vermelhos** e saem da coluna da bolinha 1B; a
+  Sending card 1 BKP…). Na folha de Sinal os cabos da reserva são **vermelhos** e saem da bolinha 1B (corrente que acaba no alto:
+  o cabo desce dela pela beira do gabinete, sem cobrir o caminho azul); no editor de montagem (4 · Processamento)
+  a BKP aparece ao lado da principal, com os cabos vermelhos, e tocar nela escolhe a principal; a
   reserva fica ao lado da principal (dá para arrastar) e segue o tipo e as ligações dela. A lista conta as de
   reserva (sending cards em dobro). No AC, a verde leva
   o número do circuito. A etiqueta fica em cima à esquerda do gabinete e o cabo corre no canto de baixo à direita
@@ -379,4 +383,4 @@ banco de verdade — exclusão vira marcação, para todos os aparelhos ficarem 
 | `js/ui/*.js` | as telas |
 | `js/permissoes.js` | quem pode o quê (módulos, níveis, modelos prontos) — o banco usa a mesma tabela |
 | `supabase-led.sql` | banco, permissões por pessoa (RLS), tempo real e o administrador |
-| `test/` | `node --test` dentro de `led/` — 98 testes (perdas, cabeamento, portas à mão, energia, processamento e projeto técnico, critérios de aceite, Honda 6 × 3,5 m, Syngenta, Borges e Costa, sincronização offline) |
+| `test/` | `node --test` dentro de `led/` — 99 testes (perdas, cabeamento, portas à mão, energia, processamento e projeto técnico, critérios de aceite, Honda 6 × 3,5 m, Syngenta, Borges e Costa, sincronização offline) |

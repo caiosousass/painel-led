@@ -237,12 +237,22 @@ function energiaSvg(its, ps, L) {
 function processamentoSvg(its, ps, L) {
   const u = L.u, out = [];
   const daTela = new Map(its.map(o => [o.it, o]));
-  const yC = u * 9.5, hC = u * 4.6, wC = u * 15, yP = u * 21, hP = u * 6.4, wP = u * 20;
-  const lista = ps.processamento.ctrls;
+  const yC = u * 9.5, hC = u * 4.6, yP = u * 21, hP = u * 6.4, wP = u * 20;
+  // a reserva (CVT 1 BKP…) fica do lado da principal; o cabo dela (vermelho) sai do fim da corrente, a bolinha 1B
+  const bkpDe = new Map((ps.processamento.bkps || []).map(b => [b.de, b]));
+  const lista = ps.processamento.ctrls.flatMap(c => (bkpDe.has(c) ? [c, bkpDe.get(c)] : [c]));
+  // a caixa cabe o nome ("Sending card 1 BKP") e a linha de baixo, para uma não encostar na outra
+  const sub = c => { const C = Cab.CONTROLADORAS[c.tipo]; return C.nome + ' · ' + c.usadas + '/' + C.portas + ' · ' + n2(c.px / 1e6) + ' Mpx'; };
+  const wC = Math.max(u * 15, ...lista.map(c => Math.max(Cab.nomeCtrl(c).length * u * 2.1 * 0.6, sub(c).length * u * 1.45 * 0.56) + u * 2.4));
   const pos = lista.map(c => {
     const sa = c.saidas.map(p => {
       const o = p && daTela.get(ps.telas[p.ti]), pt = o && o.pl.dados.portas[p.n - 1];
-      return pt ? [o.x + (pt.caminho[0][0] + 0.5) * (o.w / o.pl.colunas), -o.base] : null;
+      if (!pt) return null;
+      const cw = o.w / o.pl.colunas;
+      if (!c.bkp) return [o.x + (pt.caminho[0][0] + 0.5) * cw, -o.base];
+      // pela beira do gabinete, sem cobrir o caminho azul; começa na borda da bolinha vermelha
+      const [col, lin] = pt.caminho[pt.caminho.length - 1], ch = o.h / o.pl.linhas, rr = Math.min(cw, ch) * 0.27;
+      return [o.x + (col + 0.5) * cw + Math.min(cw * 0.3, rr * 0.8), -o.base, -(o.base + o.h) + (lin + 0.5) * ch + rr * 0.6];
     }).filter(Boolean);
     return { c, sa, x: sa.length ? (Math.min(...sa.map(q => q[0])) + Math.max(...sa.map(q => q[0]))) / 2 : (L.x0 + L.x1) / 2 };
   }).sort((a, b) => a.x - b.x);
@@ -251,13 +261,15 @@ function processamentoSvg(its, ps, L) {
   if (sobra > 0) pos.forEach(q => { q.x -= sobra; });
   const xP = pos.length ? (pos[0].x + pos[pos.length - 1].x) / 2 : (L.x0 + L.x1) / 2;
   for (const { c, sa, x } of pos) {
-    const C = Cab.CONTROLADORAS[c.tipo], marcada = est.selP && est.selP.tipo === 'ctrl' && est.selP.id === c.id;
-    const passa = c.px > C.px || c.usadas > C.portas;
-    for (const [sx, sy] of sa) out.push(`<line x1="${sx}" y1="${sy}" x2="${x}" y2="${yC}" stroke="${marcada ? '#0ea5e9' : '#93a0c7'}" stroke-width="${u * (marcada ? 0.45 : 0.22)}"/>`);
+    // tocar na reserva escolhe a principal: ela segue o tipo e as saídas dela
+    const idSel = c.bkp && c.de ? c.de.id : c.id;
+    const C = Cab.CONTROLADORAS[c.tipo], marcada = est.selP && est.selP.tipo === 'ctrl' && est.selP.id === idSel;
+    const passa = c.px > C.px || c.usadas > C.portas, cor = c.bkp ? '#f87171' : '#93a0c7';
+    for (const [sx, sy, sTopo] of sa) out.push(`<polyline points="${sTopo != null ? sx + ',' + sTopo + ' ' : ''}${sx},${sy} ${x},${yC}" fill="none" stroke="${marcada ? '#0ea5e9' : cor}" stroke-width="${u * (marcada ? 0.45 : 0.22)}" stroke-linejoin="round"/>`);
     if (!ps.sem_proc) out.push(`<line x1="${x}" y1="${yC + hC}" x2="${xP}" y2="${yP}" stroke="#93a0c7" stroke-width="${u * 0.3}"/>`);
-    out.push(`<g data-ctrl="${esc(c.id)}" style="cursor:pointer"><rect x="${x - wC / 2}" y="${yC}" width="${wC}" height="${hC}" rx="${u * 0.6}" fill="#1f2937" stroke="${marcada ? '#0ea5e9' : passa ? '#dc2626' : '#7c88b0'}" stroke-width="${u * (marcada || passa ? 0.7 : 0.25)}"/>`
+    out.push(`<g data-ctrl="${esc(idSel)}" style="cursor:pointer"><rect x="${x - wC / 2}" y="${yC}" width="${wC}" height="${hC}" rx="${u * 0.6}" fill="${c.bkp ? '#2a1f24' : '#1f2937'}" stroke="${marcada ? '#0ea5e9' : passa ? '#dc2626' : c.bkp ? '#f87171' : '#7c88b0'}" stroke-width="${u * (marcada || passa ? 0.7 : c.bkp ? 0.35 : 0.25)}"/>`
       + `<text x="${x}" y="${yC + hC * 0.48}" font-size="${u * 2.1}" font-weight="700" text-anchor="middle" fill="#ffffff">${esc(Cab.nomeCtrl(c))}</text>`
-      + `<text x="${x}" y="${yC + hC * 0.85}" font-size="${u * 1.45}" text-anchor="middle" fill="${passa ? '#fca5a5' : '#93c5fd'}">${esc(C.nome)} · ${c.usadas}/${C.portas} · ${n2(c.px / 1e6)} Mpx</text></g>`);
+      + `<text x="${x}" y="${yC + hC * 0.85}" font-size="${u * 1.45}" text-anchor="middle" fill="${passa ? '#fca5a5' : '#93c5fd'}">${esc(sub(c))}</text></g>`);
   }
   const marcadaP = est.selP && est.selP.tipo === 'proc';
   if (!ps.sem_proc) out.push(`<g data-proc="1" style="cursor:pointer"><rect x="${xP - wP / 2}" y="${yP}" width="${wP}" height="${hP}" rx="${u * 0.9}" fill="#374151" stroke="${marcadaP ? '#0ea5e9' : '#7c88b0'}" stroke-width="${u * (marcadaP ? 0.7 : 0.3)}"/>`
@@ -354,16 +366,18 @@ function processamentoHtml(ctx, ps, pode) {
         ${c ? `<label class="campo"><span>Saída</span><select data-pp="saida" ${ro}>${opS}</select></label>` : ''}</div>`;
     }
   } else if (sel && sel.tipo === 'ctrl') {
-    const c = lista.find(q => q.id === sel.id);
+    const c = lista.find(q => q.id === sel.id), bk = c && (ps.processamento.bkps || []).find(b => b.de === c);
     if (c) {
       const C = Cab.CONTROLADORAS[c.tipo], pct = Math.round(c.px / C.px * 100), passa = c.px > C.px || c.usadas > C.portas;
       corpo = `<div class="grade g2 m1"><div><b>${Cab.nomeCtrl(c)}</b> <span class="${passa ? 'vermelho' : 'mut2'}">· ${C.nome} · ${c.usadas} de ${C.portas} saídas · ${fmt(c.px)} de ${fmt(C.px)} px (${pct}%)${passa ? ' — passa da capacidade' : ''}</span>
-          <div class="peq mut2">${c.saidas.map((p, i) => p ? `Saída ${i + 1}: ${B.esc(nomeTela(p.ti))}` : null).filter(Boolean).join(' · ') || 'sem porta ainda'}</div></div>
+          <div class="peq mut2">${c.saidas.map((p, i) => p ? `Saída ${i + 1}: ${B.esc(nomeTela(p.ti))}` : null).filter(Boolean).join(' · ') || 'sem porta ainda'}</div>
+          ${bk ? `<div class="peq" style="margin-top:4px;color:#f87171"><b>${B.esc(Cab.nomeCtrl(bk))}</b> · reserva com ${bk.usadas} saída${bk.usadas === 1 ? '' : 's'}: o cabo vermelho sai do fim de cada corrente (1B, 2B…). Ela segue o tipo e as saídas desta.</div>` : ''}</div>
         <label class="campo"><span>Tipo</span><select data-pp="tipo" ${ro}>${Object.entries(Cab.CONTROLADORAS).map(([t, X]) => `<option value="${t}" ${t === c.tipo ? 'selected' : ''}>${X.nome} (${X.portas} saídas)</option>`).join('')}</select></label></div>
         ${pode ? '<button class="btn sm mt-p-tirar" style="margin-top:8px">Tirar a controladora</button>' : ''}`;
     }
   } else if (sel && sel.tipo === 'proc') {
-    corpo = `<p class="peq" style="margin:0 0 6px">${lista.length} controladora${lista.length === 1 ? '' : 's'} ligada${lista.length === 1 ? '' : 's'} na processadora.</p>`;
+    const nB = (ps.processamento.bkps || []).length, n = lista.length + nB;
+    corpo = `<p class="peq" style="margin:0 0 6px">${n} controladora${n === 1 ? '' : 's'} ligada${n === 1 ? '' : 's'} na processadora${nB ? ` (${nB} de reserva)` : ''}.</p>`;
   }
   const voltar = ps.processamento.manual && pode ? '<div style="margin-top:10px"><button class="btn sm mt-p-auto">Voltar ao automático</button></div>' : '';
   return resumo + corpo + `<div style="margin-top:10px">${procIn}</div>` + voltar;
