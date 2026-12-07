@@ -3,6 +3,7 @@
  * Na frente do painel vai o mapa do cabeamento (cada porta com a sua cor e o número no começo dela).
  * Girar: arrastar · mover: botão direito (dois dedos) · zoom: roda (pinça). */
 import { CORES } from './projeto.js';
+import { gabineteEm } from '../cabeamento.js';
 
 let carregando = null;
 function carregarVisor() {
@@ -25,15 +26,23 @@ function texturaCabeamento(pl, nome) {
   cv.width = C * cel; cv.height = L * cel;
   const g = cv.getContext('2d');
   g.fillStyle = '#111'; g.fillRect(0, 0, cv.width, cv.height);
-  pl.dados.portas.forEach((p, i) => {
-    g.fillStyle = CORES[i % CORES.length];
-    p.caminho.forEach(([c, r]) => g.fillRect(c * cel + 1, r * cel + 1, cel - 2, cel - 2));
-  });
+  // cada placa com a cor da porta dela (placas misturadas: a grande pinta as fileiras dela)
+  const cor = new Map();
+  pl.dados.portas.forEach((p, i) => p.caminho.forEach(([c, r]) => cor.set(c + ',' + r, i)));
+  for (let c = 0; c < C; c++) {
+    const placas = (pl.mistura && pl.mistura.colunas[c]) || Array.from({ length: L }, (_, r) => ({ r0: r, k: 1 }));
+    for (const b of placas) {
+      const i = cor.get(c + ',' + (b.r0 + b.k - 1));
+      if (i == null) continue;
+      g.fillStyle = CORES[i % CORES.length];
+      g.fillRect(c * cel + 1, b.r0 * cel + 1, cel - 2, b.k * cel - 2);
+    }
+  }
   // número da porta no primeiro gabinete dela
   g.textAlign = 'center'; g.textBaseline = 'middle';
   pl.dados.portas.forEach(p => {
-    const [c, r] = p.caminho[0];
-    const x = c * cel + cel / 2, y = r * cel + cel / 2, rr = cel * 0.36;
+    const [c, r] = p.caminho[0], b = gabineteEm(pl, c, r);
+    const x = c * cel + cel / 2, y = (b.r0 + b.k / 2) * cel, rr = cel * 0.36;
     g.fillStyle = '#0b0b0b'; g.beginPath(); g.arc(x, y, rr, 0, Math.PI * 2); g.fill();
     g.fillStyle = '#fff'; g.font = `700 ${Math.round(cel * 0.36)}px system-ui,Arial`; g.fillText(String(p.n), x, y + 1);
   });
@@ -51,9 +60,9 @@ export function cenaDaTela(ctx, tela) {
   const { M } = ctx;
   const item = ctx.item(tela.painel);
   if (!item || !item.painel) return { erro: 'Escolha o modelo do painel.' };
-  const pl = M.planoProjeto(tela, item.painel);
+  const pl = M.planoProjeto(tela, item.painel, M.outroModelo(tela, ctx.catIdx()));
   if (!pl) return { erro: 'O 3D precisa da largura × altura (ou colunas × linhas) do painel.' };
-  const est = M.estruturaTela(tela, item.painel);
+  const est = M.estruturaDaTela(tela, ctx.catIdx());
   const pal = tela.palco || {};
   const sobre = !!pal.sobre && +pal.altura_m > 0 && (tela.montagem || 'chao') === 'chao';
   const altPalco = sobre ? +pal.altura_m : 0;
@@ -64,7 +73,7 @@ export function cenaDaTela(ctx, tela) {
   return {
     cena: {
       painel: { w: wM, h: hM, base: sobre ? altPalco : aereo ? 2.5 : 0, x: 0, img: texturaCabeamento(pl, tela.nome || ''),
-        placa: { w: +item.painel.larg_m || 0.5, h: +item.painel.alt_m || 0.5, d: 0.08 }, curva: null, alinha: null },
+        placa: { w: +item.painel.larg_m || 0.5, h: pl.mistura ? pl.altura_m / pl.linhas : +item.painel.alt_m || 0.5, d: 0.08 }, curva: null, alinha: null },
       palco,
       pessoa: { h: 1.75, x: +(wM / 2 + 0.9).toFixed(2), emCima: false },
       apoio: true,

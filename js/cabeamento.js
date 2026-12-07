@@ -149,8 +149,266 @@ export function portasManuais(m, C, L) {
   return out;
 }
 
-/* O plano de UMA tela: t = { colunas, linhas, painel: { px_l, px_a, w_max, px_porta, por_circuito }, cfg } */
+/* ============================================================
+ * Placas misturadas: a mesma tela com dois modelos de placa do mesmo pixel — NT 0,5 × 0,5 com NT 0,5 × 1,
+ * V10 com NT… (pedido do Caio, 07/12/2026: "a resolução do painel é a mesma, porém os modelos de placa são
+ * diferentes"). A grade é a da placa MENOR ("fileira fina"); a maior ocupa k fileiras dela na mesma coluna.
+ * Cada coluna é a sequência das placas de cima para baixo: 'a' = o modelo da tela, 'b' = o 2º modelo
+ * (tela.mistura = { painel: '<2º modelo>', colunas: ['aaaabbb', …] }). A grande vai em qualquer lugar.
+ * ============================================================ */
+
+/* Os dois modelos misturam? Mesma largura e o mesmo pixel (na largura e por metro de altura) e a altura de um
+ * múltipla da do outro. Devolve a fileira fina (u, em m; px_a dela) e quantas fileiras cada um ocupa. */
+export function misturaCompativel(A, B) {
+  if (!A || !B) return null;
+  const la = num(A.larg_m) || 0.5, lb = num(B.larg_m) || 0.5, aa = num(A.alt_m) || 0.5, ab = num(B.alt_m) || 0.5;
+  if (Math.abs(la - lb) > 1e-6 || !(num(A.px_l) > 0) || num(A.px_l) !== num(B.px_l)) return null;
+  const da = num(A.px_a) / aa, db = num(B.px_a) / ab;   // pixels por metro de altura
+  if (!(da > 0) || Math.abs(da - db) > da * 0.005) return null;
+  const u = Math.min(aa, ab), kA = aa / u, kB = ab / u;
+  if (Math.abs(kA - Math.round(kA)) > 1e-6 || Math.abs(kB - Math.round(kB)) > 1e-6 || Math.max(kA, kB) > 8) return null;
+  return { u, kA: Math.round(kA), kB: Math.round(kB), px_a: Math.round(num(A.px_a) / Math.round(kA)) };
+}
+
+/* a coluna enchida com um modelo (de baixo para cima); o que sobra em cima vai com a placa menor */
+export function colunaCheia(L, kA, kB, m = 'a') {
+  const k = m === 'b' ? kB : kA, n = Math.floor(L / k), resto = L - n * k;
+  return blocosDaColuna((m === 'b' ? 'a' : 'b').repeat(resto) + m.repeat(n), kA, kB);
+}
+function blocosDaColuna(s, kA, kB) {
+  let r = 0;
+  return [...s].map(m => { const b = { m, k: m === 'b' ? kB : kA, r0: r }; r += b.k; return b; });
+}
+export const textoDaColuna = bs => bs.map(b => b.m).join('');
+
+/* as placas de cada coluna (de cima para baixo): [{ m, k, r0 }]. Coluna sem desenho, ou que não fecha a altura
+ * (a tela mudou de tamanho), fica com o modelo da tela. */
+export function colunasDaMistura(colunas, C, L, kA, kB) {
+  const out = [];
+  for (let c = 0; c < C; c++) {
+    const s = Array.isArray(colunas) && typeof colunas[c] === 'string' ? colunas[c] : '';
+    const bs = /^[ab]+$/.test(s) ? blocosDaColuna(s, kA, kB) : null;
+    out.push(bs && bs.reduce((a, b) => a + b.k, 0) === L ? bs : colunaCheia(L, kA, kB, 'a'));
+  }
+  return out;
+}
+
+/* Põe uma placa do modelo m na fileira fina r da coluna (o toque do editor). Menor que a tocada: a tocada vira
+ * placas menores; maior: junta as vizinhas — primeiro na altura em que as grandes se empilham a partir do chão,
+ * depois para baixo, depois para cima. Devolve a coluna nova (a mesma, se já era) ou null se não cabe ali. */
+export function pintarPlaca(bs, r, m, kA, kB, L) {
+  const i = bs.findIndex(b => r >= b.r0 && r < b.r0 + b.k);
+  if (i < 0) return null;
+  const alvo = bs[i], kM = m === 'b' ? kB : kA;
+  if (alvo.m === m) return bs;
+  let s;
+  if (kM <= alvo.k) s = textoDaColuna(bs.slice(0, i)) + m.repeat(alvo.k / kM) + textoDaColuna(bs.slice(i + 1));
+  else {
+    const borda = new Set([0, ...bs.map(b => b.r0 + b.k)]);
+    const ok = a => a >= 0 && a + kM <= L && borda.has(a) && borda.has(a + kM);
+    const cands = [];
+    for (let a = r; a > r - kM; a--) if (ok(a)) cands.push(a);
+    const a = cands.find(x => (L - x - kM) % kM === 0) ?? cands[0];
+    if (a == null) return null;
+    s = textoDaColuna(bs.filter(b => b.r0 + b.k <= a)) + m + textoDaColuna(bs.filter(b => b.r0 >= a + kM));
+  }
+  return blocosDaColuna(s, kA, kB);
+}
+
+/* a placa que cobre a fileira fina r da coluna c ({ r0, k, m }); sem mistura, a própria célula */
+export function gabineteEm(pl, c, r) {
+  const col = pl && pl.mistura && pl.mistura.colunas[c];
+  if (col) for (const b of col) if (r >= b.r0 && r < b.r0 + b.k) return b;
+  return { r0: r, k: 1, m: 'a' };
+}
+/* o modelo (dados do painel) de uma placa da tela */
+export const modeloDaPlaca = (pl, b) => (pl && pl.mistura ? (b.m === 'b' ? pl.mistura.modelos.b : pl.mistura.modelos.a) : pl && pl.painel) || {};
+
+/* réguas (juntam circuitos vizinhos até o limite de consumo) e os racks da tela sozinha */
+function reguasERacks(circuitos, cfg) {
+  const limR = Math.max(0.1, num(cfg.kw_regua) || 7.5) * 1000;
+  const maiorCirc = circuitos.reduce((m, c) => Math.max(m, c.w), 0);
+  const porRegua = maiorCirc ? Math.max(1, Math.floor(limR / maiorCirc)) : circuitos.length;
+  const nReguas = circuitos.length ? Math.ceil(circuitos.length / porRegua) : 0;
+  const reguas = [];
+  let c0 = 0;
+  if (nReguas) for (const qtd of dividir(circuitos.length, nReguas)) {
+    const cs = circuitos.slice(c0, c0 + qtd), cels = cs.flatMap(c => c.caminho);
+    const xs = cels.map(([c]) => c), ys = cels.map(([, r]) => r);
+    cs.forEach(c => { c.regua = reguas.length + 1; });
+    reguas.push({
+      n: reguas.length + 1, circuitos: cs.map(c => c.n), w: cs.reduce((s, c) => s + c.w, 0), gabinetes: cels.length,
+      col_ini: Math.min(...xs), col_fim: Math.max(...xs), lin_ini: Math.min(...ys), lin_fim: Math.max(...ys),
+      colunas: Math.max(...xs) - Math.min(...xs) + 1, rack: 0
+    });
+    c0 += qtd;
+  }
+  // racks da tela sozinha (na sala, planoSala reparte as réguas de todas as telas)
+  const porRack = Math.max(1, Math.round(num(cfg.reguas_rack) || 4));
+  const racks = [];
+  let r0 = 0;
+  for (const qtd of dividir(nReguas, Math.ceil(nReguas / porRack))) {
+    if (!qtd) continue;
+    const rs = reguas.slice(r0, r0 + qtd);
+    rs.forEach(r => { r.rack = racks.length + 1; });
+    racks.push({ n: racks.length + 1, tipo: RACKS[cfg.rack] ? cfg.rack : 'rack-9', reguas: rs.map(r => r.n), w: rs.reduce((s, r) => s + r.w, 0) });
+    r0 += qtd;
+  }
+  return { reguas, racks, limR };
+}
+
+/* O plano de uma tela com placas misturadas. t.painel = o da grade fina (px_a e alt_m da fileira fina);
+ * t.mistura = { colunas: [[{ m, k, r0 }]], modelos: { a, b } }. O cabo corre sempre na vertical (as fileiras das
+ * colunas não se alinham); cada placa entra uma vez na corrente e o ponto dela é a fileira fina de BAIXO (a bolinha
+ * e o caminho ficam no canto de baixo, como nas outras). Portas e circuitos cortam só entre placas. */
+function planoTelaMisto(t) {
+  const C = Math.round(num(t.colunas)), L = Math.round(num(t.linhas));
+  if (!(C > 0 && L > 0)) return null;
+  const mx = t.mistura, A = mx.modelos.a || {}, Bm = mx.modelos.b || {}, cols = mx.colunas;
+  const p = t.painel || {};
+  const cfg = configTela(t.cfg);
+  const pxCel = num(p.px_l) * num(p.px_a);
+  const pxPorta = num(cfg.px_porta) || num(p.px_porta) || 650000;
+  const cabe = cabeNaPorta(pxCel, pxPorta, 0, C * L);   // fileiras finas por porta, pelos pixels
+  const cheia = cfg.portas === 'cheia';
+  const serp = cfg.serpentina !== false;
+  const dono = cols.map(col => { const a = []; col.forEach((b, i) => { for (let j = 0; j < b.k; j++) a[b.r0 + j] = i; }); return a; });
+  const placa = ([c, r]) => cols[c][dono[c][r]];
+  const mod = b => (b.m === 'b' ? Bm : A);
+  const pxB = b => b.k * pxCel, wB = b => num(mod(b).w_max);
+  const vistos = new Set();
+  // as placas de uma sequência de células finas, na ordem, cada uma uma vez só na tela inteira
+  const corrente = cels => {
+    const out = [];
+    for (const q of cels) {
+      const b = placa(q), a = [q[0], b.r0 + b.k - 1], k = a[0] + ',' + a[1];
+      if (!vistos.has(k)) { vistos.add(k); out.push(a); }
+    }
+    return out;
+  };
+  const op = escolherSentido('vertical', C, L, cabe);
+  const deBaixo = /^inf/.test(cfg.inicio);
+  const faixas = [];
+  let feito = 0;
+  for (const tam of cheia ? [L] : op.faixas) { faixas.push(deBaixo ? [L - feito - tam, L - feito] : [feito, feito + tam]); feito += tam; }
+
+  let portas = [];
+  const manual = portasManuais(cfg.portas_manual, C, L);
+  if (manual) manual.forEach(cam => portas.push({ caminho: corrente(cam), manual: true }));
+  else for (const fx of faixas) {
+    const pc = percurso(C, L, 'vertical', cfg.inicio, serp, fx);
+    if (cheia) {
+      const tudo = [];
+      for (let li = 0; li < pc.n; li++) tudo.push(...pc.celulas(li, li));
+      let cur = null, px = 0;
+      for (const q of corrente(tudo)) {
+        const pq = pxB(placa(q));
+        if (!cur || px + pq > pxPorta) { cur = []; px = 0; portas.push({ caminho: cur }); }
+        cur.push(q); px += pq;
+      }
+    } else {
+      let li0 = 0;
+      for (const nl of op.blocos) {
+        const cels = [];
+        for (let j = 0; j < nl; j++) cels.push(...pc.celulas(li0 + j, j));
+        portas.push({ linhas: nl, caminho: corrente(cels) });
+        li0 += nl;
+      }
+    }
+  }
+  portas = portas.filter(pt => pt.caminho.length);
+  portas.forEach((pt, i) => {
+    pt.n = i + 1; pt.gabinetes = pt.caminho.length;
+    pt.pixels = pt.caminho.reduce((s, q) => s + pxB(placa(q)), 0);
+    pt.cols = [...new Set(pt.caminho.map(([c]) => c))];
+  });
+
+  // ---- circuitos: cada porta é um circuito, dividido se passar do limite (por consumo e por placas do modelo) ----
+  const limW = Math.max(0.1, num(cfg.kw_circuito) || 3.5) * 1000;
+  const parte = b => {   // quanto do circuito a placa ocupa (no modelo dela: 1 / quantas cabem num circuito)
+    const w = wB(b), pc = num(mod(b).por_circuito), n = Math.min(pc > 0 ? pc : Infinity, w > 0 ? Math.floor(limW / w) : Infinity);
+    return Number.isFinite(n) ? 1 / Math.max(1, n) : 0;
+  };
+  const carga = cam => cam.reduce((s, q) => s + parte(placa(q)), 0);
+  const cabeNum = cam => carga(cam) <= 1 + 1e-9;
+  // Pedaços seguidos, o mínimo de circuitos: com o mesmo número de placas em cada (como numa tela de um modelo
+  // só) quando dá; senão, o consumo mais por igual — 3 NT 0,5 × 1 + 8 NT 0,5 × 0,5 + 3 NT 0,5 × 1 → 3 | 8 | 3.
+  const cortar = cam => {
+    if (cabeNum(cam)) return [cam];
+    const encher = wMax => {   // enche cada circuito até o limite (e até wMax watts)
+      const out = [];
+      let cur = null, s = 0, w = 0;
+      for (const q of cam) {
+        const b = placa(q), x = parte(b), wq = wB(b);
+        if (!cur || s + x > 1 + 1e-9 || w + wq > wMax + 1e-6) { cur = []; s = 0; w = 0; out.push(cur); }
+        cur.push(q); s += x; w += wq;
+      }
+      return out;
+    };
+    const n = encher(Infinity).length;
+    let a = 0;
+    const iguais = dividir(cam.length, n).map(q => cam.slice(a, a += q));
+    if (iguais.every(cabeNum)) return iguais;
+    let lo = Math.max(...cam.map(q => wB(placa(q)))), hi = cam.reduce((s, q) => s + wB(placa(q)), 0);
+    if (encher(lo).length <= n) return encher(lo);
+    for (let i = 0; i < 40 && hi - lo > 0.01; i++) { const mid = (lo + hi) / 2; if (encher(mid).length <= n) hi = mid; else lo = mid; }
+    return encher(hi);
+  };
+  const circuitos = [];
+  for (const pt of portas) {
+    let pedacos;
+    if (cabeNum(pt.caminho)) pedacos = [pt.caminho];
+    else if (!pt.manual && !cheia) {
+      // linhas inteiras: as colunas da porta, na ordem do cabo, juntas até o limite
+      const porCol = [];
+      for (const q of pt.caminho) { const u = porCol[porCol.length - 1]; if (u && u.c === q[0]) u.cam.push(q); else porCol.push({ c: q[0], cam: [q] }); }
+      const maior = Math.max(...porCol.map(x => carga(x.cam)));
+      if (maior <= 1 + 1e-9 && maior > 0) {
+        const por = Math.max(1, Math.floor((1 + 1e-9) / maior));
+        let a = 0;
+        pedacos = dividir(porCol.length, Math.ceil(porCol.length / por)).map(q => porCol.slice(a, a += q).flatMap(x => x.cam));
+      } else pedacos = cortar(pt.caminho);
+    } else pedacos = cortar(pt.caminho);
+    for (const cam of pedacos) circuitos.push({ n: circuitos.length + 1, porta: pt.n, gabinetes: cam.length, w: cam.reduce((s, q) => s + wB(placa(q)), 0), caminho: cam });
+  }
+  const { reguas, racks, limR } = reguasERacks(circuitos, cfg);
+
+  const todas = cols.flatMap(col => col);
+  const nB = todas.filter(b => b.m === 'b').length, nA = todas.length - nB;
+  const soma = k => nA * num(A[k]) + nB * num(Bm[k]);
+  const casesDe = (n, m) => (n && num(m.por_case) ? Math.ceil(n / num(m.por_case)) : 0);
+  const wTotal = todas.reduce((s, b) => s + wB(b), 0);
+  const maiorBloco = cheia || manual ? 0 : Math.max(...op.blocos);
+  const usados = portas.reduce((a, pt) => a + pt.caminho.length, 0);
+  return {
+    colunas: C, linhas: L, gabinetes: todas.length,
+    largura_m: +(C * (num(p.larg_m) || 0.5)).toFixed(3), altura_m: +(L * (num(p.alt_m) || 0.5)).toFixed(3),
+    px_l: num(p.px_l), px_a: num(p.px_a), cfg,
+    mistura: { colunas: cols, modelos: mx.modelos, n_a: nA, n_b: nB },
+    totais: {
+      gabinetes: todas.length, pixels: C * L * pxCel, potencia_max_w: soma('w_max'), potencia_med_w: soma('w_med'),
+      peso_kg: +soma('kg').toFixed(1), cases: casesDe(nA, A) + casesDe(nB, Bm)
+    },
+    dados: {
+      modo: manual ? 'manual' : cheia ? 'cheia' : 'colunas', sentido: manual ? 'manual' : 'vertical', faixas: manual ? 0 : faixas.length,
+      coluna_excede: !manual && !!op.excede && !cheia, manual: !!manual,
+      manual_invalido: !manual && Array.isArray(cfg.portas_manual),
+      sem_porta: todas.length - usados, portas_excedem: portas.filter(pt => pt.pixels > pxPorta).length,
+      linhas_por_porta: maiorBloco, cols_por_porta: cheia ? 0 : maiorBloco,
+      gab_por_porta: Math.max(0, ...portas.map(pt => pt.gabinetes)),
+      px_porta: pxPorta, cabe, portas, cabos: portas.length * (cfg.backup ? 2 : 1)
+    },
+    energia: {
+      w_gab: todas.length ? wTotal / todas.length : 0, w_coluna: Math.max(0, ...cols.map(col => col.reduce((s, b) => s + wB(b), 0))),
+      limite_w: limR, limite_circuito_w: limW, max_gab_circuito: Math.max(0, ...circuitos.map(c => c.gabinetes)), circuitos, reguas, racks, w_total: wTotal
+    }
+  };
+}
+
+/* O plano de UMA tela: t = { colunas, linhas, painel: { px_l, px_a, w_max, px_porta, por_circuito }, cfg }
+ * (com t.mistura: placas misturadas, planoTelaMisto) */
 export function planoTela(t) {
+  if (t && t.mistura && Array.isArray(t.mistura.colunas) && t.mistura.modelos) return planoTelaMisto(t);
   const C = Math.round(num(t.colunas)), L = Math.round(num(t.linhas));
   if (!(C > 0 && L > 0)) return null;
   const p = t.painel || {};
@@ -240,35 +498,8 @@ export function planoTela(t) {
     for (const cam of pedacos) circuitos.push({ n: circuitos.length + 1, porta: b.porta, gabinetes: cam.length, w: cam.length * wGab, caminho: cam });
   }
 
-  // ---- réguas: juntam circuitos vizinhos até o limite de consumo ----
-  const limR = Math.max(0.1, num(cfg.kw_regua) || 7.5) * 1000;
-  const maiorCirc = circuitos.reduce((m, c) => Math.max(m, c.w), 0);
-  const porRegua = maiorCirc ? Math.max(1, Math.floor(limR / maiorCirc)) : circuitos.length;
-  const nReguas = circuitos.length ? Math.ceil(circuitos.length / porRegua) : 0;
-  const reguas = [];
-  let c0 = 0;
-  if (nReguas) for (const qtd of dividir(circuitos.length, nReguas)) {
-    const cs = circuitos.slice(c0, c0 + qtd), cels = cs.flatMap(c => c.caminho);
-    const xs = cels.map(([c]) => c), ys = cels.map(([, r]) => r);
-    cs.forEach(c => { c.regua = reguas.length + 1; });
-    reguas.push({
-      n: reguas.length + 1, circuitos: cs.map(c => c.n), w: cs.reduce((s, c) => s + c.w, 0), gabinetes: cels.length,
-      col_ini: Math.min(...xs), col_fim: Math.max(...xs), lin_ini: Math.min(...ys), lin_fim: Math.max(...ys),
-      colunas: Math.max(...xs) - Math.min(...xs) + 1, rack: 0
-    });
-    c0 += qtd;
-  }
-  // racks da tela sozinha (na sala, planoSala reparte as réguas de todas as telas)
-  const porRack = Math.max(1, Math.round(num(cfg.reguas_rack) || 4));
-  const racks = [];
-  let r0 = 0;
-  for (const qtd of dividir(nReguas, Math.ceil(nReguas / porRack))) {
-    if (!qtd) continue;
-    const rs = reguas.slice(r0, r0 + qtd);
-    rs.forEach(r => { r.rack = racks.length + 1; });
-    racks.push({ n: racks.length + 1, tipo: RACKS[cfg.rack] ? cfg.rack : 'rack-9', reguas: rs.map(r => r.n), w: rs.reduce((s, r) => s + r.w, 0) });
-    r0 += qtd;
-  }
+  // ---- réguas (juntam circuitos vizinhos até o limite de consumo) e racks ----
+  const { reguas, racks, limR } = reguasERacks(circuitos, cfg);
 
   const maiorBloco = cheia || manual ? 0 : Math.max(...op.blocos);
   const usados = portas.reduce((a, pt) => a + pt.caminho.length, 0);
@@ -378,12 +609,15 @@ export function planoSala(telas, sala) {
     const e = t.estimativa || {};
     const gab = pl ? pl.gabinetes : num(e.gabinetes);
     if (!gab) continue;
-    const g = {
+    // placas misturadas: as contas vêm de cada placa (peso, consumo e cases de cada modelo)
+    const g = pl && pl.totais ? Object.assign({}, pl.totais, { largura_m: pl.largura_m, altura_m: pl.altura_m }) : {
       gabinetes: gab, pixels: pl ? gab * pl.px_l * pl.px_a : num(e.pixels),
       potencia_max_w: gab * num(p.w_max), potencia_med_w: gab * num(p.w_med), peso_kg: +(gab * num(p.kg)).toFixed(1),
       cases: num(p.por_case) ? Math.ceil(gab / num(p.por_case)) : 0,
       largura_m: pl ? pl.largura_m : 0, altura_m: pl ? pl.altura_m : 0
     };
+    const mx = pl && pl.mistura;
+    const modelos = mx ? [mx.n_a ? mx.modelos.a.modelo : '', mx.n_b ? mx.modelos.b.modelo : ''].filter(Boolean) : [p.modelo].filter(Boolean);
     let portas, circuitos, reguas;
     if (pl) { portas = pl.dados.portas.length; circuitos = pl.energia.circuitos.length; reguas = pl.energia.reguas.length; }
     else {
@@ -391,7 +625,7 @@ export function planoSala(telas, sala) {
       reguas = g.potencia_max_w ? Math.ceil(g.potencia_max_w / ((num(cfg.kw_regua) || 7.5) * 1000)) : 0;
     }
     if (comH && !CONTROLADORAS[cfg.controladora] && cfg.controladora !== 'nenhuma') cfg.controladora = portas <= 8 ? 'cvt10' : 'cvt4k-s';
-    out.push({ tela: t.tela || t, nome: t.nome || '', painel: p, cfg, pl, g, portas, cabos_dados: portas * (cfg.backup ? 2 : 1), circuitos, reguas, ctrl: controladorasDaTela(cfg, portas, g.pixels) });
+    out.push({ tela: t.tela || t, nome: t.nome || '', painel: p, modelos, cfg, pl, g, portas, cabos_dados: portas * (cfg.backup ? 2 : 1), circuitos, reguas, ctrl: controladorasDaTela(cfg, portas, g.pixels) });
   }
   // ---- energia da sala: réguas (uma régua pode pegar circuitos de mais de uma tela) e racks ----
   // sc.energia (do editor) = { reguas: [{ id, circuitos: ['<tela>:<n>', …], rack: '<id do rack>' }], racks: [{ id, tipo }] }
@@ -667,7 +901,7 @@ export function rotasAteBolinhas(bolas) {
       const altas = bs.filter(b => b.lin < t.linhas - 1);
       if (altas.length > 1) { lados[col < t.colunas / 2 ? 'esq' : 'dir'].push(...bs); continue; }
       for (const b of altas) {
-        const xc = t.cx(col), y = t.cy(b.lin) + dy, x = xc + (r + t.x0 + (col + 1) * t.cw - xc) / 2;
+        const xc = t.cx(col), y = t.cy(b.lin, b.col) + dy, x = xc + (r + t.x0 + (col + 1) * t.cw - xc) / 2;
         rotas.set(b.chave, { x, y, pts: [[xc + dx, y], [x, y]] });
       }
     }
@@ -675,7 +909,7 @@ export function rotasAteBolinhas(bolas) {
       const e = lado === 'esq';
       bs.sort((a, b) => b.lin - a.lin || (e ? a.col - b.col : b.col - a.col) || (a.bk ? 1 : 0) - (b.bk ? 1 : 0));
       bs.forEach((b, j) => {
-        const xc = t.cx(b.col), y = t.cy(b.lin) + dy, x = e ? t.x0 - (j + 1) * t.passo : t.x0 + t.w + (j + 1) * t.passo;
+        const xc = t.cx(b.col), y = t.cy(b.lin, b.col) + dy, x = e ? t.x0 - (j + 1) * t.passo : t.x0 + t.w + (j + 1) * t.passo;
         rotas.set(b.chave, { x, y, pts: [[xc + (e ? -dx : dx), y], [x, y]] });
       });
     }
@@ -697,9 +931,13 @@ function gradeTecnica(P, g, modo, ondeLiga, alvos, ondeRegua) {
   grupos.forEach((gp, i) => gp.caminho.forEach(([c, r]) => cor.set(c + ',' + r, i)));
   const cw = g.w / pl.colunas, ch = g.h / pl.linhas, m = Math.min(cw, ch);
   const sw = Math.max(0.05, m * 0.018);
-  for (let c = 0; c < pl.colunas; c++) for (let r = 0; r < pl.linhas; r++) {
-    const i = cor.get(c + ',' + r);
-    P.push({ t: 'rect', x: g.x0 + c * cw, y: g.y0 + r * ch, w: cw, h: ch, fill: i == null ? '#d1d5db' : CORES_PORTA[i % CORES_PORTA.length], stroke: '#ffffff', sw });
+  // as placas (misturadas: a grande ocupa as fileiras dela; a cor é a da porta/circuito do ponto dela, embaixo)
+  for (let c = 0; c < pl.colunas; c++) {
+    const placas = (pl.mistura && pl.mistura.colunas[c]) || Array.from({ length: pl.linhas }, (_, r) => ({ r0: r, k: 1 }));
+    for (const b of placas) {
+      const i = cor.get(c + ',' + (b.r0 + b.k - 1));
+      P.push({ t: 'rect', x: g.x0 + c * cw, y: g.y0 + b.r0 * ch, w: cw, h: b.k * ch, fill: i == null ? '#d1d5db' : CORES_PORTA[i % CORES_PORTA.length], stroke: '#ffffff', sw });
+    }
   }
   // Com a etiqueta Novastar, as letras ficam em cima à esquerda do gabinete e o cabo (linha, setas e
   // bolinhas) corre no canto de baixo à direita: nada passa por cima das letras. Gabinete pequeno demais
@@ -714,8 +952,9 @@ function gradeTecnica(P, g, modo, ondeLiga, alvos, ondeRegua) {
     for (const p of pl.dados.portas) {
       const lg = (ondeLiga && ondeLiga.get(g.ti + ':' + p.n)) || { c: 1, p: p.n };
       p.caminho.forEach(([c, r], k) => {
-        ['C-' + lg.c, 'P-' + lg.p, 'RV-' + (k + 1), 'A-0°', 'WH-' + pl.px_l + 'x' + pl.px_a]
-          .forEach((t, j) => P.push({ t: 'text', x: g.x0 + c * cw + m * 0.06, y: g.y0 + r * ch + m * (0.14 + j * 0.12), txt: t, size: pt, color: '#1f2937' }));
+        const b = gabineteEm(pl, c, r);   // a etiqueta vai no alto da placa e diz o tamanho dela (WH-168x336 na de 0,5 × 1)
+        ['C-' + lg.c, 'P-' + lg.p, 'RV-' + (k + 1), 'A-0°', 'WH-' + pl.px_l + 'x' + pl.px_a * b.k]
+          .forEach((t, j) => P.push({ t: 'text', x: g.x0 + c * cw + m * 0.06, y: g.y0 + b.r0 * ch + m * (0.14 + j * 0.12), txt: t, size: pt, color: '#1f2937' }));
       });
     }
   }
@@ -725,9 +964,10 @@ function gradeTecnica(P, g, modo, ondeLiga, alvos, ondeRegua) {
     for (const ci of pl.energia.circuitos) {
       const rg = ondeRegua && ondeRegua.get(g.ti + ':' + ci.n), wg = ci.gabinetes ? ci.w / ci.gabinetes : 0;
       ci.caminho.forEach(([c, r], k) => {
-        ['R-' + (rg || '?'), 'CI-' + ci.n, 'G-' + (k + 1), wg ? 'W-' + Math.round(wg) : '']
+        const b = gabineteEm(pl, c, r), wb = pl.mistura ? num(modeloDaPlaca(pl, b).w_max) : wg;
+        ['R-' + (rg || '?'), 'CI-' + ci.n, 'G-' + (k + 1), wb ? 'W-' + Math.round(wb) : '']
           .filter(Boolean)
-          .forEach((t, j) => P.push({ t: 'text', x: g.x0 + c * cw + m * 0.06, y: g.y0 + r * ch + m * (0.14 + j * 0.12), txt: t, size: pt, color: '#1f2937' }));
+          .forEach((t, j) => P.push({ t: 'text', x: g.x0 + c * cw + m * 0.06, y: g.y0 + b.r0 * ch + m * (0.14 + j * 0.12), txt: t, size: pt, color: '#1f2937' }));
       });
     }
   }
@@ -1580,7 +1820,7 @@ function carimboDaSala(P, Q, ps, meta, modo, esc, alvos, { numero, total, razaoL
   const its = ps.telas.filter(it => it.pl), g0 = its[0];
   const tot = ps.telas.reduce((a, it) => ({ gab: a.gab + it.g.gabinetes, cases: a.cases + it.g.cases, kg: a.kg + it.g.peso_kg, med: a.med + it.g.potencia_med_w, max: a.max + it.g.potencia_max_w }), { gab: 0, cases: 0, kg: 0, med: 0, max: 0 });
   const pxW = its.reduce((a, it) => a + it.pl.colunas * it.pl.px_l, 0), pxH = Math.max(0, ...its.map(it => it.pl.linhas * it.pl.px_a));
-  const modelos = [...new Set(ps.telas.map(it => it.painel.modelo).filter(Boolean))];
+  const modelos = [...new Set(ps.telas.flatMap(it => it.modelos || [it.painel.modelo]).filter(Boolean))];
   const pitch = g0 && g0.pl.px_l ? (g0.pl.largura_m / g0.pl.colunas) * 1000 / g0.pl.px_l : 0;
   // pitch de cada modelo da sala (P2.9 com P3.9: os dois)
   const pitches = [...new Set(its.filter(it => it.pl.px_l).map(it => fmtNum((it.pl.largura_m / it.pl.colunas) * 1000 / it.pl.px_l, 2)))];

@@ -827,3 +827,27 @@ test('excluir o evento inteiro: some todas as salas (canceladas também) e os it
   assert.equal(M.exclusaoDoEvento(listas, linhas, 'g', { quem: 'Caio', podeListas: false }).pode, false);
   assert.equal(M.exclusaoDoEvento(listas, linhas, 'nenhum', { admin: true }).pode, false);
 });
+
+test('placas misturadas na lista: cada modelo com os cases, jumpers e chapinhas dele; o resto pela tela inteira', () => {
+  const cat = catalogoInicial();
+  const cols = ['aaaabbb', 'aaaabbb', 'bbbbb', 'bbbbb', 'bbbbb', 'bbbbb', 'a'.repeat(10), 'a'.repeat(10)];
+  const t = { id: 't1', nome: 'Central', painel: 'led-nt', modo: 'medida', largura_m: 4, altura_m: 5, montagem: 'chao', mistura: { painel: 'led-nt-50x100', colunas: cols } };
+  const res = M.calcularSugestoes([t], cat, regrasIniciais(), {});
+  const q = id => (res.itens.get(id) || { qtd: 0 }).qtd;
+  assert.equal(q('led-nt'), 5);           // 28 NT ÷ 8 por case = 4 + 1 de reserva
+  assert.equal(q('led-nt-50x100'), 8);    // 26 NT 0,5 × 1 ÷ 4 por case = 7 + 1
+  assert.deepEqual([q('pc-1m'), q('rj-1m'), q('pc-15'), q('rj-15')], [30, 30, 30, 30]);   // jumper de 1 m nas pequenas, de 1,5 m nas grandes
+  assert.equal(q('chap-nt'), 10 + 20);    // 28 × 0,35 → 10 e 26 × 0,7 → 20
+  assert.equal(q('cunha'), 10);           // 8 colunas da tela inteira × 1,2
+  const o = res.itens.get('led-nt-50x100').origens[0];
+  assert.equal(o.regra, 'r-painel-cases');
+  assert.equal(o.tela_nome, 'Central · Absen NT P2.9 · 0,5×1 m');
+  assert.deepEqual([res.totais.gabinetes, res.totais.cases], [54, 4 + 7]);
+  const tot = M.totaisLista({ telas: [t] }, [], cat);
+  assert.equal(tot.peso_painel_kg, +(28 * 7.8 + 26 * 13.2).toFixed(1));
+  // a tela de NT 0,5 × 1 com 2,5 m: a fileira que sobra em cima vai com a placa pequena (sem arredondar para 3 m)
+  const g = M.geometriaDaTela({ painel: 'led-nt-50x100', modo: 'medida', largura_m: 4, altura_m: 2.5, mistura: { painel: 'led-nt', colunas: [] } }, cat);
+  assert.deepEqual([g.altura_m, g.mistura.n_a, g.mistura.n_b, g.linhas_modelo], [2.5, 16, 8, 2.5]);
+  // em m² não tem desenho: a mistura não vale
+  assert.equal(M.geometriaDaTela({ painel: 'led-nt', modo: 'm2', m2: 10, mistura: { painel: 'led-nt-50x100', colunas: [] } }, cat).mistura, undefined);
+});

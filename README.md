@@ -113,6 +113,19 @@ No **Projeto da sala**, em cima, a sala vista de frente, em escala (zoom − / +
 1. **Painéis** — arraste as telas para o lado para posicionar (fica gravado em metros da esquerda); a ordem da
    esquerda para a direita vale para o desenho do projeto e para a divisão dos racks. Tocar numa tela mostra nome,
    largura, altura e posição; *+ Tela*, *Duplicar* e *Tirar da sala*.
+
+   **Placas misturadas** (07/12/2026): a mesma tela com dois modelos do mesmo pixel — NT 0,5 × 0,5 com NT 0,5 × 1,
+   NT com NT Quina… Em *Placas misturadas* escolha o 2º modelo (só aparecem os da mesma largura e do mesmo pixel) e,
+   com o **pincel** de cada modelo, toque ou passe o dedo nas placas do painel: a grande junta as pequenas de cima ou
+   de baixo (alinhada a partir do chão quando dá), a pequena divide a grande; *Tudo 0,5 × 1 m* enche a tela (a fileira
+   que sobra em cima vai com a pequena: 2,5 m de NT 0,5 × 1 = 2 grandes + 1 pequena por coluna). A grande vai em
+   qualquer lugar. Cada modelo entra na **lista** com os cases e acessórios dele (NT: jumper de 1 m e chapinha 0,35 por
+   placa; NT 0,5 × 1: jumper de 1,5 m e chapinha 0,7), o que não depende do modelo (cunha, mão francesa, réguas, cabos
+   de 20 m…) pela tela inteira; o peso e o consumo somam placa por placa. O **cabo de sinal** corre na vertical (as
+   fileiras das colunas não se alinham), uma vez por placa: no caso do NovaLCT (8 colunas × 5 m: 2 colunas com 4
+   pequenas + 3 grandes, 4 de grandes e 2 de pequenas) saem 4 portas de 14, 10, 10 e 20 placas, **todas com 336 × 1.680
+   px** (EDIDs iguais). Os **circuitos** cortam só entre placas e respeitam os 3 NT 0,5 × 1 por circuito (3 grandes | 8
+   pequenas | 3 grandes). Nas folhas, a placa grande sai inteira, com a etiqueta *WH-168x336* e o consumo dela no AC.
 2. **Sinal** — escolha o padrão do cabo de cada tela pelos desenhos (o canto onde começa e o sentido, como a NovaStar
    mostra), serpentina, "linhas inteiras" ou "enche a porta" e o limite de pixels; ou **desenhe as portas à mão**:
    toque num gabinete e passe pelos outros na ordem do cabo (tocar no meio de uma porta continua dali; num gabinete
@@ -395,4 +408,4 @@ banco de verdade — exclusão vira marcação, para todos os aparelhos ficarem 
 | `js/ui/*.js` | as telas |
 | `js/permissoes.js` | quem pode o quê (módulos, níveis, modelos prontos) — o banco usa a mesma tabela |
 | `supabase-led.sql` | banco, permissões por pessoa (RLS), tempo real e o administrador |
-| `test/` | `node --test` dentro de `led/` — 101 testes (perdas, cabeamento, portas à mão, energia, processamento e projeto técnico, critérios de aceite, Honda 6 × 3,5 m, Syngenta, Borges e Costa, sincronização offline) |
+| `test/` | `node --test` dentro de `led/` — 104 testes (perdas, cabeamento, portas à mão, energia, processamento e projeto técnico, critérios de aceite, Honda 6 × 3,5 m, Syngenta, Borges e Costa, sincronização offline) |

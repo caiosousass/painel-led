@@ -38,7 +38,7 @@ function dadosDaListaMaterial(ctx, lista) {
     grupos[grupos.length - 1].itens.push({ qtd: l.qtd, nome: c ? c.nome : l.item, obs: l.obs || '' });
   }
   const telasTxt = (lista.telas || []).map(t => {
-    const c = cat.get(t.painel), g = c && c.painel ? M.geometria(t, c.painel) : null;
+    const c = cat.get(t.painel), g = M.geometriaDaTela(t, cat);
     return `${t.nome || 'Painel'}: ${c ? c.nome.replace('Case de Led ', '') : '?'}${g && g.gabinetes ? ` — ${g.largura_m ? B.num(g.largura_m) + ' × ' + B.num(g.altura_m) + ' m, ' : ''}${g.gabinetes} gab.` : ''}`;
   }).join(' · ');
   const nItens = linhas.length;

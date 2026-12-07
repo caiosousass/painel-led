@@ -13,7 +13,7 @@ let busca = '';
 function resumoTelas(ctx, l) {
   const { B, M } = ctx, cat = ctx.catIdx();
   const partes = (l.telas || []).map(t => {
-    const c = cat.get(t.painel), g = c && c.painel ? M.geometria(t, c.painel) : null;
+    const c = cat.get(t.painel), g = M.geometriaDaTela(t, cat);
     const modelo = c ? c.nome.replace('Case de Led ', '').replace(/^P[\d.,]+mm\s*/i, '').replace(/^Absen\s*/i, '') : 'sem painel';
     const med = g && g.largura_m ? `${B.num(g.largura_m)} × ${B.num(g.altura_m)} m` : g && g.gabinetes ? `${g.gabinetes} gab` : 'sem medida';
     return `${modelo} ${med}`;
@@ -28,7 +28,7 @@ export function cartaoLista(ctx, l, { soSala } = {}) {
   const hoje = ctx.hoje();
   const cat = ctx.catIdx();
   let gab = 0;
-  for (const t of l.telas || []) { const c = cat.get(t.painel); if (c && c.painel) gab += M.geometria(t, c.painel).gabinetes; }
+  for (const t of l.telas || []) { const g = M.geometriaDaTela(t, cat); if (g) gab += g.gabinetes; }
   // sem evento ainda: o nome vem da sala ou das telas, em vez de "Lista sem nome"
   const telasTxt = resumoTelas(ctx, l);
   const titulo = soSala ? (l.sala || B.nomeLista(l)) : l.evento ? B.nomeLista(l) : (l.sala || (telasTxt && !/sem (medida|painel)/.test(telasTxt.split(' · ')[0]) ? 'Sem nome · ' + telasTxt.split(' · ')[0] : 'Lista sem nome'));

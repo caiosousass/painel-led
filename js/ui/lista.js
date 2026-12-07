@@ -24,8 +24,7 @@ function projetoHtml(ctx, it) {
 /* Palco e estrutura de uma tela no chão: a mesma conta do Calculator (mão francesa, pesos, segunda linha) */
 function estruturaHtml(ctx, t, pode) {
   const { B, M } = ctx;
-  const c = ctx.item(t.painel);
-  const est = c && c.painel ? M.estruturaTela(t, c.painel) : null;
+  const est = M.estruturaDaTela(t, ctx.catIdx());
   const pl = t.palco || {};
   const ro = pode ? '' : 'disabled';
   const v = x => (x == null || x === '' ? '' : String(x).replace('.', ','));
@@ -168,7 +167,8 @@ export function render(ctx, [id]) {
     if (info && info.erro === 'sem_painel') res = '<span class="vermelho">Escolha o painel.</span>';
     else if (b && b.gabinetes) {
       const ajuste = t.modo === 'medida' && (Math.abs(b.largura_m - (+t.largura_m || 0)) > 0.001 || Math.abs(b.altura_m - (+t.altura_m || 0)) > 0.001);
-      res = `${b.colunas ? `<span>${b.colunas} × ${b.linhas} =</span>` : ''}<span><b>${b.gabinetes} gabinetes</b></span>
+      const mxb = b.mistura, nomeM = id => B.esc(((ctx.item(id) || {}).nome || '').replace('Case de Led ', ''));
+      res = `${b.colunas && !mxb ? `<span>${b.colunas} × ${b.linhas} =</span>` : ''}<span><b>${b.gabinetes} gabinetes</b>${mxb ? ` (${mxb.n_a} × ${nomeM(t.painel)} + ${mxb.n_b} × ${nomeM(mxb.painel)})` : ''}</span>
         ${b.largura_m ? `<span class="${ajuste ? 'amarelo' : ''}">${B.num(b.largura_m)} × ${B.num(b.altura_m)} m${ajuste ? ' (ajustado ao gabinete)' : ''}</span>` : ''}
         <span><b>${b.cases} cases</b></span><span>${b.circuitos} circuitos</span><span>${b.portas} portas</span>
         <span>${B.num(b.potencia_max_w / 1000, 1)} kW máx</span><span>${B.num(b.peso_painel_kg, 1)} kg</span>`;
@@ -394,11 +394,11 @@ export function ligar(el, ctx, [id]) {
     box.querySelectorAll('[data-modo]').forEach(b => {
       b.onclick = () => {
         // converte a medida atual para o modo novo, para não perder o que foi digitado
-        const c = ctx.item(t.painel);
-        const g = c && c.painel ? M.geometria(t, c.painel) : null;
+        const g = M.geometriaDaTela(t, ctx.catIdx());
         t.modo = b.dataset.modo;
         if (g && g.gabinetes) {
-          if (t.modo === 'grade' && g.colunas) { t.colunas = g.colunas; t.linhas = g.linhas; }
+          // placas misturadas: as linhas da grade são do modelo da tela (a grade fina é da placa menor)
+          if (t.modo === 'grade' && g.colunas) { t.colunas = g.colunas; t.linhas = g.mistura ? Math.max(1, Math.round(g.linhas_modelo)) : g.linhas; }
           if (t.modo === 'medida' && g.colunas) { t.largura_m = g.largura_m; t.altura_m = g.altura_m; }
           if (t.modo === 'm2') t.m2 = g.m2;
           if (t.modo === 'gabinetes') t.gabinetes = g.gabinetes;
@@ -559,7 +559,7 @@ async function adicionarManual(ctx, lista, item, qtd, perguntarRegra) {
   // aprender: item que nenhuma regra sugeriu pode virar regra
   const cat = ctx.est.catalogo;
   let gab = 0;
-  for (const t of lista.telas || []) { const c = cat.find(x => x.id === t.painel); if (c && c.painel) gab += M.geometria(t, c.painel).gabinetes; }
+  for (const t of lista.telas || []) { const g = M.geometriaDaTela(t, cat); if (g) gab += g.gabinetes; }
   B.toast(`${ctx.nomeItem(item)} entrou à mão.`, {
     acao: 'Virar regra', tempo: 7000, onAcao: async () => {
       const porGab = gab && qtd > 3;

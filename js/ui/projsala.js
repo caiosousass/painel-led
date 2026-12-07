@@ -64,7 +64,8 @@ function telaHtml(ctx, lista, t, i, n, it, pode, leds) {
   let res = '<span class="mut2">Informe painel e medida.</span>';
   if (it && it.pl) {
     const d = it.pl.dados, e = it.pl.energia;
-    res = `<span>${it.pl.colunas} × ${it.pl.linhas} = <b>${it.g.gabinetes} gab</b></span>
+    const mxp = it.pl.mistura;
+    res = `<span>${mxp ? `<b>${it.g.gabinetes} gab</b> (${mxp.n_a} + ${mxp.n_b}, placas misturadas)` : `${it.pl.colunas} × ${it.pl.linhas} = <b>${it.g.gabinetes} gab</b>`}</span>
       <span><b>${pl1(d.portas.length, 'porta', 'portas')}</b> ${d.modo === 'cheia' ? '(enchendo a porta)' : `(${d.sentido === 'horizontal' ? pl1(d.linhas_por_porta, 'fileira', 'fileiras') : pl1(d.linhas_por_porta, 'coluna', 'colunas')} · ${d.sentido})`}</span>
       <span>${pl1(e.circuitos.length, 'circuito', 'circuitos')}</span><span>${pl1(e.reguas.length, 'régua', 'réguas')}</span>
       <span>${it.ctrl.item ? (it.ctrl.qtd > 1 ? it.ctrl.qtd + ' × ' : '') + NOME_CTRL[it.ctrl.item] : 'sem controladora'}</span>
@@ -997,7 +998,7 @@ export function ligar(el, ctx, [id]) {
     const pm = box.querySelector('.para-medida');
     if (pm) pm.onclick = () => {
       const c = ctx.item(t.painel);
-      const g = c && c.painel ? M.geometria(t, c.painel) : null;
+      const g = M.geometriaDaTela(t, ctx.catIdx());
       t.modo = 'medida';
       if (g && g.gabinetes && !t.largura_m) { const lado = Math.ceil(Math.sqrt(g.gabinetes)); t.largura_m = +(lado * (c.painel.larg_m || 0.5)).toFixed(2); t.altura_m = +(Math.ceil(g.gabinetes / lado) * (c.painel.alt_m || 0.5)).toFixed(2); }
       salvar({ telas: lista.telas });

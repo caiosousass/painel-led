@@ -38,7 +38,7 @@ function htmlRomaneio(ctx, lista, { retorno } = {}) {
   const tot = M.totaisLista(lista, linhas, ctx.est.catalogo);
   const telas = (lista.telas || []).map(t => {
     const c = cat.get(t.painel);
-    const g = c && c.painel ? M.geometria(t, c.painel) : null;
+    const g = M.geometriaDaTela(t, cat);
     return `${B.esc(t.nome || 'Painel')}: ${c ? B.esc(c.nome.replace('Case de Led ', '')) : '?'}${g && g.gabinetes ? ` — ${g.largura_m ? B.num(g.largura_m) + ' × ' + B.num(g.altura_m) + ' m, ' : ''}${g.gabinetes} gab.` : ''}`;
   }).join(' · ');
   let grupoAtual = null;

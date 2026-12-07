@@ -618,3 +618,50 @@ test('todo cabo vai até a bolinha dele, sem passar por outra bolinha nem pelas 
     }
   }
 });
+
+test('placas misturadas: NT 0,5 × 0,5 com NT 0,5 × 1 em qualquer lugar — 4 portas de 14/10/10/20 placas com os mesmos pixels', () => {
+  const cat = catalogoInicial(), idx = M.indexar(cat);
+  const NT = idx.get('led-nt').painel, NT2 = idx.get('led-nt-50x100').painel;
+  assert.deepEqual(Cab.misturaCompativel(NT, NT2), { u: 0.5, kA: 1, kB: 2, px_a: 168 });
+  assert.equal(Cab.misturaCompativel(NT, idx.get('led-p39-l1').painel), null);   // outro pixel: não mistura
+  // o caso do NovaLCT do Caio: 2 colunas com 4 pequenas em cima e 3 grandes embaixo, 4 colunas de grandes, 2 de pequenas
+  const cols = ['aaaabbb', 'aaaabbb', 'bbbbb', 'bbbbb', 'bbbbb', 'bbbbb', 'a'.repeat(10), 'a'.repeat(10)];
+  const t = { id: 't1', nome: 'Central', painel: 'led-nt', modo: 'medida', largura_m: 4, altura_m: 5, mistura: { painel: 'led-nt-50x100', colunas: cols } };
+  const g = M.geometriaDaTela(t, idx);
+  assert.deepEqual([g.gabinetes, g.mistura.n_a, g.mistura.n_b, g.colunas, g.linhas], [54, 28, 26, 8, 10]);
+  const pl = M.planoProjeto(t, NT, M.outroModelo(t, idx));
+  assert.deepEqual(pl.dados.portas.map(p => p.gabinetes), [14, 10, 10, 20]);
+  assert.ok(pl.dados.portas.every(p => p.pixels === 2 * 10 * 168 * 168));   // a mesma resolução em cada porta (EDID igual)
+  // cada placa entra uma vez, pelo ponto dela (a fileira fina de baixo): a grande de baixo da 1ª coluna é a [0, 9]
+  assert.deepEqual(pl.dados.portas[0].caminho, [[0, 9], [0, 7], [0, 5], [0, 3], [0, 2], [0, 1], [0, 0], [1, 0], [1, 1], [1, 2], [1, 3], [1, 5], [1, 7], [1, 9]]);
+  // AC: até 3 NT 0,5 × 1 por circuito; a porta misturada vira 3 grandes | 8 pequenas | 3 grandes (o consumo por igual)
+  assert.deepEqual(pl.energia.circuitos.filter(c => c.porta === 1).map(c => c.gabinetes), [3, 8, 3]);
+  assert.equal(pl.energia.w_total, 28 * 124.5 + 26 * 249);
+  // sem o 2º modelo no catálogo, a tela volta a ser de um modelo só (8 × 10 NT)
+  assert.equal(M.geometriaDaTela(t, M.indexar(cat.filter(c => c.id !== 'led-nt-50x100'))).gabinetes, 80);
+  // a placa grande desenhada inteira na folha, com a etiqueta do tamanho dela; no AC, o consumo de cada placa
+  const ps = M.planoSala([t], cat, { folhas: 'separadas' });
+  assert.deepEqual(ps.telas[0].modelos, ['Absen NT P2.9', 'Absen NT P2.9 · 0,5×1 m']);
+  const fs = Cab.folhasTecnicas(ps, { sala: 'Plenária' }, {});
+  const sinal = fs.find(f => f.tipo === 'sinal'), ac = fs.find(f => f.tipo === 'ac');
+  assert.equal(sinal.prims.filter(p => p.t === 'rect' && p.stroke === '#ffffff').length, 54);
+  const tx = f => f.prims.filter(p => p.t === 'text').map(p => p.txt);
+  assert.equal(tx(sinal).filter(s => s === 'WH-168x336').length, 26);
+  assert.equal(tx(sinal).filter(s => s === 'WH-168x168').length, 28);
+  assert.equal(tx(ac).filter(s => s === 'W-249').length, 26);
+  assert.ok(tx(sinal).includes('Absen NT P2.9 + Absen NT P2.9 · 0,5×1 m'));
+});
+
+test('pincel das placas misturadas: a grande junta as pequenas (alinhada a partir do chão), a pequena divide a grande', () => {
+  const col = (s, L) => Cab.colunasDaMistura([s], 1, L, 1, 2)[0], txt = bs => bs && Cab.textoDaColuna(bs);
+  assert.equal(txt(Cab.pintarPlaca(col('aaaaaa', 6), 2, 'b', 1, 2, 6)), 'aabaa');
+  assert.equal(txt(Cab.pintarPlaca(col('aaaaaa', 6), 3, 'b', 1, 2, 6)), 'aabaa');   // na fileira 3, a grande fica 2–3 (pares do chão)
+  assert.equal(txt(Cab.pintarPlaca(col('aaaaa', 5), 0, 'b', 1, 2, 5)), 'baaa');     // sem par do chão: para baixo
+  assert.equal(txt(Cab.pintarPlaca(col('aabaa', 6), 3, 'a', 1, 2, 6)), 'aaaaaa');   // a pequena divide a grande
+  const igual = col('bbb', 6);
+  assert.equal(Cab.pintarPlaca(igual, 0, 'b', 1, 2, 6), igual);                    // já era: nada muda
+  assert.equal(Cab.pintarPlaca(col('abb', 5), 0, 'b', 1, 2, 5), null);              // não cabe (cortaria a grande de baixo)
+  assert.equal(txt(Cab.colunaCheia(5, 1, 2, 'b')), 'abb');                          // tudo grande: a fileira que sobra vai em cima, pequena
+  // coluna que não fecha a altura (a tela mudou de tamanho) volta ao modelo da tela
+  assert.equal(txt(col('bb', 6)), 'aaaaaa');
+});
