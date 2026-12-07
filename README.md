@@ -171,7 +171,12 @@ projeto, local, tipo de projeto, engenheiro(a) responsável, data, escala, OS, c
   desenho**: não entram na lista (quem separa é outro setor). O cabo **USB AB** só vai quando tem **Taurus** (TB1 /
   TB60), 1 por lista — a MCTRL660 já leva o dela no kit.
   As bolinhas levam a **ordem do cabo**: verde onde o cabo entra (1, 2…) e, com **redundância** (Cabo de dados:
-  2 por porta), a vermelha do fim da corrente vira **1B, 2B…** (onde entra o cabo reserva). No AC, a verde leva
+  2 por porta), a vermelha do fim da corrente vira **1B, 2B…** (onde entra o cabo reserva: pelo lado contrário,
+  assim uma quebra no meio da corrente não apaga nada). Cada controladora ganha a **gêmea de reserva**, o mesmo
+  aparelho com as mesmas saídas — painel de 16 portas: 16 cabos no **CVT 1** e 16 no **CVT 1 BKP** (MCTRL660:
+  Sending card 1 BKP…). Na folha de Sinal os cabos da reserva são **vermelhos** e saem da coluna da bolinha 1B; a
+  reserva fica ao lado da principal (dá para arrastar) e segue o tipo e as ligações dela. A lista conta as de
+  reserva (sending cards em dobro). No AC, a verde leva
   o número do circuito. A etiqueta fica em cima à esquerda do gabinete e o cabo corre no canto de baixo à direita
   (nada passa por cima das letras). O que cada letra quer dizer:
   **C** = qual sending card da sala · **P** = a saída dessa sending card onde o cabo liga ·
@@ -367,4 +372,4 @@ banco de verdade — exclusão vira marcação, para todos os aparelhos ficarem 
 | `js/ui/*.js` | as telas |
 | `js/permissoes.js` | quem pode o quê (módulos, níveis, modelos prontos) — o banco usa a mesma tabela |
 | `supabase-led.sql` | banco, permissões por pessoa (RLS), tempo real e o administrador |
-| `test/` | `node --test` dentro de `led/` — 95 testes (perdas, cabeamento, portas à mão, energia, processamento e projeto técnico, critérios de aceite, Honda 6 × 3,5 m, Syngenta, Borges e Costa, sincronização offline) |
+| `test/` | `node --test` dentro de `led/` — 96 testes (perdas, cabeamento, portas à mão, energia, processamento e projeto técnico, critérios de aceite, Honda 6 × 3,5 m, Syngenta, Borges e Costa, sincronização offline) |

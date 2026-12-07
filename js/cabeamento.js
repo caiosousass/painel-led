@@ -42,7 +42,7 @@ export const CONTROLADORAS = {
 /* Como a equipe chama cada aparelho, numerado por família dentro da sala: Sending card 1, 2… (MCTRL660);
  * Taurus 1, 2…; CVT 1, 2…. As saídas de cada um são sempre 1 a 4 (1 a 10 na CVT10…). */
 export const FAMILIA_CTRL = { 'send-660': 'Sending card', 'taurus-tb60': 'Taurus', 'taurus-tb1': 'Taurus', 'cvt10': 'CVT', 'cvt4k-s': 'CVT' };
-export const nomeCtrl = c => (FAMILIA_CTRL[c.tipo] || 'Controladora') + ' ' + (c.nf || c.n);
+export const nomeCtrl = c => (FAMILIA_CTRL[c.tipo] || 'Controladora') + ' ' + (c.nf || c.n) + (c.bkp ? ' BKP' : '');
 /* Cada porta de painel da sala → a sending card e a saída dela: "chave da porta" → { c, p } (p = 1…4) */
 export function saidasDaSala(ps) {
   const m = new Map();
@@ -315,6 +315,7 @@ function alvoTexto(alvos, ps, chave, nome, padrao, x, yb, size, bold, align) {
 /* a chave de lugar de uma controladora na prancha: a automática pela tela e 1ª porta dela (o id muda quando outra
  * tela ganha uma); a que a pessoa montou, pelo id */
 export function chaveCtrl(ps, c) {
+  if (c.bkp && c.de) return chaveCtrl(ps, c.de) + ':bkp';
   const s0 = c.saidas.find(Boolean), t0 = s0 && ps.telas[s0.ti];
   return !c.manual && s0 ? 'ctrl:' + ((t0 && t0.tela && t0.tela.id) || s0.ti) + ':' + s0.n : 'ctrl:' + c.id;
 }
@@ -324,6 +325,8 @@ export function layoutRenomeado(ps, novo, layout) {
   for (const c of ps.processamento.ctrls) if (!c.manual) {
     ren.set(chaveCtrl(ps, c), 'ctrl:' + novo(c.id));
     ren.set('txt:rotulo:' + chaveCtrl(ps, c), 'txt:rotulo:ctrl:' + novo(c.id));
+    ren.set(chaveCtrl(ps, c) + ':bkp', 'ctrl:' + novo(c.id) + ':bkp');
+    ren.set('txt:rotulo:' + chaveCtrl(ps, c) + ':bkp', 'txt:rotulo:ctrl:' + novo(c.id) + ':bkp');
   }
   const out = {};
   for (const [folha, lay] of Object.entries(layout || {})) {
@@ -334,7 +337,10 @@ export function layoutRenomeado(ps, novo, layout) {
 }
 export function textosRenomeados(ps, novo, textos) {
   const ren = new Map();
-  for (const c of ps.processamento.ctrls) if (!c.manual) ren.set('rotulo:' + chaveCtrl(ps, c), 'rotulo:ctrl:' + novo(c.id));
+  for (const c of ps.processamento.ctrls) if (!c.manual) {
+    ren.set('rotulo:' + chaveCtrl(ps, c), 'rotulo:ctrl:' + novo(c.id));
+    ren.set('rotulo:' + chaveCtrl(ps, c) + ':bkp', 'rotulo:ctrl:' + novo(c.id) + ':bkp');
+  }
   const out = {};
   for (const [k, v] of Object.entries(textos || {})) out[ren.get(k) || k] = v;
   return out;
@@ -515,20 +521,31 @@ export function planoSala(telas, sala) {
     c.usadas = ps_.length;
     c.tela = ps_.length ? ps_[0].ti : (out.length ? 0 : null);   // a lista conta a controladora na tela da 1ª porta dela
   });
-  // por tela (é assim que a lista soma as controladoras): quantas de cada tipo
+  // redundância (tela com "2 por porta"): cada controladora ganha a gêmea de reserva — o mesmo aparelho, as
+  // mesmas saídas (16 principais num CVT → 16 reservas no CVT BKP); o cabo dela entra pelo fim da corrente (1B…)
+  const bkps = [];
+  for (const c of ctrls) {
+    const saidas = c.saidas.map(p => (p && out[p.ti] && out[p.ti].cfg.backup ? p : null));
+    const usadas = saidas.filter(Boolean);
+    if (!usadas.length) continue;
+    bkps.push({ id: c.id + ':bkp', tipo: c.tipo, saidas, bkp: true, de: c, n: c.n, nf: c.nf, usadas: usadas.length,
+      px: usadas.reduce((s_, p) => s_ + p.px, 0), tela: c.tela, manual: c.manual });
+  }
+  const todas = ctrls.concat(bkps);
+  // por tela (é assim que a lista soma as controladoras): quantas de cada tipo (as de reserva também)
   out.forEach((it, ti) => {
-    const mine = ctrls.filter(c => c.tela === ti), por = {};
+    const mine = todas.filter(c => c.tela === ti), por = {};
     mine.forEach(c => { por[c.tipo] = (por[c.tipo] || 0) + 1; });
     it.ctrls = por;
     const tipos = Object.keys(por);
     it.ctrl = { item: tipos.length ? tipos[0] : null, qtd: mine.length };
   });
   const ctrl = {};
-  for (const c of ctrls) ctrl[c.tipo] = (ctrl[c.tipo] || 0) + 1;
+  for (const c of todas) ctrl[c.tipo] = (ctrl[c.tipo] || 0) + 1;
   const soma = k => out.reduce((s, it) => s + it[k], 0);
   return {
     cfg: sc, telas: out, racks, reguasSala: vivas, controladoras: ctrl, energia_manual: !!man, sem_proc: semProc,
-    processamento: { ctrls, manual: !!proc, portas: portasSala, soltas },
+    processamento: { ctrls, bkps, manual: !!proc, portas: portasSala, soltas },
     portas: soma('portas'), circuitos: soma('circuitos'), reguas: vivas.length,
     w_total: out.reduce((s, it) => s + it.g.potencia_max_w, 0)
   };
@@ -1191,33 +1208,35 @@ function salaTecnica(P, ps, area, modo, k, alvos = []) {
   }
   if (comSinal) {
     const yBusS = juntas ? yBusAC + 4 * k : yBase + Math.min(7 * k, hBaixo * 0.13);
-    const lista = (ps.processamento && ps.processamento.ctrls) || [];
+    const bkpDe = new Map(((ps.processamento && ps.processamento.bkps) || []).map(b => [b.de, b]));
+    const lista = ((ps.processamento && ps.processamento.ctrls) || []).flatMap(c => (bkpDe.has(c) ? [c, bkpDe.get(c)] : [c]));
     const cW = Math.min(30 * k, Math.max(18 * k, (siMax - siMin) / Math.max(1, lista.length * 1.6)));
+    const yBusB = yBusS + 2.2 * k, vermelho = '#dc2626';   // o barramento da reserva, um pouco abaixo do principal
     const yC = juntas ? yRack : yBase + hBaixo * 0.3;
     // cada controladora: as portas ligadas nela descem até um barramento e dele até a controladora
     const geoDe = new Map(geo.map(g => [g.ti, g])), repetida = new Map();
     const ctrls = lista.map(c => {
-      const xs = [], pes = [];
+      const xs = [], pes = [], bk = !!c.bkp, yb = bk ? yBusB : yBusS, cor = bk ? vermelho : '#111827';
       for (const p of c.saidas) {
         const g = p && geoDe.get(p.ti), pt = g && g.pl.dados.portas[p.n - 1];
         if (!pt) continue;
-        const col = pt.caminho[0][0], cw = g.w / g.pl.colunas, chave = p.ti + ':' + col, q = repetida.get(chave) || 0;
+        const col = pt.caminho[bk ? pt.caminho.length - 1 : 0][0], cw = g.w / g.pl.colunas, chave = p.ti + ':' + col, q = repetida.get(chave) || 0;
         repetida.set(chave, q + 1);
         xs.push((g.cx ? g.cx(col) : g.x0 + (col + 0.5) * cw) - q * Math.min(cw * 0.22, 1.6)); pes.push(g.y0 + g.h);
       }
       const g0 = c.tela != null ? geoDe.get(c.tela) : null;
       if (!xs.length) return { c, x: g0 && !juntas ? g0.xm : (siMin + siMax) / 2, xb: null };
-      xs.forEach((xx, i) => P.push({ t: 'line', x1: xx, y1: pes[i] + 0.4, x2: xx, y2: yBusS, stroke: '#111827', sw: 0.25 * k }));
+      xs.forEach((xx, i) => P.push({ t: 'line', x1: xx, y1: pes[i] + 0.4, x2: xx, y2: yb, stroke: cor, sw: 0.25 * k }));
       const a = Math.min(...xs), b = Math.max(...xs);
-      if (xs.length > 1) P.push({ t: 'line', x1: a, y1: yBusS, x2: b, y2: yBusS, stroke: '#111827', sw: 0.25 * k });
-      return { c, x: (a + b) / 2, xb: (a + b) / 2 };
+      if (xs.length > 1) P.push({ t: 'line', x1: a, y1: yb, x2: b, y2: yb, stroke: cor, sw: 0.25 * k });
+      return { c, x: (a + b) / 2, xb: (a + b) / 2, yb, cor };
     });
     espalhar(ctrls, cW, siMin, siMax);
     for (const c of ctrls) {
       // a controladora automática é reconhecida pela tela e pela 1ª porta dela (o id muda quando outra tela ganha uma)
       c.chave = chaveCtrl(ps, c.c);
       const p = doUsuario(c.chave, c.x, yC, cW, 9 * k);
-      c.x = p.x; c.y = Math.max(yBusS + 3 * k, p.y);
+      c.x = p.x; c.y = Math.max(yBusB + 3 * k, p.y);
     }
     let baixoC = yC;   // onde acabam as controladoras e as legendas delas
     for (const cc of ctrls) {
@@ -1231,10 +1250,11 @@ function salaTecnica(P, ps, area, modo, k, alvos = []) {
         if (!p) continue;
         let j = i;
         while (ct.saidas[j + 1] && ct.saidas[j + 1].ti === p.ti) j++;
-        nomes.push((j > i ? `P${i + 1}–P${j + 1}` : `P${i + 1}`) + ': ' + nomeT(p.ti));
+        const B_ = ct.bkp ? 'B' : '';   // a reserva liga nas bolinhas vermelhas: 1B, 2B…
+        nomes.push((j > i ? `P${i + 1}${B_}–P${j + 1}${B_}` : `P${i + 1}${B_}`) + ': ' + nomeT(p.ti));
         i = j;
       }
-      if (c.xb != null) P.push({ t: 'poly', pts: [[c.xb, yBusS], [c.xb, (yBusS + c.y) / 2], [c.x, (yBusS + c.y) / 2], [c.x, c.y]], stroke: '#111827', sw: 0.3 * k });
+      if (c.xb != null) P.push({ t: 'poly', pts: [[c.xb, c.yb], [c.xb, (c.yb + c.y) / 2], [c.x, (c.yb + c.y) / 2], [c.x, c.y]], stroke: c.cor, sw: 0.3 * k });
       // o aparelho (MCTRL660, Taurus, CVT…) desenhado pela frente real dele
       const d = desenhaControladora(P, ct.tipo, c.x, c.y, cW);
       c.w = d.w; c.h = d.h;
@@ -1245,7 +1265,8 @@ function salaTecnica(P, ps, area, modo, k, alvos = []) {
       if (nomes.length) P.push({ t: 'text', x: c.x, y: c.y + d.h + 6 * k, txt: corta(nomes.join(' · '), cW * 0.95, 4.4 * k), size: 4.4 * k, align: 'center', color: '#475569' });
       baixoC = Math.max(baixoC, c.y + d.h + (nomes.length ? 7 : 4.4) * k);
       const la = Math.max(d.w, cW * 0.95);
-      alvos.push({ tipo: 'ctrl', id: ct.id, chave: c.chave, nome: nomeCtrl(ct) + ' · ' + nome, x: c.x - la / 2, y: c.y, w: la, h: d.h });
+      // a reserva só muda de lugar (o tipo e as ligações são os da principal)
+      alvos.push({ tipo: ct.bkp ? 'ctrlbkp' : 'ctrl', id: ct.bkp ? '' : ct.id, chave: c.chave, nome: nomeCtrl(ct) + ' · ' + nome + (ct.bkp ? ' (reserva: segue a principal)' : ''), x: c.x - la / 2, y: c.y, w: la, h: d.h });
     }
     for (const p of (ps.processamento && ps.processamento.soltas) || []) {
       const g = geoDe.get(p.ti), pt = g && g.pl.dados.portas[p.n - 1];

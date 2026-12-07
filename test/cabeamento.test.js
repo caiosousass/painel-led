@@ -448,3 +448,29 @@ test('folha de título: nome e local compridos encolhem antes da faixa azul e do
     for (const p of f.prims.filter(p => p.t === 'text')) assert.ok(p.x + Cab.larguraTexto(p.txt, p.size, false) < faixa.x, p.txt);
   }
 });
+
+test('redundância: 16 cabos principais num CVT e 16 reservas no CVT BKP, que entram pelo fim da corrente', () => {
+  const cat = catalogoInicial();
+  const T = (ctrl, backup) => ({ id: 'p', nome: 'Painel', painel: 'led-v10', modo: 'medida', largura_m: 16, altura_m: 4, projeto: { controladora: ctrl, backup } });
+  const ps = M.planoSala([T('cvt4k-s', true)], cat, { processadora: 'H9' });
+  assert.equal(ps.portas, 16);
+  assert.deepEqual(ps.controladoras, { 'cvt4k-s': 2 });
+  assert.equal(ps.telas[0].cabos_dados, 32);
+  const [b] = ps.processamento.bkps;
+  assert.equal(b.usadas, 16);
+  assert.equal(Cab.nomeCtrl(b), 'CVT 1 BKP');
+  const sinal = Cab.folhasTecnicas(ps, { sala: 'Plenária' }, { folhas: 'separadas' }).find(f => f.tipo === 'sinal');
+  const textos = sinal.prims.filter(p => p.t === 'text').map(p => p.txt);
+  assert.ok(textos.includes('CVT 1 BKP · 16 portas') && textos.includes('P1B–P16B: Painel'));
+  assert.ok(sinal.alvos.some(a => a.tipo === 'ctrlbkp') && sinal.alvos.filter(a => a.tipo === 'ctrl').length === 1);
+  // o cabo da reserva (vermelho) desce da coluna onde a corrente acaba (a bolinha 1B), não da que ela começa
+  const pt = ps.telas[0].pl.dados.portas[0], cols = ps.telas[0].pl.colunas;
+  assert.notEqual(pt.caminho[0][0], pt.caminho[pt.caminho.length - 1][0]);
+  assert.ok(sinal.prims.some(p => p.t === 'line' && p.stroke === '#dc2626'));
+  assert.ok(cols > 0);
+  // sem redundância: nenhuma reserva; MCTRL660 com redundância: o dobro de sending cards (na lista também)
+  assert.equal(M.planoSala([T('cvt4k-s', false)], cat, { processadora: 'H9' }).processamento.bkps.length, 0);
+  assert.deepEqual(M.planoSala([T('send-660', true)], cat, {}).controladoras, { 'send-660': 8 });
+  const r = M.calcularSugestoes([T('send-660', true)], cat, regrasIniciais(), {});
+  assert.equal((r.itens.get('send-660') || { qtd: 0 }).qtd, 9);   // 4 principais + 4 de reserva + 1 sobressalente da lista
+});
