@@ -797,3 +797,33 @@ test('catálogo: histórico campo a campo e números de patrimônio (catálogo e
   const dup = M.duplicarLista(listas[1], [linhas[0]], { novoId, hoje: '2026-12-05' });
   assert.deepEqual(dup.linhas[0].patrimonios, []);
 });
+
+test('excluir o evento inteiro: some todas as salas (canceladas também) e os itens delas; sala de outra pessoa trava (só admin)', () => {
+  const listas = [
+    { id: 'a', grupo: 'g', sala: 'Plenária', status: 'rascunho', criada_por: 'Caio', ordem_sala: 0 },
+    { id: 'b', grupo: 'g', sala: 'Foyer', status: 'separando', criada_por: 'Caio', ordem_sala: 1 },
+    { id: 'c', grupo: 'g', sala: 'Piscina', status: 'cancelada', criada_por: 'Caio', ordem_sala: 2 },
+    { id: 'x', grupo: 'outro', sala: 'Sala 1', status: 'rascunho', criada_por: 'Caio' },
+    { id: 'y', sala: 'Solta', status: 'rascunho', criada_por: 'Caio' }
+  ];
+  const linhas = [
+    { id: 'l1', lista: 'a', item: 'i1', qtd: 4 }, { id: 'l2', lista: 'a', item: 'i2', qtd: 0 },
+    { id: 'l3', lista: 'b', item: 'i1', qtd: 2, sep_qtd: 1 }, { id: 'l4', lista: 'c', item: 'i1', qtd: 1 },
+    { id: 'l5', lista: 'x', item: 'i1', qtd: 9 }, { id: 'l6', lista: 'y', item: 'i1', qtd: 9 }
+  ];
+  const ex = M.exclusaoDoEvento(listas, linhas, 'g', { quem: 'Caio', podeListas: true });
+  assert.equal(ex.pode, true);
+  assert.deepEqual(ex.salas.map(l => l.id), ['a', 'b', 'c']);
+  assert.deepEqual(ex.linhas.sort(), ['l1', 'l2', 'l3', 'l4']);   // as outras listas ficam intactas
+  assert.equal(ex.itens, 3);   // linha com qtd 0 não conta como item
+  assert.deepEqual(ex.andamento.map(l => l.id), ['b']);   // já começou a separar: vai no aviso
+  // uma sala criada por outra pessoa: só um admin apaga o evento inteiro
+  const outra = listas.map(l => (l.id === 'c' ? Object.assign({}, l, { criada_por: 'Ana' }) : l));
+  const ex2 = M.exclusaoDoEvento(outra, linhas, 'g', { quem: 'Caio', podeListas: true });
+  assert.equal(ex2.pode, false);
+  assert.deepEqual(ex2.travadas.map(l => l.sala), ['Piscina']);
+  assert.equal(M.exclusaoDoEvento(outra, linhas, 'g', { admin: true }).pode, true);
+  // sem permissão de listas não apaga nem o que criou; evento que não existe: nada a apagar
+  assert.equal(M.exclusaoDoEvento(listas, linhas, 'g', { quem: 'Caio', podeListas: false }).pode, false);
+  assert.equal(M.exclusaoDoEvento(listas, linhas, 'nenhum', { admin: true }).pode, false);
+});

@@ -223,6 +223,10 @@ input[type=search]{background:var(--campo);border:1px solid var(--line);border-r
 .ecard .ecab .l1 b::before{content:'EVENTO';font-size:10px;letter-spacing:.12em;color:var(--acc);margin-right:8px;vertical-align:2px}
 .ecard .ecab .l2{font-size:12.5px;color:var(--mut);margin-top:4px;display:flex;gap:10px;flex-wrap:wrap}
 .ecard .ecab:hover b{color:var(--acc)}
+.ecard .ecab .lcard-mais{margin:-6px -2px -6px 0;flex:none}
+.ecard .ecab:focus-visible{outline:2px solid var(--acc);outline-offset:2px;border-radius:10px}
+.evx-salas{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 12px}
+.evx-salas span{border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:13px;background:var(--vidro2)}
 .ecard .lcard{padding:10px 12px}
 .sala-tag{display:inline-block;font-size:10px;letter-spacing:.12em;font-weight:800;color:var(--acc);border:1px solid var(--acc);border-radius:6px;padding:1px 6px;margin-right:8px;vertical-align:3px}
 .sala-h{margin:14px 0 6px;font-weight:800;font-size:14px}

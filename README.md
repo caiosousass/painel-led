@@ -49,6 +49,11 @@ equipe usar junto — e o administrador ver de qualquer lugar — ligue o modo o
      No ⋯: *Mover painéis para outra sala*, *Dividir em salas*. OS, nome e cliente mudam em todas
      as salas; datas e local podem ser diferentes por sala (o app pergunta). Itens "por lista" (ferramentas,
      fita, cinta, rack 5…) vão para **cada sala**, porque cada uma é carregada à parte.
+     **⋯ do evento** (no cabeçalho do evento em Listas e na tela do evento): abrir o evento, projeto inteiro,
+     imprimir / PDF de todas as salas, nova sala e **Excluir o evento** — todas as salas de uma vez (as canceladas
+     também), com os itens e o histórico de separação; a confirmação mostra cada sala que some e avisa das que já
+     separaram, estão no evento ou voltaram. Pode quem pode excluir cada sala (admin, ou quem criou e mexe em
+     listas); sala criada por outra pessoa trava: só um admin apaga o evento inteiro. Perdas e manutenções ficam.
    - **Cartão da lista** (Listas, Início, evento): mostra as telas (painel e medida), cliente e local, um botão
      **Projeto** e o **⋯** com as ações sem precisar entrar na lista — abrir a lista ou o projeto, imprimir,
      exportar o projeto, **fixar no topo**, dividir em salas, duplicar, cancelar e excluir. As fixadas vêm
@@ -387,4 +392,4 @@ banco de verdade — exclusão vira marcação, para todos os aparelhos ficarem 
 | `js/ui/*.js` | as telas |
 | `js/permissoes.js` | quem pode o quê (módulos, níveis, modelos prontos) — o banco usa a mesma tabela |
 | `supabase-led.sql` | banco, permissões por pessoa (RLS), tempo real e o administrador |
-| `test/` | `node --test` dentro de `led/` — 99 testes (perdas, cabeamento, portas à mão, energia, processamento e projeto técnico, critérios de aceite, Honda 6 × 3,5 m, Syngenta, Borges e Costa, sincronização offline) |
+| `test/` | `node --test` dentro de `led/` — 100 testes (perdas, cabeamento, portas à mão, energia, processamento e projeto técnico, critérios de aceite, Honda 6 × 3,5 m, Syngenta, Borges e Costa, sincronização offline) |

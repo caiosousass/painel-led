@@ -1304,6 +1304,20 @@ export function salasDoEvento(listas, grupo) {
     .sort((a, b) => (a.ordem_sala ?? 999) - (b.ordem_sala ?? 999) || String(a.criada_em || '').localeCompare(String(b.criada_em || '')) || String(a.sala || '').localeCompare(String(b.sala || '')));
 }
 
+/* Excluir o evento inteiro (todas as salas de uma vez, as canceladas também): o que some e se quem pede pode.
+ * Pode quem pode excluir cada sala — admin, ou quem criou a sala e mexe em listas; uma sala criada por outra
+ * pessoa trava o evento inteiro (aí só um admin apaga). andamento: as salas que já têm separação, estão no evento
+ * ou voltaram — vão no aviso da confirmação, porque esse histórico some junto. */
+export function exclusaoDoEvento(listas, linhas, grupo, { admin, quem, podeListas } = {}) {
+  const salas = salasDoEvento(listas, grupo);
+  const ids = new Set(salas.map(l => l.id));
+  const lin = (linhas || []).filter(x => ids.has(x.lista));
+  const podeSala = l => !!admin || (!!podeListas && !!quem && l.criada_por === quem);
+  const travadas = salas.filter(l => !podeSala(l));
+  const andamento = salas.filter(l => ['separando', 'separada', 'em_evento', 'retornada'].includes(l.status) || lin.some(x => x.lista === l.id && temSeparacao(x)));
+  return { salas, linhas: lin.map(x => x.id), itens: lin.filter(linhaAtiva).length, pode: salas.length > 0 && !travadas.length, travadas, andamento };
+}
+
 /* Nome dos arquivos exportados, no padrão da equipe: "<tipo> Painel de LED - <OS> - <evento> - <local>"
  * (tipo = Projeto | Lista | Retorno); o que faltar sai do nome. É o nome do evento, nunca o da sala (o PDF do
  * evento já traz todas as salas dentro). Sem os caracteres que o Windows não aceita em nome de arquivo. */

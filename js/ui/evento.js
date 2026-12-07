@@ -38,7 +38,7 @@ export function render(ctx, [grupo]) {
   <button class="voltar" data-ir="listas">${B.ico('back')} Listas</button>
   <div class="cab"><div class="cresce"><h1>${B.esc(l0.evento || 'Evento sem nome')}</h1>
     <div class="sub">${l0.os ? 'OS ' + B.esc(l0.os) + ' · ' : ''}${B.pillStatus(M.statusEvento(salas))} <span class="mut2">· ${quando}${l0.cliente ? ' · ' + B.esc(l0.cliente) : ''}</span></div></div>
-    <div class="acoes"><button class="icon-btn imprimir-todas" title="Imprimir todas as salas">${B.ico('print')}</button></div></div>
+    <div class="acoes"><button class="icon-btn imprimir-todas" title="Imprimir todas as salas">${B.ico('print')}</button><button class="icon-btn menu-evento" title="Mais ações do evento" aria-label="Mais ações do evento">${B.ico('mais')}</button></div></div>
 
   <div class="card"><h2>Salas <span class="conta">${salas.length}</span><span class="dir peq mut2">cada sala separa e carrega à parte</span></h2>
     <div class="lcards">${salas.map(l => cartaoLista(ctx, l, { soSala: true })).join('')}</div>
@@ -77,6 +77,7 @@ export function ligar(el, ctx, [grupo]) {
 
   el.querySelectorAll('.imprimir-todas').forEach(b => { b.onclick = () => imprimirEvento(ctx, vivas()); });
   el.querySelector('.projeto-evento').onclick = e => pdfDoEvento(ctx, grupo, e.currentTarget);
+  el.querySelector('.menu-evento').onclick = () => menuEvento(ctx, grupo);
 
   if (!ctx.pode('listas')) return;
   el.querySelectorAll('[data-ec]').forEach(inp => {
@@ -90,6 +91,63 @@ export function ligar(el, ctx, [grupo]) {
     });
   });
   el.querySelector('.nova-sala').onclick = () => novaSala(ctx, grupo);
+}
+
+/* As ações do evento inteiro (todas as salas). fora: chamado do cartão do evento em Listas — abre também o
+ * evento, e depois de excluir fica onde está. */
+export async function menuEvento(ctx, grupo, { fora } = {}) {
+  const { B, M } = ctx;
+  const salas = M.salasDoEvento(ctx.est.listas, grupo);
+  if (!salas.length) return;
+  const vivas = salas.filter(l => l.status !== 'cancelada');
+  const ex = M.exclusaoDoEvento(ctx.est.listas, ctx.est.linhas, grupo, { admin: ctx.admin(), quem: ctx.quem(), podeListas: ctx.pode('listas') });
+  const n = salas.length, plural = n === 1 ? 'sala' : 'salas';
+  const ops = [];
+  if (fora) ops.push(['abrir', 'Abrir o evento (todas as salas)']);
+  ops.push(['projeto', 'Ver o projeto inteiro (todas as folhas)']);
+  if (vivas.length) ops.push(['imprimir', 'Imprimir todas as salas'], ['pdf', 'PDF de todas as salas (projeto + listas)']);
+  if (ctx.pode('listas')) ops.push(['nova-sala', 'Nova sala neste evento']);
+  if (ex.pode) ops.push(['excluir', `Excluir o evento (${n} ${plural} de uma vez)`]);
+  // quem cria listas mas não pode apagar alguma sala (de outra pessoa) fica sabendo por que a opção não está aí
+  const nota = !ex.pode && ctx.pode('listas') && ex.travadas.length
+    ? `<p class="dica" style="margin:10px 0 0">Excluir o evento inteiro: só um admin — ${ex.travadas.length === 1 ? 'a sala' : 'as salas'} ${ex.travadas.map(l => '<b>' + B.esc(l.sala || 'sem nome') + '</b>').join(', ')} ${ex.travadas.length === 1 ? 'foi criada' : 'foram criadas'} por outra pessoa.</p>` : '';
+  const v = await B.modal({
+    titulo: salas[0].evento || 'Evento sem nome',
+    corpo: `<div class="lista-escolha">${ops.map(([k, t]) => `<button class="escolha" data-v="${k}"><b class="${k === 'excluir' ? 'vermelho' : ''}">${t}</b></button>`).join('')}</div>${nota}`,
+    botoes: [{ txt: 'Fechar', valor: null }],
+    aoAbrir: (el, fechar) => el.querySelectorAll('[data-v]').forEach(b => { b.onclick = () => fechar(b.dataset.v); })
+  });
+  if (v === 'abrir') ctx.ir('evento/' + grupo);
+  if (v === 'projeto') ctx.ir('projevento/' + grupo);
+  if (v === 'imprimir') imprimirEvento(ctx, vivas);
+  if (v === 'pdf') pdfDoEvento(ctx, grupo);
+  if (v === 'nova-sala') novaSala(ctx, grupo);
+  if (v === 'excluir') await excluirEvento(ctx, grupo, { fora });
+}
+
+/* Excluir o evento inteiro: todas as salas (as canceladas também), com os itens e o histórico de separação.
+ * A confirmação mostra cada sala que some e avisa das que já separaram, estão no evento ou voltaram. */
+export async function excluirEvento(ctx, grupo, { fora } = {}) {
+  const { B, M } = ctx;
+  const ex = M.exclusaoDoEvento(ctx.est.listas, ctx.est.linhas, grupo, { admin: ctx.admin(), quem: ctx.quem(), podeListas: ctx.pode('listas') });
+  if (!ex.pode) { B.toast('Só um admin exclui este evento inteiro.', { tipo: 'erro' }); return false; }
+  const l0 = ex.salas[0], nome = l0.evento || 'Evento sem nome', n = ex.salas.length;
+  const nomeSala = l => B.esc(l.sala || 'Sala sem nome') + (l.status === 'cancelada' ? ' <span class="mut2">(cancelada)</span>' : '');
+  const ok = await B.modal({
+    titulo: 'Excluir o evento inteiro?',
+    corpo: `<p class="modal-txt">Some${n === 1 ? '' : 'm'} <b>${n === 1 ? 'a sala' : 'as ' + n + ' salas'}</b> de <b>${B.esc(nome)}</b>${l0.os ? ' (OS ' + B.esc(l0.os) + ')' : ''}, com os itens (${B.num(ex.itens)}) e o histórico de separação. Não dá para desfazer.</p>
+      <div class="evx-salas">${ex.salas.map(l => `<span>${nomeSala(l)}</span>`).join('')}</div>
+      ${ex.andamento.length ? `<p class="modal-txt vermelho"><b>Atenção:</b> ${ex.andamento.map(l => '<b>' + B.esc(l.sala || 'sem nome') + '</b>').join(', ')} já ${ex.andamento.length === 1 ? 'tem' : 'têm'} separação, evento ou retorno registrado — isso some junto.</p>` : ''}
+      <p class="modal-txt"><b>Perdas e manutenções que as salas geraram continuam registradas.</b></p>`,
+    botoes: [{ txt: 'Cancelar', valor: false }, { txt: `Excluir o evento (${n} ${n === 1 ? 'sala' : 'salas'})`, valor: true, cls: 'danger' }]
+  });
+  if (!ok) return false;
+  await ctx.D.excluir('linhas', ex.linhas, { silencioso: true });
+  await ctx.D.excluir('listas', ex.salas.map(l => l.id));
+  await ctx.D.registrar('evento_excluido', `excluiu o evento ${nome} (OS ${l0.os || '—'}) com ${n} sala${n === 1 ? '' : 's'}: ${ex.salas.map(l => l.sala || 'sem nome').join(', ')}`, null);
+  B.toast(`Evento excluído (${n} sala${n === 1 ? '' : 's'}).`);
+  if (fora) ctx.atualizar(); else ctx.ir('listas');
+  return true;
 }
 
 /* Barra das salas, no topo da lista e do projeto de cada sala: ver as salas do evento, trocar de sala e pôr

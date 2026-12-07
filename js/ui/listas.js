@@ -4,6 +4,7 @@
 import { lerXlsx, abasDoPdf, interpretarOS, processamentoDaOS } from '../os.js';
 import { textoDoPdf } from '../pdf.js';
 import { recalcularLista, menuLista } from './lista.js';
+import { menuEvento } from './evento.js';
 
 let filtro = 'abertas';
 let busca = '';
@@ -58,7 +59,12 @@ export function ligarCartoes(el, ctx) {
   // ⋯: as ações da lista sem precisar entrar nela (excluir, duplicar, imprimir…)
   el.querySelectorAll('[data-mais]').forEach(b => { b.onclick = e => { e.stopPropagation(); const l = ctx.lista(b.dataset.mais); if (l) menuLista(ctx, l, { fora: true }); }; });
   el.querySelectorAll('[data-proj]').forEach(b => { b.onclick = e => { e.stopPropagation(); ctx.ir('projeto/' + b.dataset.proj); }; });
-  el.querySelectorAll('[data-evento]').forEach(b => { b.onclick = () => ctx.ir('evento/' + b.dataset.evento); });
+  // o cabeçalho do evento abre o evento; o ⋯ dele, as ações do evento inteiro (imprimir, PDF, excluir de uma vez)
+  el.querySelectorAll('[data-evento]').forEach(b => {
+    b.onclick = e => { if (e.target.closest('button')) return; ctx.ir('evento/' + b.dataset.evento); };
+    b.onkeydown = e => { if ((e.key === 'Enter' || e.key === ' ') && e.target === b) { e.preventDefault(); ctx.ir('evento/' + b.dataset.evento); } };
+  });
+  el.querySelectorAll('[data-mais-evento]').forEach(b => { b.onclick = e => { e.stopPropagation(); menuEvento(ctx, b.dataset.maisEvento, { fora: true }); }; });
 }
 
 /* Evento com várias salas na lista de Listas: um cabeçalho (abre o evento) e as salas embaixo */
@@ -69,8 +75,8 @@ export function cartaoEvento(ctx, salas) {
   const idas = vivas.map(l => l.ida).filter(Boolean).sort(), voltas = vivas.map(l => l.volta).filter(Boolean).sort();
   const quando = idas.length ? `${B.dataSemana(idas[0])}${voltas.length ? ' → ' + B.dataSemana(voltas[voltas.length - 1]) : ''}` : 'sem data';
   return `<div class="ecard">
-    <button class="ecab" data-evento="${B.esc(l0.grupo)}"><div class="l1"><b>${B.esc(l0.evento || 'Evento sem nome')}</b>${B.pillStatus(M.statusEvento(salas))}</div>
-      <div class="l2"><span>${l0.os ? 'OS ' + B.esc(l0.os) : 'sem OS'}</span><span>${quando}</span><span>${salas.length} sala${salas.length === 1 ? '' : 's'}</span></div></button>
+    <div class="ecab" data-evento="${B.esc(l0.grupo)}" role="button" tabindex="0"><div class="l1"><b>${B.esc(l0.evento || 'Evento sem nome')}</b>${B.pillStatus(M.statusEvento(salas))}<button class="icon-btn sm lcard-mais" data-mais-evento="${B.esc(l0.grupo)}" title="Mais ações do evento" aria-label="Mais ações do evento">${B.ico('mais')}</button></div>
+      <div class="l2"><span>${l0.os ? 'OS ' + B.esc(l0.os) : 'sem OS'}</span><span>${quando}</span><span>${salas.length} sala${salas.length === 1 ? '' : 's'}</span></div></div>
     <div class="lcards">${salas.map(l => cartaoLista(ctx, l, { soSala: true })).join('')}</div>
   </div>`;
 }
