@@ -350,7 +350,8 @@ function nomeSala(sala) {
 const RELEVANTES =/processador|novastar|sending|taurus|cvt|fibra|rack.*(painel|energia)|conversor|switcher|vx\d|h\d\b|h series|nova ?star/i;
 
 /* Processadora série H na OS ("Processador Novastar H9", "H15"…): a tela não leva sending card — o sinal vai da H
- * pela fibra até um CVT (o que a OS disser: CVT10 ou CVT4K-S; sem dizer, CVT4K-S). Sem H: null (fica como está). */
+ * pela fibra até um CVT (o que a OS disser: CVT10 ou CVT4K-S; sem dizer, o automático: CVT10 até 8 cabos, CVT4K-S
+ * acima). Sem H: null (fica como está). */
 export function processamentoDaOS(outros) {
   let processadora = null, controladora = null;
   for (const o of outros || []) {
@@ -361,7 +362,7 @@ export function processamentoDaOS(outros) {
     const m = ehProc && /(^|[^a-z0-9])h\s?-?(15|2|5|9)(?![0-9])/i.exec(t);
     if (m && !processadora) processadora = 'H' + m[2];
   }
-  return processadora ? { processadora, controladora: controladora || 'cvt4k-s' } : null;
+  return processadora ? { processadora, controladora } : null;
 }
 
 export function interpretarOS(abas, catalogo, opts = {}) {

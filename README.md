@@ -156,17 +156,20 @@ projeto, local, tipo de projeto, engenheiro(a) responsável, data, escala, OS, c
   nos racks). O rack é o do padrão da Projetech: caixa escura, painel cinza, tomadas Steck com disjuntor e LED,
   pés. **Rack de 9 saídas é balanceado na vertical** (cada fileira é uma fase): as réguas descem pela coluna —
   tomada de cima, do meio, de baixo — e só depois passam para a coluna seguinte, a partir do lado de onde vem a
-  maioria; a régua mais de fora vai na tomada mais de baixo. Nos outros racks: quem vem da esquerda entra pela
+  maioria; a régua mais de fora vai na tomada mais de baixo. **Rack de 12 é balanceado na horizontal**, uma fase
+  em cada tomada — R, S, T, R / S, T, R, S / T, R, S, T: as réguas ocupam as tomadas nessa ordem (a fileira de
+  cima inteira, depois a do meio), então 3 réguas seguidas ficam em 3 fases. Na fileira de cima o cabo desce por
+  cima da tomada; nas de baixo, pelo vão à esquerda dela (na 1ª coluna, por fora do rack). No rack de 5: quem vem da esquerda entra pela
   coluna da esquerda, da direita pela da direita, e de cima pelo meio. Os cabos nunca se cruzam.
 - **Cabeamento de Sinal** — cada porta com a sua cor e a etiqueta Novastar (C · P · RV · A · WH) em cada
   gabinete; as portas de cada tela descem até a **controladora** dela (MCTRL660: 4 portas e 2,3 milhões de
   pixels; ou Taurus TB60 / TB1) e as controladoras até a **processadora** da sala (Novastar H2, H5, H9 ou H15,
   escolhida em *Energia e processamento da sala*). Com a série H, a tela pode usar um **extensor de fibra** no
   lugar da controladora: **CVT10** (10 portas) ou **CVT4K-S** (16 portas) — o cabo até a H sai preto e mais
-  grosso, escrito "fibra". Com uma H na sala, a controladora **automática** da tela é o CVT4K-S (a H não usa
+  grosso, escrito "fibra". Com uma H na sala, a controladora **automática** da tela é o CVT — **CVT10 até 8 cabos, CVT4K-S acima** (a H não usa
   sending card; MCTRL660 só escolhendo à mão). **Importar a OS** lê a processadora: "Processador Novastar H9" (ou
   H2/H5/H15) vira a processadora da sala dela e as telas vão pelo CVT que a OS disser (CVT10 / CVT4K-S; sem dizer,
-  CVT4K-S) — a janela de importar avisa. Cada aparelho é desenhado pela frente real dele (MCTRL660, TB60, TB1, CVT10, CVT4K-S
+  o automático) — a janela de importar avisa. Cada aparelho é desenhado pela frente real dele (MCTRL660, TB60, TB1, CVT10, CVT4K-S
   e a frente da série H, na altura de cada modelo e da largura da controladora/CVT — todos de rack 19"; a H15, alta, ganha mais espaço embaixo das telas), no mesmo traço do rack. A **processadora e os CVTs ficam só no
   desenho**: não entram na lista (quem separa é outro setor). O cabo **USB AB** só vai quando tem **Taurus** (TB1 /
   TB60), 1 por lista — a MCTRL660 já leva o dela no kit.
@@ -372,4 +375,4 @@ banco de verdade — exclusão vira marcação, para todos os aparelhos ficarem 
 | `js/ui/*.js` | as telas |
 | `js/permissoes.js` | quem pode o quê (módulos, níveis, modelos prontos) — o banco usa a mesma tabela |
 | `supabase-led.sql` | banco, permissões por pessoa (RLS), tempo real e o administrador |
-| `test/` | `node --test` dentro de `led/` — 96 testes (perdas, cabeamento, portas à mão, energia, processamento e projeto técnico, critérios de aceite, Honda 6 × 3,5 m, Syngenta, Borges e Costa, sincronização offline) |
+| `test/` | `node --test` dentro de `led/` — 97 testes (perdas, cabeamento, portas à mão, energia, processamento e projeto técnico, critérios de aceite, Honda 6 × 3,5 m, Syngenta, Borges e Costa, sincronização offline) |

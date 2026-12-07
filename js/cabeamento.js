@@ -368,12 +368,12 @@ export function planoSala(telas, sala) {
   const semProc = sc.processadora === SEM_PROCESSADORA;
   if (semProc) sc.processadora = '';
   const out = [];
-  // com processadora série H na sala, a controladora automática é o CVT4K-S (a H manda pela fibra; sem sending card)
+  // com processadora série H na sala, a controladora automática é o CVT (a H manda pela fibra; sem sending card):
+  // CVT10 até 8 cabos, CVT4K-S acima (regra da equipe, 06/12/2026)
   const comH = !!modeloProcessadora(sc.processadora);
   for (const t of telas || []) {
     const p = t.painel || {};
     const cfg = configTela(t.cfg);
-    if (comH && !CONTROLADORAS[cfg.controladora] && cfg.controladora !== 'nenhuma') cfg.controladora = 'cvt4k-s';
     const pl = planoTela(t);
     const e = t.estimativa || {};
     const gab = pl ? pl.gabinetes : num(e.gabinetes);
@@ -390,6 +390,7 @@ export function planoSala(telas, sala) {
       portas = num(e.portas); circuitos = num(e.circuitos);
       reguas = g.potencia_max_w ? Math.ceil(g.potencia_max_w / ((num(cfg.kw_regua) || 7.5) * 1000)) : 0;
     }
+    if (comH && !CONTROLADORAS[cfg.controladora] && cfg.controladora !== 'nenhuma') cfg.controladora = portas <= 8 ? 'cvt10' : 'cvt4k-s';
     out.push({ tela: t.tela || t, nome: t.nome || '', painel: p, cfg, pl, g, portas, cabos_dados: portas * (cfg.backup ? 2 : 1), circuitos, reguas, ctrl: controladorasDaTela(cfg, portas, g.pixels) });
   }
   // ---- energia da sala: réguas (uma régua pode pegar circuitos de mais de uma tela) e racks ----
@@ -821,6 +822,59 @@ export function tomadasVerticais(rs, socks, xr, w, yTip, yRk, k) {
   return out;
 }
 
+/* Rack de 12 saídas: as fases andam na HORIZONTAL, uma em cada tomada — R, S, T, R / S, T, R, S / T, R, S, T
+ * (regra da equipe, 06/12/2026). As réguas ocupam as tomadas nessa ordem (a fileira de cima inteira, depois a
+ * do meio…), então 3 réguas seguidas caem sempre em 3 fases diferentes. Fileira de cima: o cabo desce por cima
+ * da tomada. Fileiras de baixo: desce pelo vão à esquerda da tomada (na 1ª coluna, por fora do rack) e entra
+ * pelo lado; no mesmo vão, quem vai mais fundo passa mais por fora. Quem sai mais à esquerda pega a tomada mais à
+ * esquerda e quem anda mais faz a curva mais alto — assim os cabos não se cruzam.
+ * Devolve [{ r, s, lado: 'horiz', pts }]. */
+export const FASES = ['R', 'S', 'T'];
+export function faseDaTomada(nS, s) {
+  if (nS === 12) return FASES[(s.row * s.cols + s.col) % 3];
+  if (nS === 9) return FASES[s.row % 3];
+  return null;
+}
+export function tomadasHorizontais(rs, socks, xr, w, yTip, yRk, k) {
+  const ordem = socks.slice().sort((a, b) => a.row - b.row || a.col - b.col);
+  const n = Math.min(rs.length, ordem.length);
+  const alvo = ordem.slice(0, n);
+  const vao = Math.min(1.3 * k, w * 0.05), esqF = xr - w / 2;
+  // por onde cada cabo entra: a tomada de cima pelo x dela; as de baixo pelo vão da esquerda (mais fundo = mais por fora)
+  const porVao = new Map();
+  for (const t of alvo) if (t.row > 0) { const q = porVao.get(t.col) || []; q.push(t); porVao.set(t.col, q); }
+  const entra = new Map();
+  for (const t of alvo) if (t.row === 0) entra.set(t, t.x);
+  for (const [col, ts] of porVao) {
+    ts.sort((a, b) => b.row - a.row);   // a mais funda primeiro (mais por fora)
+    let fa, fb;
+    if (col === 0) { fb = esqF - vao * 0.4; fa = fb - vao * ts.length; }
+    else {
+      const ant = socks.find(q => q.row === ts[0].row && q.col === col - 1);
+      fa = ant ? ant.x + 1.24 * ant.m : ts[0].x - ts[0].m; fb = ts[0].x - ts[0].m / 2;
+    }
+    ts.forEach((t, i) => entra.set(t, fa + (fb - fa) * (i + 1) / (ts.length + 1)));
+  }
+  const regs = rs.slice().sort((a, b) => a.xm - b.xm).slice(0, n);
+  const tgs = alvo.slice().sort((a, b) => entra.get(a) - entra.get(b));
+  const pares = regs.map((r, i) => ({ r, s: tgs[i], ex: entra.get(tgs[i]) }));
+  // níveis: os que andam para a direita — o que sai mais à esquerda passa mais baixo; para a esquerda, espelhado
+  const dir = pares.filter(p => p.ex > p.r.xm + 1e-6).sort((a, b) => a.r.xm - b.r.xm);
+  const esq = pares.filter(p => p.ex < p.r.xm - 1e-6).sort((a, b) => b.r.xm - a.r.xm);
+  // (os dois lados em níveis diferentes: duas curvas na mesma altura pareceriam um cabo só)
+  const niveis = Math.max(dir.length + esq.length, 1);
+  const passo = Math.min(2 * k, (yRk - yTip) / (niveis + 2));
+  dir.forEach((p, i) => { p.y = yRk - passo * (1 + i); });
+  esq.forEach((p, i) => { p.y = yRk - passo * (1 + dir.length + i); });
+  return pares.map(({ r, s: t, ex, y }) => {
+    const m2 = t.m / 2, yL = y != null ? y : (yTip + yRk) / 2;
+    const p = t.row === 0
+      ? (Math.abs(ex - r.xm) < 1e-6 ? [[r.xm, yTip], [r.xm, t.y - m2]] : [[r.xm, yTip], [r.xm, yL], [ex, yL], [ex, t.y - m2]])
+      : (Math.abs(ex - r.xm) < 1e-6 ? [[r.xm, yTip], [ex, t.y], [t.x - m2, t.y]] : [[r.xm, yTip], [r.xm, yL], [ex, yL], [ex, t.y], [t.x - m2, t.y]]);
+    return { r, s: t, lado: 'horiz', pts: p };
+  });
+}
+
 /* ---------------- os aparelhos Novastar, desenhados pela frente real de cada um ----------------
  * Mesmo traço do rack: chapas escuras, portas claras, nome do modelo na frente. Cada função desenha com o
  * topo em y, centrada em cx, na largura w, e devolve { w, h } do que desenhou. */
@@ -1185,7 +1239,9 @@ function salaTecnica(P, ps, area, modo, k, alvos = []) {
       const socks = rackTecnico(P, rk.x, yRk, w, rackH, rk.tipo, textoDe(ps, 'rotulo:' + chave, padR), k, 'txt:rotulo:' + chave);
       alvoTexto(alvos, ps, 'rotulo:' + chave, 'Nome do rack', padR, rk.x, yRk + rackH * 1.14 + 3.6 * k, 6.5 * k, false, 'center');
       // rack de 9: balanceado na vertical — as réguas descem pela coluna (uma em cada fase)
-      const lig = nS === 9 ? tomadasVerticais(rk.rs, socks, rk.x, w, yTip, yRk, k) : tomadasDoRack(rk.rs, socks, rk.x, w);
+      // rack de 12: as fases andam na horizontal (R S T R…) — as réguas vão na ordem das tomadas
+      const lig = nS === 9 ? tomadasVerticais(rk.rs, socks, rk.x, w, yTip, yRk, k)
+        : nS === 12 ? tomadasHorizontais(rk.rs, socks, rk.x, w, yTip, yRk, k) : tomadasDoRack(rk.rs, socks, rk.x, w);
       // quem desce por cima: um nível de passagem para cada um, sem cruzar (o que vai mais longe passa mais alto)
       const dir = lig.filter(l => l.lado === 'cima' && l.s.x > l.r.xm + 0.3).sort((a, b) => a.r.xm - b.r.xm);
       const esq = lig.filter(l => l.lado === 'cima' && l.s.x < l.r.xm - 0.3).sort((a, b) => b.r.xm - a.r.xm);

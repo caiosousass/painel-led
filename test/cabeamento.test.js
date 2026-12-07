@@ -157,8 +157,8 @@ test('processamento: portas nas controladoras (automático enche saídas e pixel
 test('série H: CVT10 / CVT4K-S como extensor de fibra, processadora H desenhada pelo modelo', () => {
   const cat = catalogoInicial();
   const T = (id, l, a, ctrl) => ({ id, nome: id, painel: 'led-v10', modo: 'medida', largura_m: l, altura_m: a, projeto: { controladora: ctrl } });
-  // Central 10 x 4 m = 8 portas: cabe num CVT4K-S (16) ou num CVT10 (10); com MCTRL660 seriam 2; com H na sala o automático é o CVT4K-S (sem sending card)
-  for (const [ctrl, tipo] of [['cvt4k-s', 'cvt4k-s'], ['cvt10', 'cvt10'], ['auto', 'cvt4k-s'], ['send-660', 'send-660']]) {
+  // Central 10 x 4 m = 8 portas: cabe num CVT4K-S (16) ou num CVT10 (10); com MCTRL660 seriam 2; com H na sala o automático é o CVT10 (até 8 cabos; sem sending card)
+  for (const [ctrl, tipo] of [['cvt4k-s', 'cvt4k-s'], ['cvt10', 'cvt10'], ['auto', 'cvt10'], ['send-660', 'send-660']]) {
     const ps = M.planoSala([T('c', 10, 4, ctrl)], cat, { processadora: 'H9' });
     assert.deepEqual(Object.keys(ps.controladoras), [tipo]);
     assert.equal(ps.controladoras[tipo], tipo === 'send-660' ? 2 : 1);
@@ -245,7 +245,7 @@ test('prancha editável: porta solta, textos por cima e tela arrastada', () => {
   // porta 2 desligada de propósito: não vai para a automática e aparece "solta"
   const ps = M.planoSala(telas, cat, { processadora: 'H9', processamento: { ctrls: [{ id: 'k1', tipo: 'cvt10' }], ligacoes: { 'c:1': { ctrl: 'k1', saida: 1 }, 'c:2': { solta: true } } } });
   assert.deepEqual(ps.processamento.soltas.map(p => p.chave), ['c:2']);
-  assert.deepEqual(ps.processamento.ctrls.map(c => c.tipo + ':' + c.saidas.filter(Boolean).map(p => p.n).join('')), ['cvt10:1', 'cvt4k-s:34']);
+  assert.deepEqual(ps.processamento.ctrls.map(c => c.tipo + ':' + c.saidas.filter(Boolean).map(p => p.n).join('')), ['cvt10:1', 'cvt10:34']);
   const sinal = Cab.folhasTecnicas(ps, { sala: 'Plenária', cliente: 'Syngenta' }, { folhas: 'separadas' }).find(f => f.tipo === 'sinal');
   assert.ok(sinal.prims.some(p => p.t === 'text' && p.txt === 'solta'));
   // textos: o padrão vem da lista; o escrito por cima vale (vazio volta ao padrão)
@@ -430,13 +430,17 @@ test('processadora H15 da largura do CVT (as duas são de rack 19")', () => {
 
 test('OS com processadora H: lê o modelo e o CVT; sem H, nada muda', async () => {
   const { processamentoDaOS } = await import('../js/os.js');
-  assert.deepEqual(processamentoDaOS([{ texto: 'Processador de vídeo Novastar H9' }]), { processadora: 'H9', controladora: 'cvt4k-s' });
+  assert.deepEqual(processamentoDaOS([{ texto: 'Processador de vídeo Novastar H9' }]), { processadora: 'H9', controladora: null });
   assert.deepEqual(processamentoDaOS([{ texto: 'H15' }, { texto: 'Conversor de fibra CVT10' }]), { processadora: 'H15', controladora: 'cvt10' });
   assert.equal(processamentoDaOS([{ texto: 'Sending card MCTRL660' }, { texto: 'Switcher VX1000' }, { texto: 'Cabo HDMI 15m' }]), null);
   // sala com H9 e telas no automático: nenhuma sending card na conta
   const cat = catalogoInicial();
   const ps = M.planoSala([{ id: 'c', nome: 'c', painel: 'led-v10', modo: 'medida', largura_m: 6, altura_m: 3 }], cat, { processadora: 'H9' });
-  assert.deepEqual(Object.keys(ps.controladoras), ['cvt4k-s']);
+  assert.deepEqual(Object.keys(ps.controladoras), ['cvt10']);   // 4 cabos: CVT10
+  // mais de 8 cabos: CVT4K-S
+  const ps2 = M.planoSala([{ id: 'c', nome: 'c', painel: 'led-v10', modo: 'medida', largura_m: 16, altura_m: 4 }], cat, { processadora: 'H9' });
+  assert.equal(ps2.portas, 16);
+  assert.deepEqual(ps2.controladoras, { 'cvt4k-s': 1 });
 });
 
 test('folha de título: nome e local compridos encolhem antes da faixa azul e do anel', () => {
@@ -473,4 +477,34 @@ test('redundância: 16 cabos principais num CVT e 16 reservas no CVT BKP, que en
   assert.deepEqual(M.planoSala([T('send-660', true)], cat, {}).controladoras, { 'send-660': 8 });
   const r = M.calcularSugestoes([T('send-660', true)], cat, regrasIniciais(), {});
   assert.equal((r.itens.get('send-660') || { qtd: 0 }).qtd, 9);   // 4 principais + 4 de reserva + 1 sobressalente da lista
+});
+
+test('rack de 12: fases na horizontal (R S T R / S T R S / T R S T) — 3 réguas seguidas em 3 fases, sem cruzar', () => {
+  const socks = [];
+  for (let i = 0; i < 12; i++) { const col = i % 4, row = Math.floor(i / 4); socks.push({ x: 100 + col * 10 + 3, y: 50 + row * 8 + 4, m: 4, col, row, cols: 4 }); }
+  assert.deepEqual(socks.map(s => Cab.faseDaTomada(12, s)).join(''), 'RSTRSTRSTRST');
+  assert.deepEqual([0, 3, 6].map(i => Cab.faseDaTomada(9, { row: i / 3, col: 0, cols: 3 })), ['R', 'S', 'T']);
+  const xr = 120, w = 44, yTip = 20, yRk = 46, k = 1;
+  const segs = l => l.pts.slice(1).map((p, i) => [l.pts[i], p]);
+  const cruza = ([a, b], [c, d]) => {
+    // só segmentos horizontais × verticais (o desenho é ortogonal)
+    const h = a[1] === b[1] ? [a, b] : c[1] === d[1] ? [c, d] : null, v = a[0] === b[0] ? [a, b] : c[0] === d[0] ? [c, d] : null;
+    if (!h || !v || h[0] === v[0]) return false;
+    const [x1, x2] = [Math.min(h[0][0], h[1][0]), Math.max(h[0][0], h[1][0])], [y1, y2] = [Math.min(v[0][1], v[1][1]), Math.max(v[0][1], v[1][1])];
+    return v[0][0] > x1 + 1e-6 && v[0][0] < x2 - 1e-6 && h[0][1] > y1 + 1e-6 && h[0][1] < y2 - 1e-6;
+  };
+  for (const xs of [[60, 80, 150, 170], [40, 60, 80, 100, 140, 160], [30, 50, 70, 90, 110, 150, 170, 190]]) {
+    const rs = xs.map(xm => ({ xm }));
+    const lig = Cab.tomadasHorizontais(rs, socks, xr, w, yTip, yRk, k);
+    assert.equal(lig.length, xs.length);
+    // as tomadas usadas são as primeiras na ordem (fileira de cima inteira, depois a do meio)
+    const idx = lig.map(l => l.s.row * 4 + l.s.col).sort((a, b) => a - b);
+    assert.deepEqual(idx, xs.map((_, i) => i));
+    const fases = lig.map(l => Cab.faseDaTomada(12, l.s));
+    for (const f of ['R', 'S', 'T']) assert.ok(Math.abs(fases.filter(x => x === f).length - xs.length / 3) <= 1, fases.join(''));
+    // cada cabo termina na tomada dele e nenhum cruza outro
+    for (const l of lig) { const [x, y] = l.pts[l.pts.length - 1]; assert.ok(Math.abs(y - (l.s.row ? l.s.y : l.s.y - 2)) < 1e-6 && Math.abs(x - (l.s.row ? l.s.x - 2 : l.s.x)) < 1e-6); }
+    for (let i = 0; i < lig.length; i++) for (let j = i + 1; j < lig.length; j++)
+      for (const a of segs(lig[i])) for (const b of segs(lig[j])) assert.ok(!cruza(a, b), `cruzou: ${xs} (${i} × ${j})`);
+  }
 });
