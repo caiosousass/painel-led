@@ -158,7 +158,7 @@ projeto, local, tipo de projeto, engenheiro(a) responsável, data, escala, OS, c
   escolhida em *Energia e processamento da sala*). Com a série H, a tela pode usar um **extensor de fibra** no
   lugar da controladora: **CVT10** (10 portas) ou **CVT4K-S** (16 portas) — o cabo até a H sai preto e mais
   grosso, escrito "fibra". Cada aparelho é desenhado pela frente real dele (MCTRL660, TB60, TB1, CVT10, CVT4K-S
-  e a frente da série H, na altura de cada modelo), no mesmo traço do rack. A **processadora e os CVTs ficam só no
+  e a frente da série H, na altura de cada modelo e da largura da controladora/CVT — todos de rack 19"; a H15, alta, ganha mais espaço embaixo das telas), no mesmo traço do rack. A **processadora e os CVTs ficam só no
   desenho**: não entram na lista (quem separa é outro setor). O cabo **USB AB** só vai quando tem **Taurus** (TB1 /
   TB60), 1 por lista — a MCTRL660 já leva o dela no kit.
   As bolinhas levam a **ordem do cabo**: verde onde o cabo entra (1, 2…) e, com **redundância** (Cabo de dados:
@@ -200,6 +200,9 @@ projeto, local, tipo de projeto, engenheiro(a) responsável, data, escala, OS, c
 - **Prancha editável** (na prévia das *Folhas do PDF*; tudo vem no padrão e o que você muda fica gravado na sala
   e vale no PDF):
   - **arrastar** telas, racks, controladoras/CVT e a processadora — os cabos se refazem sozinhos;
+  - **ímã**: ao arrastar (aparelho, tela, texto ou seta), gruda nas bordas e no meio dos outros e no meio da folha,
+    com uma guia vermelha tracejada; meio com meio tem preferência. Segure **Alt** para arrastar solto, ou desligue
+    no botão **🧲 Ímã** (fica lembrado no aparelho);
   - **ligar um cabo**: arraste a bolinha verde da porta até uma controladora/CVT. Tocando na porta: trocar a
     controladora e a saída, *Toda a tela aqui* (leva todos os cabos daquela tela) ou *Desligar* (a porta fica
     **solta**, em vermelho, até você ligar de novo);
@@ -354,4 +357,4 @@ banco de verdade — exclusão vira marcação, para todos os aparelhos ficarem 
 | `js/ui/*.js` | as telas |
 | `js/permissoes.js` | quem pode o quê (módulos, níveis, modelos prontos) — o banco usa a mesma tabela |
 | `supabase-led.sql` | banco, permissões por pessoa (RLS), tempo real e o administrador |
-| `test/` | `node --test` dentro de `led/` — 92 testes (perdas, cabeamento, portas à mão, energia, processamento e projeto técnico, critérios de aceite, Honda 6 × 3,5 m, Syngenta, Borges e Costa, sincronização offline) |
+| `test/` | `node --test` dentro de `led/` — 93 testes (perdas, cabeamento, portas à mão, energia, processamento e projeto técnico, critérios de aceite, Honda 6 × 3,5 m, Syngenta, Borges e Costa, sincronização offline) |

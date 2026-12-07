@@ -415,3 +415,15 @@ test('rack de 9: réguas descem pela coluna (uma em cada fase), sem cabo cruzado
     }
   }
 });
+
+test('processadora H15 da largura do CVT (as duas são de rack 19")', () => {
+  const cat = catalogoInicial();
+  const T = (id, l, a) => ({ id, nome: id, painel: 'led-v10', modo: 'medida', largura_m: l, altura_m: a, projeto: { controladora: 'cvt4k-s' } });
+  for (const telas of [[T('a', 6, 3), T('b', 3, 2)], [T('c', 10, 4)]]) {
+    const ps = M.planoSala(telas, cat, { processadora: 'H15' });
+    const sinal = Cab.folhasTecnicas(ps, { sala: 'Plenária' }, { folhas: 'separadas' }).find(f => f.tipo === 'sinal');
+    const proc = sinal.alvos.find(a => a.tipo === 'proc'), ctrl = sinal.alvos.find(a => a.tipo === 'ctrl');
+    assert.ok(proc.w >= ctrl.w * 0.85, `H15 ${proc.w.toFixed(1)} mm × CVT ${ctrl.w.toFixed(1)} mm`);
+    assert.ok(proc.y + proc.h <= sinal.area.y + sinal.area.h + 0.01);   // cabe na área (não entra no carimbo)
+  }
+});

@@ -1051,9 +1051,10 @@ function salaTecnica(P, ps, area, modo, k, alvos = []) {
   // folha única ("AC e Sinal", sala pequena): os dois desenhos embaixo do painel — o rack na metade da
   // esquerda e a controladora → processadora na da direita
   const comAC = modo !== 'sinal', comSinal = modo !== 'ac', juntas = modo === 'ambos';
-  // processadora alta (H9, H15) ganha mais espaço embaixo das telas
-  const mProc = comSinal ? modeloProcessadora(ps.cfg.processadora) : null, alta = mProc && PROCESSADORAS[mProc].alt > 0.6 ? 12 * k : 0;
-  const hBaixo = Math.min(area.h * (alta ? 0.54 : 0.46), 58 * k + alta);
+  // processadora alta (H9, H15) ganha mais espaço embaixo das telas (a H15 é da largura do CVT: precisa de mais)
+  const mProc = comSinal ? modeloProcessadora(ps.cfg.processadora) : null, aP = mProc ? PROCESSADORAS[mProc].alt : 0;
+  const alta = aP > 1 ? 26 * k : aP > 0.6 ? 12 * k : 0;
+  const hBaixo = Math.min(area.h * (aP > 1 ? 0.6 : alta ? 0.54 : 0.46), 58 * k + alta);
   const pos = posicoesDaSala(ps);
   const x0m = Math.min(...its.map(o => pos.get(o.it)));
   const x1m = Math.max(...its.map(o => pos.get(o.it) + o.it.pl.largura_m));
@@ -1245,8 +1246,9 @@ function salaTecnica(P, ps, area, modo, k, alvos = []) {
       // processadora H: o desenho da série H, na altura do modelo (encolhe se não couber até o carimbo)
       const mod = modeloProcessadora(proc), alt = mod ? PROCESSADORAS[mod].alt : 13 / 34;
       let yP = baixoC + 5 * k;
-      const livre = Math.max(8 * k, yBase + hBaixo - yP - 6 * k);
-      const pW = Math.max(12 * k, Math.min(34 * k, livre / alt)), pH = pW * alt;
+      // a série H é de rack 19", como a controladora/CVT: a mesma largura da caixa delas, se couber até o fim da área
+      const livre = Math.max(8 * k, Math.max(yBase + hBaixo, area.y + area.h) - yP - 6 * k);
+      const pW = Math.max(12 * k, Math.min(mod ? Math.max(cW, 24 * k) : 34 * k, livre / alt)), pH = pW * alt;
       const xRef = juntas && ctrls.length ? ctrls.reduce((a, c) => a + c.x, 0) / ctrls.length : (geo[0].x0 + geo[geo.length - 1].x0 + geo[geo.length - 1].w) / 2;
       let xP = Math.min(siMax - pW / 2, Math.max(siMin + pW / 2, xRef));
       const pp = doUsuario('proc', xP, yP, pW, pH + 6 * k);

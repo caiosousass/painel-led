@@ -388,6 +388,53 @@ function ligarPrancha(el, ctx, lista, id) {
     } else L0[a.chave] = { fx: +((p.x - a.dx - A.x) / A.w).toFixed(4), fy: +((p.y - a.dy - A.y) / A.h).toFixed(4) };
     return pj;
   };
+  // ímã: o que é arrastado gruda nas bordas e no meio dos outros (e no meio da folha); Alt solta o ímã
+  const imaLigado = () => localStorage.getItem('pj-ima') !== '0';
+  const retangulos = (a, alvo) => {
+    const r = el => ({ x: +el.getAttribute('x'), y: +el.getAttribute('y'), w: +el.getAttribute('width'), h: +el.getAttribute('height') });
+    const r0 = r(alvo);
+    if (a.tipo === 'seta') { r0.x = a.p0.x - r0.w / 2; r0.y = a.p0.y - r0.h / 2; }
+    const meu = el => el === alvo || el.dataset.tipo === 'porta'
+      || (el.dataset.tipo === 'texto' && a.tipo !== 'texto' && (el.dataset.alvo === a.chave || el.dataset.alvo === 'rotulo:' + a.chave))
+      || (a.tipo === 'nota' && el.dataset.tipo === 'seta' && el.dataset.id === a.id);
+    const outros = [...caixa.querySelectorAll('rect.pj-alvo')].filter(el => !meu(el)).map(r);
+    const A = folha.area;
+    if (A) outros.push({ x: A.x + A.w / 2, y: A.y + A.h / 2, w: 0, h: 0, meio: true });
+    return { r0, outros };
+  };
+  const ima = (a, p, e) => {
+    a.guias = [];
+    if (!a.r0 || (e && e.altKey) || !imaLigado()) return p;
+    const svg = caixa.querySelector('svg'), m = svg && svg.getScreenCTM(), lim = 7 / ((m && Math.abs(m.a)) || 1);
+    const dx = p.x - a.p0.x, dy = p.y - a.p0.y, r = a.r0;
+    const linhas = (o, eixo) => (eixo === 'x' ? [o.x, o.x + o.w / 2, o.x + o.w] : [o.y, o.y + o.h / 2, o.y + o.h]);
+    // meio com meio ganha das bordas quando os dois estão perto
+    const melhor = (eixo, d) => {
+      let b = null;
+      for (const o of a.outros) linhas(o, eixo).forEach((v, i) => linhas(r, eixo).forEach((mi, j) => {
+        const dd = v - (mi + d), nota = Math.abs(dd) - (i === 1 && j === 1 ? lim * 0.5 : 0);
+        if (Math.abs(dd) <= lim && (!b || nota < b.nota - 1e-6)) b = { dd, v, o, nota };
+      }));
+      return b;
+    };
+    const bx = melhor('x', dx), by = melhor('y', dy);
+    const nx = dx + (bx ? bx.dd : 0), ny = dy + (by ? by.dd : 0);
+    const F = folha.formato;
+    // a guia passa pelos dois (o arrastado e o outro), de ponta a ponta da folha quando é o meio dela
+    if (bx) a.guias.push(bx.o.meio ? [bx.v, 0, bx.v, F.h] : [bx.v, Math.min(r.y + ny, bx.o.y) - 3, bx.v, Math.max(r.y + ny + r.h, bx.o.y + bx.o.h) + 3]);
+    if (by) a.guias.push(by.o.meio ? [0, by.v, F.w, by.v] : [Math.min(r.x + nx, by.o.x) - 3, by.v, Math.max(r.x + nx + r.w, by.o.x + by.o.w) + 3, by.v]);
+    return { x: a.p0.x + nx, y: a.p0.y + ny };
+  };
+  const desenhaGuias = a => {
+    const svg = caixa.querySelector('svg');
+    if (!svg || !a || !a.guias) return;
+    for (const [x1, y1, x2, y2] of a.guias) {
+      const l = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+      l.setAttribute('class', 'pj-guia');
+      Object.entries({ x1, y1, x2, y2 }).forEach(([k, v]) => l.setAttribute(k, v));
+      svg.appendChild(l);
+    }
+  };
   let arr = null, quadro = 0;
   const SELECIONA = ['porta', 'ctrl', 'tela', 'rack', 'proc'];
   caixa.addEventListener('contextmenu', e => {
@@ -405,6 +452,7 @@ function ligarPrancha(el, ctx, lista, id) {
     const p = paraFolha(e);
     arr = { tipo: alvo.dataset.tipo, chave: alvo.dataset.alvo, id: alvo.dataset.id, fixo: alvo.dataset.fixo === '1', p0: p, dx: p.x - (x + w / 2), dy: p.y - y, cx: x + w / 2, cy: y + h / 2, mexeu: false,
       proj0: JSON.parse(JSON.stringify(lista.projeto || {})) };
+    if (arr.tipo !== 'porta' && !arr.fixo) Object.assign(arr, retangulos(arr, alvo));
     caixa.setPointerCapture(e.pointerId);
     e.preventDefault();
   });
@@ -426,12 +474,13 @@ function ligarPrancha(el, ctx, lista, id) {
       if (alvo) alvo.classList.add('on');
       return;
     }
-    arr.novo = projetoArrastado(arr, p);
+    arr.novo = projetoArrastado(arr, ima(arr, p, e));
     if (!quadro) quadro = requestAnimationFrame(() => {
       quadro = 0;
       if (!arr || arr.tipo === 'porta' || !arr.novo) return;
       const tmp = Object.assign({}, lista, { projeto: arr.novo }), f = folhasDaLista(ctx, tmp, { hoje: ctx.hoje() })[fi];
       if (f) caixa.innerHTML = svgDaFolha(ctx, tmp, f, { alvos: true, sel: selPrancha.get(id) });
+      desenhaGuias(arr);
     });
   });
   const soltar = async e => {
@@ -524,6 +573,7 @@ function ligarPrancha(el, ctx, lista, id) {
     novoCtrl(b.dataset.tipo);
     B.toast('Aparelho posto na folha: arraste as bolinhas verdes das portas até ele.');
   }; });
+  { const b = el.querySelector('.pj-ima'); if (b) b.onclick = () => { localStorage.setItem('pj-ima', localStorage.getItem('pj-ima') === '0' ? '1' : '0'); ctx.atualizar(); }; }
   bt('.pj-lay-auto', () => { const lay = Object.assign({}, (lista.projeto || {}).layout || {}); delete lay[folha.tipo]; return gravar(proj({ layout: lay })); });
   bt('.pj-lig-auto', () => gravar(proj({ processamento: null }), { recalc: true, sel: null }));
   bt('.pj-txt-auto', () => gravar(proj({ textos: {} })));
@@ -810,8 +860,8 @@ export function render(ctx, [id]) {
         <button class="btn sm pj-ref" ${h.depois.length ? '' : 'disabled'} title="Refazer (Ctrl+Y)">↷ Refazer</button></div>`
         + `<div class="pj-palco"><div class="proj-prev pj-folha pode">${svgDaFolha(ctx, lista, f, { alvos: true, sel: selPrancha.get(id) })}</div>`
         + selecaoHtml(ctx, ps, selPrancha.get(id)) + '</div>'
-        + (f.tipo === 'lista' ? '' : `<div class="pj-arraste peq mut2">${B.ico('info')} <span class="cresce">${!tec ? 'Toque num texto para escrever por cima · + Texto acrescenta um texto (com seta) · arraste os textos para mudar o lugar.' : `Toque (ou botão direito) num painel, rack, aparelho ou na processadora para editar, duplicar ou excluir · arraste para mudar o lugar · bolinha verde da porta até uma controladora/CVT liga o cabo · toque num texto para escrever por cima · + Texto acrescenta um texto (com seta).`}</span>
-          ${temLay ? '<button class="btn sm pj-lay-auto">Lugares automáticos</button>' : ''}${temLig ? '<button class="btn sm pj-lig-auto">Ligações automáticas</button>' : ''}${temTxt ? '<button class="btn sm pj-txt-auto">Textos padrão</button>' : ''}</div>`);
+        + (f.tipo === 'lista' ? '' : `<div class="pj-arraste peq mut2">${B.ico('info')} <span class="cresce">${!tec ? 'Toque num texto para escrever por cima · + Texto acrescenta um texto (com seta) · arraste os textos para mudar o lugar (o ímã alinha; Alt arrasta solto).' : `Toque (ou botão direito) num painel, rack, aparelho ou na processadora para editar, duplicar ou excluir · arraste para mudar o lugar (o ímã alinha com os outros; Alt arrasta solto) · bolinha verde da porta até uma controladora/CVT liga o cabo · toque num texto para escrever por cima · + Texto acrescenta um texto (com seta).`}</span>
+          <button class="btn sm pj-ima${localStorage.getItem('pj-ima') !== '0' ? ' on' : ''}" title="Ímã: ao arrastar, gruda alinhado nas bordas e no meio dos outros">🧲 Ímã ${localStorage.getItem('pj-ima') !== '0' ? 'ligado' : 'desligado'}</button>${temLay ? '<button class="btn sm pj-lay-auto">Lugares automáticos</button>' : ''}${temLig ? '<button class="btn sm pj-lig-auto">Ligações automáticas</button>' : ''}${temTxt ? '<button class="btn sm pj-txt-auto">Textos padrão</button>' : ''}</div>`);
     })() : folhas.length ? `<div class="proj-prev pj-folha">${svgDaFolha(ctx, lista, folhas[fi])}</div>` : '<p class="muted">Ponha um painel com modelo e medida (L × A) — o desenho aparece aqui.</p>'}
     <div class="pj-resumo">
       <span><b>${pl1(ps.portas, 'porta', 'portas')}</b></span><span><b>${pl1(ps.circuitos, 'circuito', 'circuitos')}</b></span>
