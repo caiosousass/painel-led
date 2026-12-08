@@ -148,6 +148,16 @@ test('item repetido (John Deere, 08/12/2026): sem decisão fica uma cópia; cóp
   assert.deepEqual(M.itensRepetidos(d), [{ item: 'pc-pial-f', vezes: 2 }]);
 });
 
+test('quantidade fixada à mão: a sugestão nova é gravada mesmo sem mudar quantidade nenhuma (limite por cabo, Piscina do JD)', () => {
+  const linhas = [{ id: 'p', lista: 'L', item: 'pc-10m', qtd: 10, sug: 9, origem: 'regra', travado: true, recusado: false, origens: [] }];
+  const sug = new Map([['pc-10m', { qtd: 5, origens: [] }]]);
+  const r = M.aplicarSugestoes(linhas, sug, { novoId, listaId: 'L' });
+  assert.deepEqual(r.diff, []);                 // a quantidade dele (10) fica
+  assert.equal(r.sugMudou, true);               // mas a sugestão (9 → 5) é gravada: o aviso mostra a conta de hoje
+  assert.deepEqual([r.linhas[0].qtd, r.linhas[0].sug], [10, 5]);
+  assert.equal(M.aplicarSugestoes(r.linhas, sug, { novoId, listaId: 'L' }).sugMudou, false);   // gravou: não grava de novo
+});
+
 test('mudar de 20 para 25 m² com a lista em separação: diff aparece e nenhum check some', () => {
   const s20 = M.calcularSugestoes([tela({ modo: 'm2', m2: 20 })], CAT, REGRAS);
   let { linhas } = M.aplicarSugestoes([], s20.itens, { novoId, listaId: 'L' });

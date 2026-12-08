@@ -313,7 +313,7 @@ de 40 com limite 23 → 2 de 20). *Encher a porta* (o "Livre" do Calculator) = u
 a serpentina vêm do Calculator; aqui, o automático escolhe o sentido que usa menos portas (empate: o que reparte
 por igual). Cada bloco de porta é um **circuito** — um cabo de energia (dividido se passar do **limite por cabo**, 4,4 kW, ou do máximo de gabinetes do
 painel — o NT 50×100 usa 3, da L'Oréal: 1 tronco por coluna; esse máximo nunca corta uma coluna no meio, então o
-NT 50×100 de 4 m fica com 1 circuito de 4 placas por coluna); a régua junta circuitos até **7,04 kW**. Os dois limites ficam em *Energia e processamento da sala* (*Limite por cabo* e *Limite por régua*); o padrão é 4,4 kW por cabo (20 A × 220 V) e 7,04 kW por régua (32 A × 220 V) — pedido do Caio, 08/12/2026 (antes 3,5 e 7,5 kW). Os **racks** enchem até as saídas: 9 réguas
+NT 50×100 de 4 m fica com 1 circuito de 4 placas por coluna); a régua junta circuitos até **7,04 kW**. Os dois limites ficam em *Energia e processamento da sala* (*Limite por cabo* e *Limite por régua*); o padrão é 4,4 kW por cabo (20 A × 220 V) e 7,04 kW por régua (32 A × 220 V) — pedido do Caio, 08/12/2026 (antes 3,5 e 7,5 kW). Quantidade fixada à mão não muda com o limite, mas a **sugestão** dela acompanha (o aviso *Quantidades que você fixou* mostra a conta nova — na Piscina do John Deere: powercon 10 m fixado em 10, a regra passou a sugerir 5). Os **racks** enchem até as saídas: 9 réguas
 num rack de 9 — a 10ª abre o 2º — e as réguas se repartem **por igual** (15 → 8 + 7; 24 → 8 + 8 + 8; pedido do Caio,
 07/12/2026: a Plenária de 45 m saía com 4 racks de 4). *Réguas por rack*, na sala, ainda aceita um número (até as
 saídas do rack); vazio é o padrão.
@@ -446,4 +446,4 @@ banco de verdade — exclusão vira marcação, para todos os aparelhos ficarem 
 | `js/ui/*.js` | as telas |
 | `js/permissoes.js` | quem pode o quê (módulos, níveis, modelos prontos) — o banco usa a mesma tabela |
 | `supabase-led.sql` | banco, permissões por pessoa (RLS), tempo real e o administrador |
-| `test/` | `node --test` dentro de `led/` — 111 testes (perdas, cabeamento, portas à mão, energia, processamento e projeto técnico, critérios de aceite, Honda 6 × 3,5 m, Syngenta, Borges e Costa, sincronização offline) |
+| `test/` | `node --test` dentro de `led/` — 112 testes (perdas, cabeamento, portas à mão, energia, processamento e projeto técnico, critérios de aceite, Honda 6 × 3,5 m, Syngenta, Borges e Costa, sincronização offline) |

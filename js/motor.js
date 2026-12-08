@@ -680,7 +680,12 @@ export function aplicarSugestoes(linhasAtuais, sugestoes, { novoId, listaId } = 
     });
     diff.push({ item, de: 0, para: s.qtd, tipo: 'entrou' });
   }
-  return { linhas, diff };
+  // a quantidade não muda mas a SUGESTÃO muda (linha fixada à mão, limite por cabo novo — Piscina do John Deere,
+  // 08/12/2026): vale gravar, para o aviso "você fixou 10 — a regra sugere 5" mostrar a conta de hoje
+  const antes = new Map((linhasAtuais || []).map(l => [l.id, l]));
+  const sg = x => (x == null || x === '' ? null : num(x));
+  const sugMudou = linhas.some(l => antes.has(l.id) && sg(antes.get(l.id).sug) !== sg(l.sug));
+  return { linhas, diff, sugMudou };
 }
 
 /* O mesmo item duas vezes na lista. Aconteceu na Plenária do John Deere (08/12/2026): um aparelho atrasado

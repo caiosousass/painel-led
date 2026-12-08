@@ -937,7 +937,7 @@ export function ligar(el, ctx, [id]) {
   const pode = editavel(lista) && ctx.pode('listas');
   // a lista acompanha o projeto: sem nada separado, recalcula sozinha (regras novas, catálogo)
   const plano = planoDeRecalculo(ctx, lista);
-  if (pode && !plano.temSep && plano.diff.length && ctx.recalcSozinho()) { recalcularLista(ctx, lista).then(() => ctx.atualizar()); return; }
+  if (pode && !plano.temSep && (plano.diff.length || plano.sugMudou) && ctx.recalcSozinho()) { recalcularLista(ctx, lista).then(() => ctx.atualizar()); return; }
   const psAgora = () => M.planoSala(lista.telas || [], ctx.catIdx(), lista.projeto);
   if (!pode) { ligarMontagem(el, ctx, lista, psAgora(), null, false); el.querySelectorAll('input,select').forEach(i => { i.disabled = true; }); return; }
 

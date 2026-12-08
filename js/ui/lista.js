@@ -84,7 +84,7 @@ export function planoDeRecalculo(ctx, lista) {
   const atuais = ctx.linhasDa(lista.id);
   const sug = M.calcularSugestoes(lista.telas || [], ctx.est.catalogo, ctx.regrasAtivas(), { sala: lista.projeto, linhas: atuais });
   const r = M.aplicarSugestoes(atuais, sug.itens, { novoId: ctx.novoId, listaId: lista.id });
-  return { atuais, sug, novas: r.linhas, diff: r.diff, temSep: atuais.some(M.temSeparacao) };
+  return { atuais, sug, novas: r.linhas, diff: r.diff, sugMudou: r.sugMudou, temSep: atuais.some(M.temSeparacao) };
 }
 
 /* Com algo já separado, mudança nas telas vira um diff para o técnico aplicar — nunca some check. */
@@ -336,9 +336,10 @@ export function ligar(el, ctx, [id]) {
   if (!lista) return;
   ligarBarraSalas(el, ctx, lista, 'lista');
 
-  // lista sem nada separado acompanha regras novas sozinha (na nuvem, só com o aparelho em dia: recalcSozinho)
+  // lista sem nada separado acompanha regras novas sozinha — quantidades e a sugestão das fixadas à mão
+  // (na nuvem, só com o aparelho em dia: recalcSozinho)
   const plano = planoDeRecalculo(ctx, lista);
-  if (!plano.temSep && plano.diff.length && editavel(lista) && ctx.pode('listas') && ctx.recalcSozinho()) {
+  if (!plano.temSep && (plano.diff.length || plano.sugMudou) && editavel(lista) && ctx.pode('listas') && ctx.recalcSozinho()) {
     recalcularLista(ctx, lista).then(() => ctx.atualizar());
     return;
   }
