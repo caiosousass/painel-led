@@ -60,7 +60,7 @@ export function cenaDaTela(ctx, tela) {
   const { M } = ctx;
   const item = ctx.item(tela.painel);
   if (!item || !item.painel) return { erro: 'Escolha o modelo do painel.' };
-  const pl = M.planoProjeto(tela, item.painel, M.outroModelo(tela, ctx.catIdx()));
+  const pl = M.planoProjeto(tela, item.painel, M.outrosModelos(tela, ctx.catIdx()));
   if (!pl) return { erro: 'O 3D precisa da largura × altura (ou colunas × linhas) do painel.' };
   const est = M.estruturaDaTela(tela, ctx.catIdx());
   const pal = tela.palco || {};

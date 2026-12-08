@@ -18,7 +18,7 @@
 import * as Cab from '../cabeamento.js';
 
 // o que o editor lembra entre um redesenho da página e outro
-export const est = { modo: 'paineis', sel: null, mao: false, desfazer: [], zoom: 1, selE: null, selP: null, pincel: null };
+export const est = { modo: 'paineis', sel: null, mao: false, desfazer: [], zoom: 1, selE: null, selP: null, pincel: null, pincelCol: false };
 const ZOOMS = [1, 1.5, 2, 3, 4, 6];
 
 const PADROES = [['inf-esq', 'vertical'], ['sup-esq', 'vertical'], ['inf-dir', 'vertical'], ['sup-dir', 'vertical'],
@@ -143,13 +143,13 @@ function svgSala(its, modo, temp, fixo, ps) {
     const cor = new Map();
     (sinal ? pl.dados.portas : energia ? pl.energia.circuitos : []).forEach((p, i) => p.caminho.forEach(([c, r]) => cor.set(c + ',' + r, i)));
     // as placas: com placas misturadas a grande é um retângulo só (a cor da porta/circuito vem do ponto dela, embaixo)
-    // e, em Painéis, cada modelo tem a cor dele (o 2º em amarelo)
+    // e, em Painéis, cada modelo tem a cor dele (o da tela em azul, os outros em amarelo, verde e lilás)
     for (let c = 0; c < pl.colunas; c++) {
       const placas = (pl.mistura && pl.mistura.colunas[c]) || Array.from({ length: pl.linhas }, (_, r) => ({ r0: r, k: 1, m: 'a' }));
       for (const b of placas) {
-        const i = cor.get(c + ',' + (b.r0 + b.k - 1)), doB = pl.mistura && b.m === 'b';
-        const fill = !colorido ? (doB ? 'rgba(250,204,21,.30)' : 'rgba(61,123,255,.16)') : i == null ? '#2a3557' : Cab.CORES_PORTA[i % Cab.CORES_PORTA.length];
-        out.push(`<rect x="${o.x + c * cw}" y="${y0 + b.r0 * ch}" width="${cw}" height="${b.k * ch}" fill="${fill}" stroke="${colorido ? '#121a30' : doB ? 'rgba(250,204,21,.75)' : 'rgba(61,123,255,.38)'}" stroke-width="${m * 0.03}"/>`);
+        const i = cor.get(c + ',' + (b.r0 + b.k - 1)), pm = (pl.mistura && PLACA_MODELO[b.m]) || PLACA_MODELO.a;
+        const fill = !colorido ? pm[0] : i == null ? '#2a3557' : Cab.CORES_PORTA[i % Cab.CORES_PORTA.length];
+        out.push(`<rect x="${o.x + c * cw}" y="${y0 + b.r0 * ch}" width="${cw}" height="${b.k * ch}" fill="${fill}" stroke="${colorido ? '#121a30' : pm[1]}" stroke-width="${m * 0.03}"/>`);
       }
     }
     // o cabo passa pelo meio de cada placa (a grande tem o meio dela, não o da fileira de baixo)
@@ -439,40 +439,57 @@ function processamentoHtml(ctx, ps, pode) {
   return resumo + corpo + `<div style="margin-top:10px">${procIn}</div>` + voltar;
 }
 
-/* Placas misturadas (aba Painéis): o 2º modelo da tela — só os do mesmo pixel e da mesma largura (NT 0,5 × 0,5 com
- * NT 0,5 × 1, NT com NT Quina…) — e o pincel: tocar nas placas do painel troca o modelo delas (est.pincel) */
-const COR_MODELO = { a: 'rgba(61,123,255,.6)', b: '#facc15' };
+/* Placas misturadas (aba Painéis): os outros modelos da tela, até 3 — só os do mesmo pixel e da mesma largura (NT
+ * 0,5 × 0,5 com NT 0,5 × 1; os lotes de NT Flexível, Reto e Quina…) — e o pincel: tocar nas placas do painel troca
+ * o modelo delas (est.pincel = a letra do modelo; est.pincelCol = a coluna inteira de uma vez) */
+const COR_MODELO = { a: 'rgba(61,123,255,.6)', b: '#facc15', c: '#22c55e', d: '#e879f9' };
+const PLACA_MODELO = {   // [preenchimento, borda] de cada modelo no desenho
+  a: ['rgba(61,123,255,.16)', 'rgba(61,123,255,.38)'], b: ['rgba(250,204,21,.30)', 'rgba(250,204,21,.75)'],
+  c: ['rgba(34,197,94,.28)', 'rgba(34,197,94,.75)'], d: ['rgba(232,121,249,.28)', 'rgba(232,121,249,.75)']
+};
 function misturaHtml(ctx, o, pode) {
   const { B } = ctx;
   const t = o.t, base = ctx.item(t.painel), A = base && base.painel;
   if (!A) return '';
   const ro = pode ? '' : 'disabled';
-  const nome = c => c.nome.replace('Case de Led ', '');
+  const nome = (c, id) => String((c && c.nome) || id || '?').replace('Case de Led ', '');
   const tam = p => `${n2(+p.larg_m || 0.5)} × ${n2(+p.alt_m || 0.5)} m`;
-  const atual = t.mistura && t.mistura.painel;
-  const ops = ctx.est.catalogo.filter(c => c.painel && c.id !== t.painel && (c.ativo !== false || c.id === atual) && Cab.misturaCompativel(A, c.painel));
-  if (!ops.length && !atual) return '';
-  const sel = `<label class="campo"><span>Placas misturadas (mesmo pixel)</span><select data-mx="painel" ${ro}>
-    <option value="">Só ${B.esc(nome(base))}</option>
-    ${ops.map(c => `<option value="${B.esc(c.id)}" ${c.id === atual ? 'selected' : ''}>+ ${B.esc(nome(c))} (${tam(c.painel)})</option>`).join('')}</select></label>`;
+  const ids = ctx.M.idsDaMistura(t), itens = ids.map(id => ctx.item(id));
   const mx = o.pl.mistura;
-  if (!mx) {
-    const aviso = atual ? '<p class="dica amarelo" style="margin:6px 0 0">Esse 2º modelo não mistura com o da tela (outro pixel ou outra largura): a tela ficou com um modelo só.</p>'
-      : '<p class="dica" style="margin:6px 0 0">A mesma resolução com placas diferentes (ex.: NT 0,5 × 0,5 com NT 0,5 × 1)? Escolha o 2º modelo e pinte onde vai cada um.</p>';
-    return `<div class="mt-mix">${sel}${aviso}</div>`;
+  // o que dá para pôr: o mesmo pixel e a mesma largura de todos os que já estão na tela
+  const juntos = [A, ...itens.map(c => c && c.painel)];
+  const ops = !pode || ids.length >= Cab.LETRAS.length - 1 || (ids.length && !mx) ? []
+    : ctx.est.catalogo.filter(c => c.painel && c.ativo !== false && c.id !== t.painel && !ids.includes(c.id) && Cab.misturaDeModelos([...juntos, c.painel]));
+  const novo = ops.length ? `<select data-mx="novo" ${ro}><option value="">+ ${ids.length ? 'Outro modelo' : 'Misturar com outro modelo'} (mesmo pixel)…</option>
+    ${ops.map(c => `<option value="${B.esc(c.id)}">${B.esc(nome(c))} · ${tam(c.painel)}</option>`).join('')}</select>` : '';
+  if (!ids.length) {
+    if (!ops.length) return '';
+    return `<div class="mt-mix"><label class="campo"><span>Placas misturadas</span>${novo}</label>
+      <p class="dica" style="margin:6px 0 0">A mesma resolução com placas ou lotes diferentes (NT 0,5 × 0,5 com NT 0,5 × 1; NT Flexível com NT Reto e NT Quina)? Ponha os outros modelos aqui e pinte onde vai cada um.</p></div>`;
   }
-  const outro = ctx.item(atual) || { nome: atual, painel: mx.modelos.b };
-  const pincel = (m, c, p) => `<button class="btn sm mt-pincel ${est.pincel === m ? 'on' : ''}" data-pincel="${m}" ${ro}><span class="mt-cor" style="background:${COR_MODELO[m]}"></span>${B.esc(nome(c))} · ${tam(p)}</button>`;
+  const tirar = (l, c, id) => (pode ? `<button class="btn sm" data-mx-tirar="${l}" title="Tirar ${B.esc(nome(c, id))} da tela">✕</button>` : '');
+  if (!mx) {
+    return `<div class="mt-mix"><span class="peq mut2">Placas misturadas</span>
+      <p class="dica amarelo" style="margin:6px 0 8px">Algum desses modelos não mistura com o da tela (outro pixel, outra largura ou saiu do catálogo): a tela ficou só com ${B.esc(nome(base))}. Tire o que não serve.</p>
+      <div class="mt-mods">${ids.map((id, i) => `<div class="mt-mod"><span class="cresce">${B.esc(nome(itens[i], id))}</span>${tirar(Cab.LETRAS[i + 1], itens[i], id)}</div>`).join('')}</div></div>`;
+  }
+  const linha = l => {
+    const i = Cab.LETRAS.indexOf(l), c = i ? itens[i - 1] : base, p = mx.modelos[l], n = mx.n[l] || 0, pc = +p.por_case;
+    return `<div class="mt-mod">
+      <button class="btn sm mt-pincel ${est.pincel === l ? 'on' : ''}" data-pincel="${l}" ${ro} title="Pincel deste modelo"><span class="mt-cor" style="background:${COR_MODELO[l]}"></span>${B.esc(nome(c, ids[i - 1]))} · ${tam(p)}</button>
+      <span class="mt-qtd"><b>${n}</b> placa${n === 1 ? '' : 's'}${pc > 0 && n ? ` · ${Math.ceil(n / pc)} case${Math.ceil(n / pc) === 1 ? '' : 's'}` : ''}</span>
+      ${pode ? `<button class="btn sm" data-mx-tudo="${l}" title="A tela inteira com este modelo">Tudo</button>` : ''}${i ? tirar(l, c, ids[i - 1]) : ''}
+    </div>`;
+  };
+  const dica = !est.pincel ? 'Escolha um pincel (o modelo) e toque nas placas do painel para trocar. Cada modelo entra na lista com os cases e acessórios dele; o cabo de sinal corre na vertical.'
+    : est.pincelCol ? 'Toque numa coluna ou passe o dedo de lado: as colunas inteiras viram do modelo do pincel. Toque no pincel de novo para voltar a arrastar o painel.'
+      : 'Toque ou passe o dedo nas placas do painel: elas viram do modelo do pincel. A grande junta as pequenas de cima ou de baixo; a pequena divide a grande. Toque no pincel de novo para voltar a arrastar o painel.';
   return `<div class="mt-mix">
-    <div class="grade g2 m1">${sel}
-      <div class="campo"><span>Pincel</span><div class="linha-flex" style="gap:6px;flex-wrap:wrap">${pincel('a', base, A)}${pincel('b', outro, mx.modelos.b)}</div></div>
-    </div>
-    <div class="linha-flex peq" style="gap:8px;flex-wrap:wrap;margin-top:8px">
-      <span class="cresce"><b>${mx.n_a}</b> × ${B.esc(nome(base))} + <b>${mx.n_b}</b> × ${B.esc(nome(outro))}</span>
-      ${pode ? `<button class="btn sm" data-mx-tudo="a">Tudo ${B.esc(tam(A))}</button><button class="btn sm" data-mx-tudo="b">Tudo ${B.esc(tam(mx.modelos.b))}</button>` : ''}
-    </div>
-    <p class="dica" style="margin:6px 0 0">${est.pincel ? 'Toque ou passe o dedo nas placas do painel: elas viram do modelo do pincel. A grande junta as pequenas de cima ou de baixo; a pequena divide a grande. Toque no pincel de novo para voltar a arrastar o painel.'
-      : 'Escolha um pincel e toque nas placas do painel para trocar o modelo. Cada modelo entra na lista com os cases e acessórios dele; o cabo de sinal corre na vertical.'}</p>
+    <div class="linha-flex" style="gap:8px;flex-wrap:wrap;align-items:center"><span class="peq mut2 cresce">Placas misturadas · pincel</span>
+      <div class="chips"><button class="chip ${est.pincelCol ? '' : 'on'}" data-pincel-modo="placa" ${ro}>Placa por placa</button><button class="chip ${est.pincelCol ? 'on' : ''}" data-pincel-modo="coluna" ${ro}>Coluna inteira</button></div></div>
+    <div class="mt-mods">${Object.keys(mx.modelos).map(linha).join('')}</div>
+    ${novo ? `<div style="margin-top:8px">${novo}</div>` : ''}
+    <p class="dica" style="margin:6px 0 0">${dica}</p>
   </div>`;
 }
 
@@ -596,7 +613,7 @@ export function ligarMontagem(el, ctx, lista, ps, salvar, pode) {
   // o pincel das placas misturadas: cada fileira fina tocada vira do modelo do pincel (uma vez por passada). Pinta o
   // caminho inteiro desde o último ponto: o dedo rápido pula fileiras entre um evento e outro
   const pintarPlacaEm = p => {
-    const { o, k, cols } = placas;
+    const { o, K, cols } = placas;
     const cw = o.w / o.pl.colunas, ch = o.h / o.pl.linhas, de = placas.ultimo || p;
     const n = Math.max(1, Math.ceil(Math.hypot(p.x - de.x, p.y - de.y) / (Math.min(cw, ch) / 3)));
     placas.ultimo = p;
@@ -604,9 +621,16 @@ export function ligarMontagem(el, ctx, lista, ps, salvar, pode) {
     for (let i = 1; i <= n; i++) {
       const x = de.x + (p.x - de.x) * i / n, y = de.y + (p.y - de.y) * i / n;
       const c = Math.floor((x - o.x) / cw), r = Math.floor((y + o.base + o.h) / ch);
+      if (est.pincelCol) {   // a coluna inteira: basta o dedo passar por ela, em qualquer altura
+        if (!(c >= 0 && c < o.pl.colunas) || placas.feitas.has(c)) continue;
+        placas.feitas.add(c);
+        const nova = Cab.colunaCheia(o.pl.linhas, K, est.pincel);
+        if (Cab.textoDaColuna(nova) !== Cab.textoDaColuna(cols[c])) { cols[c] = nova; mudou = true; }
+        continue;
+      }
       if (!(c >= 0 && c < o.pl.colunas && r >= 0 && r < o.pl.linhas) || placas.feitas.has(c + ',' + r)) continue;
       placas.feitas.add(c + ',' + r);
-      const nova = Cab.pintarPlaca(cols[c], r, est.pincel, k.kA, k.kB, o.pl.linhas);
+      const nova = Cab.pintarPlaca(cols[c], r, est.pincel, K, o.pl.linhas);
       if (!nova) {
         if (!placas.avisou) { placas.avisou = true; B.toast('A placa grande não cabe aí: falta altura ou ela cortaria outra placa grande.'); }
         continue;
@@ -655,10 +679,9 @@ export function ligarMontagem(el, ctx, lista, ps, salvar, pode) {
       }
       if (est.modo === 'paineis') {
         if (!o) return;
-        if (est.pincel && est.sel === o.t.id && o.pl.mistura) {
-          const mx = o.pl.mistura, k = Cab.misturaCompativel(mx.modelos.a, mx.modelos.b);
-          if (!k) return;
-          placas = { o, k, cols: mx.colunas.map(col => col.slice()), feitas: new Set(), mudou: false, avisou: false };
+        const mx = o.pl.mistura;
+        if (est.pincel && est.sel === o.t.id && mx && mx.K && mx.K[est.pincel]) {
+          placas = { o, K: mx.K, cols: mx.colunas.map(col => col.slice()), feitas: new Set(), mudou: false, avisou: false };
           fixo = limites(its, est.modo);
           quadro.setPointerCapture(e.pointerId);
           pintarPlacaEm(p);
@@ -666,6 +689,7 @@ export function ligarMontagem(el, ctx, lista, ps, salvar, pode) {
         }
         arrasto = { o, dx: p.x - o.x, x0: o.x, moveu: false, nova: est.sel !== o.t.id };
         fixo = limites(its, est.modo);
+        if (est.sel !== o.t.id) est.pincel = null;   // outra tela: o pincel desliga (o toque volta a arrastar)
         est.sel = o.t.id;
         quadro.setPointerCapture(e.pointerId);   // no quadro: o svg é refeito a cada passo
         return;
@@ -717,7 +741,7 @@ export function ligarMontagem(el, ctx, lista, ps, salvar, pode) {
       const pz = placas; placas = null; temp = null;
       if (!pz.mudou) return redesenha();
       const t = telaDe(pz.o.t.id);
-      t.mistura = Object.assign({}, t.mistura, { colunas: pz.cols.map(Cab.textoDaColuna) });
+      t.mistura = { paineis: ctx.M.idsDaMistura(t), colunas: pz.cols.map(Cab.textoDaColuna) };
       salvarTelas({ recalc: true });
     } else if (pintura) {
       const pz = pintura; pintura = null; temp = null;
@@ -777,20 +801,33 @@ export function ligarMontagem(el, ctx, lista, ps, salvar, pode) {
   };
 
   // ---------- Placas misturadas ----------
-  const mxSel = card.querySelector('[data-mx="painel"]');
-  if (mxSel && o) mxSel.addEventListener('change', () => {
-    const t = telaDe(o.t.id), v = mxSel.value;
-    t.mistura = v ? { painel: v, colunas: t.mistura && t.mistura.painel === v ? t.mistura.colunas : [] } : null;
-    est.pincel = v ? 'b' : null;   // já com o pincel do 2º modelo: é só tocar nas placas
-    salvarTelas({ recalc: true });
+  const gravaMistura = (t, paineis, colunas) => { t.mistura = paineis.length ? { paineis, colunas } : null; salvarTelas({ recalc: true }); };
+  const mxNovo = card.querySelector('[data-mx="novo"]');
+  if (mxNovo && o) mxNovo.addEventListener('change', () => {
+    const t = telaDe(o.t.id), v = mxNovo.value, ids = ctx.M.idsDaMistura(t);
+    if (!v || ids.includes(v) || ids.length >= Cab.LETRAS.length - 1) return;
+    est.pincel = Cab.LETRAS[ids.length + 1];   // já com o pincel do modelo novo: é só tocar nas placas
+    gravaMistura(t, ids.concat([v]), (t.mistura && Array.isArray(t.mistura.colunas)) ? t.mistura.colunas : []);
   });
   card.querySelectorAll('[data-pincel]').forEach(b => { b.onclick = () => { est.pincel = est.pincel === b.dataset.pincel ? null : b.dataset.pincel; ctx.atualizar(); }; });
+  card.querySelectorAll('[data-pincel-modo]').forEach(b => { b.onclick = () => { est.pincelCol = b.dataset.pincelModo === 'coluna'; ctx.atualizar(); }; });
   card.querySelectorAll('[data-mx-tudo]').forEach(b => { b.onclick = () => {
-    const mx = o && o.pl.mistura, k = mx && Cab.misturaCompativel(mx.modelos.a, mx.modelos.b);
-    if (!k) return;
-    const t = telaDe(o.t.id), col = Cab.textoDaColuna(Cab.colunaCheia(o.pl.linhas, k.kA, k.kB, b.dataset.mxTudo));
-    t.mistura = Object.assign({}, t.mistura, { colunas: Array.from({ length: o.pl.colunas }, () => col) });
-    salvarTelas({ recalc: true });
+    const mx = o && o.pl.mistura;
+    if (!mx || !mx.K) return;
+    const t = telaDe(o.t.id), col = Cab.textoDaColuna(Cab.colunaCheia(o.pl.linhas, mx.K, b.dataset.mxTudo));
+    gravaMistura(t, ctx.M.idsDaMistura(t), Array.from({ length: o.pl.colunas }, () => col));
+  }; });
+  card.querySelectorAll('[data-mx-tirar]').forEach(b => { b.onclick = async () => {
+    if (!o) return;
+    const t = telaDe(o.t.id), l = b.dataset.mxTirar, i = Cab.LETRAS.indexOf(l) - 1, ids = ctx.M.idsDaMistura(t);
+    if (i < 0 || i >= ids.length) return;
+    const mx = o.pl.mistura, n = mx && mx.n ? mx.n[l] || 0 : 0;
+    const quem = String((ctx.item(ids[i]) || {}).nome || ids[i]).replace('Case de Led ', ''), base = String((ctx.item(t.painel) || {}).nome || '').replace('Case de Led ', '');
+    if (n && !(await B.confirmar(`Tirar ${quem} desta tela?`, `As ${n} placas dele voltam para ${base || 'o modelo da tela'}.`, { sim: 'Tirar' }))) return;
+    // sem a mistura valendo, cada modelo conta como 1 fileira (as colunas que não fecharem voltam para o da tela)
+    const K = (mx && mx.K) || Object.fromEntries([...Cab.LETRAS.slice(0, ids.length + 1)].map(x => [x, 1]));
+    if (est.pincel && est.pincel >= l) est.pincel = null;
+    gravaMistura(t, ids.filter((_, j) => j !== i), Cab.tirarModelo((t.mistura && t.mistura.colunas) || [], l, K));
   }; });
 
   // ---------- Energia ----------

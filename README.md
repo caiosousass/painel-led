@@ -114,14 +114,20 @@ No **Projeto da sala**, em cima, a sala vista de frente, em escala (zoom − / +
    esquerda para a direita vale para o desenho do projeto e para a divisão dos racks. Tocar numa tela mostra nome,
    largura, altura e posição; *+ Tela*, *Duplicar* e *Tirar da sala*.
 
-   **Placas misturadas** (07/12/2026): a mesma tela com dois modelos do mesmo pixel — NT 0,5 × 0,5 com NT 0,5 × 1,
-   NT com NT Quina… Em *Placas misturadas* escolha o 2º modelo (só aparecem os da mesma largura e do mesmo pixel) e,
-   com o **pincel** de cada modelo, toque ou passe o dedo nas placas do painel: a grande junta as pequenas de cima ou
-   de baixo (alinhada a partir do chão quando dá), a pequena divide a grande; *Tudo 0,5 × 1 m* enche a tela (a fileira
-   que sobra em cima vai com a pequena: 2,5 m de NT 0,5 × 1 = 2 grandes + 1 pequena por coluna). A grande vai em
-   qualquer lugar. Cada modelo entra na **lista** com os cases e acessórios dele (NT: jumper de 1 m e chapinha 0,35 por
-   placa; NT 0,5 × 1: jumper de 1,5 m e chapinha 0,7), o que não depende do modelo (cunha, mão francesa, réguas, cabos
-   de 20 m…) pela tela inteira; o peso e o consumo somam placa por placa. O **cabo de sinal** corre na vertical (as
+   **Placas misturadas** (07/12/2026): a mesma tela com **até 4 modelos** do mesmo pixel — NT 0,5 × 0,5 com NT 0,5 × 1,
+   os 3 lotes de NT (Flexível, Reto e Quina) numa tela de 45 m… Na importação da OS fica o modelo principal; depois, na
+   Montagem, *+ Misturar com outro modelo* põe os outros (só aparecem os da mesma largura e do mesmo pixel de todos os
+   que já estão; ✕ tira um, e as placas dele voltam para o modelo da tela). Cada modelo tem uma cor e uma linha com a
+   contagem (placas e cases). Com o **pincel** de um modelo, *Placa por placa* — toque ou passe o dedo nas placas: a
+   grande junta as pequenas de cima ou de baixo (alinhada a partir do chão quando dá), a pequena divide a grande — ou
+   *Coluna inteira* — passe o dedo de lado e as colunas inteiras trocam de modelo (as pontas curvas de Flexível e o
+   meio de Reto/Quina em duas passadas). *Tudo* enche a tela com um modelo (a fileira que sobra em cima vai com a mais
+   baixa: 2,5 m de NT 0,5 × 1 = 2 grandes + 1 pequena por coluna). Cada modelo entra na **lista** com os cases e
+   acessórios dele (NT: jumper de 1 m e chapinha 0,35 por placa; NT 0,5 × 1: jumper de 1,5 m e chapinha 0,7; cada lote
+   com a chapinha dele), e a origem diz o lote (*Plenária · P2.9mm Absen NT Reto*). Um item que serve a mais de um
+   modelo soma antes de arredondar (os 3 lotes de NT: 720 placas → 760 jumpers de 1 m, e não 350 + 210 + 210 = 770).
+   O que não depende do modelo (cunha, mão francesa, réguas, cabos de 20 m…) vai pela tela inteira; o peso e o
+   consumo somam placa por placa. O **cabo de sinal** corre na vertical (as
    fileiras das colunas não se alinham), uma vez por placa: no caso do NovaLCT (8 colunas × 5 m: 2 colunas com 4
    pequenas + 3 grandes, 4 de grandes e 2 de pequenas) saem 4 portas de 14, 10, 10 e 20 placas, **todas com 336 × 1.680
    px** (EDIDs iguais). Os **circuitos** cortam só entre placas e respeitam os 3 NT 0,5 × 1 por circuito (3 grandes | 8
@@ -408,4 +414,4 @@ banco de verdade — exclusão vira marcação, para todos os aparelhos ficarem 
 | `js/ui/*.js` | as telas |
 | `js/permissoes.js` | quem pode o quê (módulos, níveis, modelos prontos) — o banco usa a mesma tabela |
 | `supabase-led.sql` | banco, permissões por pessoa (RLS), tempo real e o administrador |
-| `test/` | `node --test` dentro de `led/` — 104 testes (perdas, cabeamento, portas à mão, energia, processamento e projeto técnico, critérios de aceite, Honda 6 × 3,5 m, Syngenta, Borges e Costa, sincronização offline) |
+| `test/` | `node --test` dentro de `led/` — 106 testes (perdas, cabeamento, portas à mão, energia, processamento e projeto técnico, critérios de aceite, Honda 6 × 3,5 m, Syngenta, Borges e Costa, sincronização offline) |

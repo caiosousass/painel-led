@@ -625,11 +625,12 @@ test('placas misturadas: NT 0,5 × 0,5 com NT 0,5 × 1 em qualquer lugar — 4 p
   assert.deepEqual(Cab.misturaCompativel(NT, NT2), { u: 0.5, kA: 1, kB: 2, px_a: 168 });
   assert.equal(Cab.misturaCompativel(NT, idx.get('led-p39-l1').painel), null);   // outro pixel: não mistura
   // o caso do NovaLCT do Caio: 2 colunas com 4 pequenas em cima e 3 grandes embaixo, 4 colunas de grandes, 2 de pequenas
+  // (gravado como a v71 gravava: um 2º modelo só, em mistura.painel)
   const cols = ['aaaabbb', 'aaaabbb', 'bbbbb', 'bbbbb', 'bbbbb', 'bbbbb', 'a'.repeat(10), 'a'.repeat(10)];
   const t = { id: 't1', nome: 'Central', painel: 'led-nt', modo: 'medida', largura_m: 4, altura_m: 5, mistura: { painel: 'led-nt-50x100', colunas: cols } };
   const g = M.geometriaDaTela(t, idx);
-  assert.deepEqual([g.gabinetes, g.mistura.n_a, g.mistura.n_b, g.colunas, g.linhas], [54, 28, 26, 8, 10]);
-  const pl = M.planoProjeto(t, NT, M.outroModelo(t, idx));
+  assert.deepEqual([g.gabinetes, g.mistura.n.a, g.mistura.n.b, g.colunas, g.linhas], [54, 28, 26, 8, 10]);
+  const pl = M.planoProjeto(t, NT, M.outrosModelos(t, idx));
   assert.deepEqual(pl.dados.portas.map(p => p.gabinetes), [14, 10, 10, 20]);
   assert.ok(pl.dados.portas.every(p => p.pixels === 2 * 10 * 168 * 168));   // a mesma resolução em cada porta (EDID igual)
   // cada placa entra uma vez, pelo ponto dela (a fileira fina de baixo): a grande de baixo da 1ª coluna é a [0, 9]
@@ -653,15 +654,47 @@ test('placas misturadas: NT 0,5 × 0,5 com NT 0,5 × 1 em qualquer lugar — 4 p
 });
 
 test('pincel das placas misturadas: a grande junta as pequenas (alinhada a partir do chão), a pequena divide a grande', () => {
-  const col = (s, L) => Cab.colunasDaMistura([s], 1, L, 1, 2)[0], txt = bs => bs && Cab.textoDaColuna(bs);
-  assert.equal(txt(Cab.pintarPlaca(col('aaaaaa', 6), 2, 'b', 1, 2, 6)), 'aabaa');
-  assert.equal(txt(Cab.pintarPlaca(col('aaaaaa', 6), 3, 'b', 1, 2, 6)), 'aabaa');   // na fileira 3, a grande fica 2–3 (pares do chão)
-  assert.equal(txt(Cab.pintarPlaca(col('aaaaa', 5), 0, 'b', 1, 2, 5)), 'baaa');     // sem par do chão: para baixo
-  assert.equal(txt(Cab.pintarPlaca(col('aabaa', 6), 3, 'a', 1, 2, 6)), 'aaaaaa');   // a pequena divide a grande
+  const K = { a: 1, b: 2 }, col = (s, L) => Cab.colunasDaMistura([s], 1, L, K)[0], txt = bs => bs && Cab.textoDaColuna(bs);
+  assert.equal(txt(Cab.pintarPlaca(col('aaaaaa', 6), 2, 'b', K, 6)), 'aabaa');
+  assert.equal(txt(Cab.pintarPlaca(col('aaaaaa', 6), 3, 'b', K, 6)), 'aabaa');   // na fileira 3, a grande fica 2–3 (pares do chão)
+  assert.equal(txt(Cab.pintarPlaca(col('aaaaa', 5), 0, 'b', K, 5)), 'baaa');     // sem par do chão: para baixo
+  assert.equal(txt(Cab.pintarPlaca(col('aabaa', 6), 3, 'a', K, 6)), 'aaaaaa');   // a pequena divide a grande
   const igual = col('bbb', 6);
-  assert.equal(Cab.pintarPlaca(igual, 0, 'b', 1, 2, 6), igual);                    // já era: nada muda
-  assert.equal(Cab.pintarPlaca(col('abb', 5), 0, 'b', 1, 2, 5), null);              // não cabe (cortaria a grande de baixo)
-  assert.equal(txt(Cab.colunaCheia(5, 1, 2, 'b')), 'abb');                          // tudo grande: a fileira que sobra vai em cima, pequena
+  assert.equal(Cab.pintarPlaca(igual, 0, 'b', K, 6), igual);                    // já era: nada muda
+  assert.equal(Cab.pintarPlaca(col('abb', 5), 0, 'b', K, 5), null);              // não cabe (cortaria a grande de baixo)
+  assert.equal(txt(Cab.colunaCheia(5, K, 'b')), 'abb');                          // tudo grande: a fileira que sobra vai em cima, pequena
   // coluna que não fecha a altura (a tela mudou de tamanho) volta ao modelo da tela
   assert.equal(txt(col('bb', 6)), 'aaaaaa');
+});
+
+test('3 lotes na mesma tela (NT Flexível + NT Reto + NT Quina, 45 × 4 m): cada placa com o modelo dela; tirar um modelo devolve as placas ao da tela', () => {
+  const cat = catalogoInicial(), idx = M.indexar(cat);
+  const NTF = idx.get('led-nt-flex').painel, NT = idx.get('led-nt').painel, NTQ = idx.get('led-nt-q').painel, NT2 = idx.get('led-nt-50x100').painel;
+  assert.deepEqual(Cab.misturaDeModelos([NTF, NT, NTQ]), { u: 0.5, k: [1, 1, 1], px_a: 168 });
+  assert.deepEqual(Cab.misturaDeModelos([NTF, NT, NTQ, NT2]).k, [1, 1, 1, 2]);                // até 4 modelos
+  assert.equal(Cab.misturaDeModelos([NTF, NT, NTQ, NT2, NT]), null);                           // 5 não
+  assert.equal(Cab.misturaDeModelos([NTF, NT, idx.get('led-p39-l1').painel]), null);          // um de outro pixel (P3.9) desliga
+  // pontas curvas com o Flexível, o reto no meio com NT Reto e NT Quina
+  const C8 = l => l.repeat(8);
+  const cols = [...Array(20).fill(C8('a')), ...Array(25).fill(C8('b')), ...Array(24).fill(C8('c')), ...Array(21).fill(C8('a'))];
+  const t = { id: 'p1', nome: 'Plenária', painel: 'led-nt-flex', modo: 'medida', largura_m: 45, altura_m: 4, montagem: 'chao', mistura: { paineis: ['led-nt', 'led-nt-q'], colunas: cols } };
+  const g = M.geometriaDaTela(t, idx);
+  assert.deepEqual([g.gabinetes, g.mistura.n, g.colunas, g.linhas, g.cases], [720, { a: 328, b: 200, c: 192 }, 90, 8, 41 + 25 + 24]);
+  const pl = M.planoProjeto(t, NTF, M.outrosModelos(t, idx));
+  assert.deepEqual([pl.dados.portas.length, pl.energia.circuitos.length, pl.energia.w_total], [45, 45, 720 * 124.5]);
+  assert.ok(pl.dados.portas.every(p => p.gabinetes === 16));
+  assert.equal(Cab.modeloDaPlaca(pl, Cab.gabineteEm(pl, 50, 3)), NTQ);
+  assert.deepEqual(M.planoSala([t], cat, {}).telas[0].modelos, ['Absen NT P2.9 · Flexível', 'Absen NT P2.9', 'Absen NT P2.9 · Quina']);
+  // um modelo que saiu do catálogo desliga a mistura: a tela fica com o dela (90 × 8 Flexível)
+  assert.equal(M.geometriaDaTela(t, M.indexar(cat.filter(c => c.id !== 'led-nt-q'))).mistura, undefined);
+  // o pincel com 3 modelos e a coluna inteira
+  const K = { a: 1, b: 1, c: 1 }, col = s => Cab.colunasDaMistura([s], 1, s.length, K)[0], txt = bs => Cab.textoDaColuna(bs);
+  assert.equal(txt(Cab.pintarPlaca(col('aaaa'), 1, 'c', K, 4)), 'acaa');
+  assert.equal(txt(Cab.colunaCheia(4, K, 'c')), 'cccc');
+  assert.equal(txt(Cab.colunasDaMistura(['abdc'], 1, 4, K)[0]), 'aaaa');                     // letra sem modelo: volta ao da tela
+  // tirar o 'b': as placas dele voltam para o da tela e o 'c' vira 'b'
+  assert.deepEqual(Cab.tirarModelo(['aabbcc', 'abcabc'], 'b', K), ['aaaabb', 'aabaab']);
+  assert.deepEqual(Cab.tirarModelo(['abbc'], 'b', { a: 1, b: 2, c: 1 }), ['aaaaab']);          // a grande vira 2 pequenas
+  assert.deepEqual(Cab.tirarModelo(['ab', 'abb'], 'b', { a: 2, b: 1 }), ['', 'aa']);           // não fecha: a coluna volta inteira
+  assert.deepEqual(Cab.tirarModelo(['ab'], 'a', K), ['ab']);                                   // o da tela não sai
 });

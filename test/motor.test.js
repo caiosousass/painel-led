@@ -831,7 +831,7 @@ test('excluir o evento inteiro: some todas as salas (canceladas também) e os it
 test('placas misturadas na lista: cada modelo com os cases, jumpers e chapinhas dele; o resto pela tela inteira', () => {
   const cat = catalogoInicial();
   const cols = ['aaaabbb', 'aaaabbb', 'bbbbb', 'bbbbb', 'bbbbb', 'bbbbb', 'a'.repeat(10), 'a'.repeat(10)];
-  const t = { id: 't1', nome: 'Central', painel: 'led-nt', modo: 'medida', largura_m: 4, altura_m: 5, montagem: 'chao', mistura: { painel: 'led-nt-50x100', colunas: cols } };
+  const t = { id: 't1', nome: 'Central', painel: 'led-nt', modo: 'medida', largura_m: 4, altura_m: 5, montagem: 'chao', mistura: { paineis: ['led-nt-50x100'], colunas: cols } };
   const res = M.calcularSugestoes([t], cat, regrasIniciais(), {});
   const q = id => (res.itens.get(id) || { qtd: 0 }).qtd;
   assert.equal(q('led-nt'), 5);           // 28 NT ÷ 8 por case = 4 + 1 de reserva
@@ -841,13 +841,33 @@ test('placas misturadas na lista: cada modelo com os cases, jumpers e chapinhas 
   assert.equal(q('cunha'), 10);           // 8 colunas da tela inteira × 1,2
   const o = res.itens.get('led-nt-50x100').origens[0];
   assert.equal(o.regra, 'r-painel-cases');
-  assert.equal(o.tela_nome, 'Central · Absen NT P2.9 · 0,5×1 m');
+  assert.equal(o.tela_nome, 'Central · P2.9mm Absen NT 50x100');   // o nome do item (lotes do mesmo modelo se distinguem)
   assert.deepEqual([res.totais.gabinetes, res.totais.cases], [54, 4 + 7]);
   const tot = M.totaisLista({ telas: [t] }, [], cat);
   assert.equal(tot.peso_painel_kg, +(28 * 7.8 + 26 * 13.2).toFixed(1));
   // a tela de NT 0,5 × 1 com 2,5 m: a fileira que sobra em cima vai com a placa pequena (sem arredondar para 3 m)
   const g = M.geometriaDaTela({ painel: 'led-nt-50x100', modo: 'medida', largura_m: 4, altura_m: 2.5, mistura: { painel: 'led-nt', colunas: [] } }, cat);
-  assert.deepEqual([g.altura_m, g.mistura.n_a, g.mistura.n_b, g.linhas_modelo], [2.5, 16, 8, 2.5]);
+  assert.deepEqual([g.altura_m, g.mistura.n.a, g.mistura.n.b, g.linhas_modelo], [2.5, 16, 8, 2.5]);
   // em m² não tem desenho: a mistura não vale
   assert.equal(M.geometriaDaTela({ painel: 'led-nt', modo: 'm2', m2: 10, mistura: { painel: 'led-nt-50x100', colunas: [] } }, cat).mistura, undefined);
+});
+
+test('3 lotes na lista: case e chapinha de cada lote; o jumper que serve aos três soma antes de arredondar', () => {
+  const cat = catalogoInicial();
+  const C8 = l => l.repeat(8);
+  const cols = [...Array(20).fill(C8('a')), ...Array(25).fill(C8('b')), ...Array(24).fill(C8('c')), ...Array(21).fill(C8('a'))];
+  const t = { id: 'p1', nome: 'Plenária', painel: 'led-nt-flex', modo: 'medida', largura_m: 45, altura_m: 4, montagem: 'chao', mistura: { paineis: ['led-nt', 'led-nt-q'], colunas: cols } };
+  const res = M.calcularSugestoes([t], cat, regrasIniciais(), {});
+  const q = id => (res.itens.get(id) || { qtd: 0 }).qtd, origem = id => res.itens.get(id).origens[0];
+  assert.deepEqual([q('led-nt-flex'), q('led-nt'), q('led-nt-q')], [41 + 1, 25 + 1, 24 + 1]);   // 328 / 200 / 192 placas, 8 por case, + 1 de reserva
+  assert.deepEqual([q('chap-nt-flex'), q('chap-nt'), q('chap-nt-q')], [120, 70, 70]);
+  assert.equal(origem('chap-nt').tela_nome, 'Plenária · P2.9mm Absen NT Reto');
+  assert.equal(origem('led-nt-q').regra, 'r-painel-cases');
+  // pc-1m serve aos 3 lotes: 720 × 1,05 → 760 (lote por lote daria 350 + 210 + 210 = 770)
+  assert.deepEqual([q('pc-1m'), q('rj-1m')], [760, 760]);
+  assert.equal(origem('pc-1m').tela_nome, 'Plenária');
+  assert.deepEqual([res.totais.gabinetes, res.totais.cases, res.erros.length], [720, 90, 0]);
+  // o resumo da tela: peso e consumo de cada lote
+  const tot = M.totaisLista({ telas: [t] }, [], cat);
+  assert.equal(tot.peso_painel_kg, +(328 * 7.7 + 200 * 7.8 + 192 * 7.7).toFixed(1));
 });

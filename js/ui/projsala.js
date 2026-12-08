@@ -65,7 +65,7 @@ function telaHtml(ctx, lista, t, i, n, it, pode, leds) {
   if (it && it.pl) {
     const d = it.pl.dados, e = it.pl.energia;
     const mxp = it.pl.mistura;
-    res = `<span>${mxp ? `<b>${it.g.gabinetes} gab</b> (${mxp.n_a} + ${mxp.n_b}, placas misturadas)` : `${it.pl.colunas} × ${it.pl.linhas} = <b>${it.g.gabinetes} gab</b>`}</span>
+    res = `<span>${mxp ? `<b>${it.g.gabinetes} gab</b> (${Object.values(mxp.n).join(' + ')}, placas misturadas)` : `${it.pl.colunas} × ${it.pl.linhas} = <b>${it.g.gabinetes} gab</b>`}</span>
       <span><b>${pl1(d.portas.length, 'porta', 'portas')}</b> ${d.modo === 'cheia' ? '(enchendo a porta)' : `(${d.sentido === 'horizontal' ? pl1(d.linhas_por_porta, 'fileira', 'fileiras') : pl1(d.linhas_por_porta, 'coluna', 'colunas')} · ${d.sentido})`}</span>
       <span>${pl1(e.circuitos.length, 'circuito', 'circuitos')}</span><span>${pl1(e.reguas.length, 'régua', 'réguas')}</span>
       <span>${it.ctrl.item ? (it.ctrl.qtd > 1 ? it.ctrl.qtd + ' × ' : '') + NOME_CTRL[it.ctrl.item] : 'sem controladora'}</span>

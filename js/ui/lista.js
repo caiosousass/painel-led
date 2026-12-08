@@ -167,8 +167,9 @@ export function render(ctx, [id]) {
     if (info && info.erro === 'sem_painel') res = '<span class="vermelho">Escolha o painel.</span>';
     else if (b && b.gabinetes) {
       const ajuste = t.modo === 'medida' && (Math.abs(b.largura_m - (+t.largura_m || 0)) > 0.001 || Math.abs(b.altura_m - (+t.altura_m || 0)) > 0.001);
-      const mxb = b.mistura, nomeM = id => B.esc(((ctx.item(id) || {}).nome || '').replace('Case de Led ', ''));
-      res = `${b.colunas && !mxb ? `<span>${b.colunas} × ${b.linhas} =</span>` : ''}<span><b>${b.gabinetes} gabinetes</b>${mxb ? ` (${mxb.n_a} × ${nomeM(t.painel)} + ${mxb.n_b} × ${nomeM(mxb.painel)})` : ''}</span>
+      const mxb = b.mistura, nomeM = id => B.esc(((ctx.item(id) || {}).nome || id || '').replace('Case de Led ', ''));
+      const porModelo = mxb ? Object.keys(mxb.modelos).map(l => `${mxb.n[l]} × ${nomeM(mxb.ids[l])}`).join(' + ') : '';
+      res = `${b.colunas && !mxb ? `<span>${b.colunas} × ${b.linhas} =</span>` : ''}<span><b>${b.gabinetes} gabinetes</b>${mxb ? ` (${porModelo})` : ''}</span>
         ${b.largura_m ? `<span class="${ajuste ? 'amarelo' : ''}">${B.num(b.largura_m)} × ${B.num(b.altura_m)} m${ajuste ? ' (ajustado ao gabinete)' : ''}</span>` : ''}
         <span><b>${b.cases} cases</b></span><span>${b.circuitos} circuitos</span><span>${b.portas} portas</span>
         <span>${B.num(b.potencia_max_w / 1000, 1)} kW máx</span><span>${B.num(b.peso_painel_kg, 1)} kg</span>`;

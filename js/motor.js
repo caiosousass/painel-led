@@ -10,7 +10,7 @@
  *  - Datas sempre 'YYYY-MM-DD' (string). Nada de new Date('2026-09-12') — em UTC-3 vira dia 11.
  */
 
-import { PROJETO_PADRAO, RACKS, CONTROLADORAS, FAMILIA_CTRL, nomeCtrl, SALA_PADRAO, configTela, escolherSentido, planoTela, controladorasDaTela, planoSala as planoSalaCab, misturaCompativel, colunasDaMistura } from './cabeamento.js';
+import { PROJETO_PADRAO, RACKS, CONTROLADORAS, FAMILIA_CTRL, nomeCtrl, SALA_PADRAO, configTela, escolherSentido, planoTela, controladorasDaTela, planoSala as planoSalaCab, misturaDeModelos, colunasDaMistura, LETRAS } from './cabeamento.js';
 
 const EPS = 1e-9;
 
@@ -167,64 +167,80 @@ export const MODOS_TELA = ['medida', 'grade', 'm2', 'gabinetes'];
 export const MONTAGENS = ['chao', 'aereo', 'totem', 'balcao', 'outro'];
 
 /* ============================================================
- * Placas misturadas (tela.mistura = { painel: '<2º modelo>', colunas: ['aaaabbb', …] }): a mesma tela com dois
- * modelos do mesmo pixel — NT 0,5 × 0,5 com NT 0,5 × 1, por exemplo. As contas de placa (grade fina, colunas,
- * qual placa vai onde) moram em cabeamento.js; aqui elas viram as bases da lista: cada modelo conta os gabinetes,
- * cases e acessórios dele.
+ * Placas misturadas (tela.mistura = { paineis: ['<2º modelo>', '<3º>', …], colunas: ['aaaabbb', …] }): a mesma
+ * tela com até 4 modelos do mesmo pixel — NT 0,5 × 0,5 com NT 0,5 × 1, os 3 lotes de NT (Flexível, Reto e
+ * Quina)… As contas de placa (grade fina, colunas, qual placa vai onde) moram em cabeamento.js; aqui elas viram as
+ * bases da lista: cada modelo conta os gabinetes, cases e acessórios dele.
  * ============================================================ */
 
-/* os dados do 2º modelo da tela (null se ela não mistura) */
-export function outroModelo(tela, cat) {
-  const id = tela && tela.mistura && tela.mistura.painel;
-  if (!id || id === tela.painel) return null;
-  const c = cat instanceof Map ? cat.get(id) : (cat || []).find(x => x && x.id === id);
-  return c && c.painel ? c.painel : null;
+/* os ids dos outros modelos da tela, na ordem das letras b, c, d (a v71 gravava um só, em tela.mistura.painel) */
+export function idsDaMistura(tela) {
+  const mx = tela && tela.mistura;
+  if (!mx) return [];
+  const ids = Array.isArray(mx.paineis) ? mx.paineis : mx.painel ? [mx.painel] : [];
+  return ids.slice(0, LETRAS.length - 1);
 }
 
-/* A mistura da tela, se ela vale: só com a tela em medida ou em colunas × linhas e os dois modelos compatíveis.
- * C × L = a grade fina (L em fileiras da placa menor). fino = o "painel" da grade fina, para o cabeamento. */
-export function misturaDaTela(tela, A, B) {
-  if (!tela || !tela.mistura || !A || !B) return null;
+/* os dados (painel) dos outros modelos da tela, na ordem; null no lugar de um que não está no catálogo */
+export function outrosModelos(tela, cat) {
+  return idsDaMistura(tela).map(id => {
+    const c = id ? (cat instanceof Map ? cat.get(id) : (cat || []).find(x => x && x.id === id)) : null;
+    return c && c.painel ? c.painel : null;
+  });
+}
+
+/* A mistura da tela, se ela vale: só com a tela em medida ou em colunas × linhas e todos os modelos compatíveis
+ * (um que sumiu do catálogo ou não mistura desliga a mistura: a tela fica com o modelo dela).
+ * C × L = a grade fina (L em fileiras da placa mais baixa). fino = o "painel" da grade fina, para o cabeamento. */
+export function misturaDaTela(tela, A, outros) {
+  const xs = Array.isArray(outros) ? outros : outros ? [outros] : [];
+  if (!tela || !tela.mistura || !A || !xs.length || xs.some(x => !x)) return null;
   const modo = tela.modo || 'medida';
   if (modo !== 'medida' && modo !== 'grade') return null;
-  const cp = misturaCompativel(A, B);
+  const cp = misturaDeModelos([A, ...xs]);
   if (!cp) return null;
+  const idDe = [tela.painel, ...idsDaMistura(tela)];
+  const K = {}, modelos = {}, ids = {};
+  [A, ...xs].forEach((m, i) => { const l = LETRAS[i]; K[l] = cp.k[i]; modelos[l] = m; ids[l] = idDe[i] || null; });
   const gl = num(A.larg_m) || 0.5;
   const C = modo === 'grade' ? Math.max(0, Math.round(num(tela.colunas))) : Math.max(0, Math.round(num(tela.largura_m) / gl + EPS));
-  const L = modo === 'grade' ? Math.max(0, Math.round(num(tela.linhas))) * cp.kA : Math.max(0, Math.round(num(tela.altura_m) / cp.u + EPS));
+  const L = modo === 'grade' ? Math.max(0, Math.round(num(tela.linhas))) * K.a : Math.max(0, Math.round(num(tela.altura_m) / cp.u + EPS));
   if (!(C > 0 && L > 0)) return null;
-  const colunas = colunasDaMistura(tela.mistura.colunas, C, L, cp.kA, cp.kB);
-  const n_b = colunas.reduce((s, col) => s + col.filter(b => b.m === 'b').length, 0);
-  const n_a = colunas.reduce((s, col) => s + col.length, 0) - n_b;
+  const colunas = colunasDaMistura(tela.mistura.colunas, C, L, K);
+  const n = {};   // placas de cada modelo
+  for (const l of Object.keys(K)) n[l] = 0;
+  for (const col of colunas) for (const b of col) n[b.m]++;
   return {
-    painel: tela.mistura.painel, C, L, u: cp.u, kA: cp.kA, kB: cp.kB, colunas, n_a, n_b,
-    fino: Object.assign({}, A, { alt_m: cp.u, px_a: cp.px_a }), modelos: { a: A, b: B }
+    ids, C, L, u: cp.u, K, colunas, n,
+    fino: Object.assign({}, A, { alt_m: cp.u, px_a: cp.px_a }), modelos
   };
 }
 
 function geometriaMista(tela, mx) {
-  const { a: A, b: B } = mx.modelos, gl = num(A.larg_m) || 0.5;
+  const A = mx.modelos.a, gl = num(A.larg_m) || 0.5, ls = Object.keys(mx.modelos);
   const area = m => (num(m.larg_m) || 0.5) * (num(m.alt_m) || 0.5);
   const porCase = m => num(m.por_case) || 6;
   const porCirc = m => num(m.por_circuito) || (num(m.w_max) ? Math.max(1, Math.floor(3500 / num(m.w_max))) : 12);
   const casesDe = (n, m) => (n ? arredonda(n / porCase(m), 'cima') : 0);
   const circDe = (n, m) => (n ? arredonda(n / porCirc(m), 'cima') : 0);
-  const soma = k => mx.n_a * num(A[k]) + mx.n_b * num(B[k]);
-  const gabinetes = mx.n_a + mx.n_b;
+  const soma = f => ls.reduce((s, l) => s + f(mx.n[l], mx.modelos[l]), 0);
+  const somaK = k => soma((n, m) => n * num(m[k]));
+  const gabinetes = soma(n => n);
   const pixels = mx.C * mx.L * num(A.px_l) * num(mx.fino.px_a);
   const pxPorta = num(A.px_porta) || 650000;
   const chao = (tela.montagem || 'chao') === 'chao';
   const est = chao ? estruturaTela(tela, mx.fino, { colunas: mx.C, linhas: mx.L }) : null;
   const apoios = est ? est.fileiras : 0;
   const nPilha = h => (est ? est.pilha.filter(x => x === h).length : 0);
-  const parte = (n, m) => ({ gabinetes: n, cases: casesDe(n, m), m2: +(n * area(m)).toFixed(3) });
+  const partes = {};   // o que é de cada modelo (as bases das regras dele na lista)
+  for (const l of ls) { const n = mx.n[l], m = mx.modelos[l]; partes[l] = { gabinetes: n, cases: casesDe(n, m), m2: +(n * area(m)).toFixed(3) }; }
   return {
     tela: 1,
-    gabinetes, colunas: mx.C, linhas: mx.L, linhas_modelo: +(mx.L / mx.kA).toFixed(3),
+    gabinetes, colunas: mx.C, linhas: mx.L, linhas_modelo: +(mx.L / mx.K.a).toFixed(3),
     largura_m: +(mx.C * gl).toFixed(3), altura_m: +(mx.L * mx.u).toFixed(3),
-    m2: +(mx.n_a * area(A) + mx.n_b * area(B)).toFixed(3),
-    cases: casesDe(mx.n_a, A) + casesDe(mx.n_b, B),
-    circuitos: circDe(mx.n_a, A) + circDe(mx.n_b, B),
+    m2: +soma((n, m) => n * area(m)).toFixed(3),
+    cases: soma(casesDe),
+    circuitos: soma(circDe),
     pixels,
     portas: pixels ? arredonda(pixels / pxPorta, 'cima') : 0,
     gab_por_porta: num(A.px_l) * num(mx.fino.px_a) ? Math.floor(pxPorta / (num(A.px_l) * num(mx.fino.px_a))) : 0,
@@ -235,31 +251,32 @@ function geometriaMista(tela, mx) {
     pesos: est ? apoios * est.pesos : 0,
     mf_alto: est ? est.alto : 0,
     mf_segunda_linha: est && est.segunda_linha ? apoios : 0,
-    peso_painel_kg: +soma('kg').toFixed(1),
-    potencia_max_w: soma('w_max'),
-    potencia_med_w: soma('w_med'),
+    peso_painel_kg: +somaK('kg').toFixed(1),
+    potencia_max_w: somaK('w_max'),
+    potencia_med_w: somaK('w_med'),
     chao: chao ? 1 : 0,
-    mistura: Object.assign({}, mx, { a: parte(mx.n_a, A), b: parte(mx.n_b, B) })
+    mistura: Object.assign({}, mx, { partes })
   };
 }
 
-/* a geometria da tela pelo catálogo (Map ou lista), com o 2º modelo se ela mistura placas; null sem painel */
+/* a geometria da tela pelo catálogo (Map ou lista), com os outros modelos se ela mistura placas; null sem painel */
 export function geometriaDaTela(tela, cat) {
   if (!tela) return null;
   const c = cat instanceof Map ? cat.get(tela.painel) : (cat || []).find(x => x && x.id === tela.painel);
-  return c && c.painel ? geometria(tela, c.painel, outroModelo(tela, cat)) : null;
+  return c && c.painel ? geometria(tela, c.painel, outrosModelos(tela, cat)) : null;
 }
 
 /* a estrutura (mão francesa e pesos) da tela pelo catálogo, com placas misturadas ou não */
 export function estruturaDaTela(tela, cat) {
   const c = tela && (cat instanceof Map ? cat.get(tela.painel) : (cat || []).find(x => x && x.id === tela.painel));
   if (!c || !c.painel) return null;
-  const mx = misturaDaTela(tela, c.painel, outroModelo(tela, cat));
+  const mx = misturaDaTela(tela, c.painel, outrosModelos(tela, cat));
   return mx ? estruturaTela(tela, mx.fino, { colunas: mx.C, linhas: mx.L }) : estruturaTela(tela, c.painel);
 }
 
-export function geometria(tela, painel, outro) {
-  const mx = outro ? misturaDaTela(tela, painel, outro) : null;
+/* outros = os dados dos outros modelos (outrosModelos), se a tela mistura placas */
+export function geometria(tela, painel, outros) {
+  const mx = outros ? misturaDaTela(tela, painel, outros) : null;
   if (mx) return geometriaMista(tela, mx);
   const p = painel || {};
   const gl = num(p.larg_m) || 0.5, ga = num(p.alt_m) || 0.5;
@@ -325,8 +342,8 @@ export { PROJETO_PADRAO, RACKS, CONTROLADORAS, FAMILIA_CTRL, nomeCtrl, SALA_PADR
 export function configProjeto(tela) { return configTela(tela && tela.projeto); }
 
 /* O plano de uma tela com colunas × linhas conhecidas (null se ela foi informada em m² ou gabinetes) */
-export function planoProjeto(tela, painel, outro) {
-  const g = geometria(tela, painel, outro);
+export function planoProjeto(tela, painel, outros) {
+  const g = geometria(tela, painel, outros);
   if (!g.colunas || !g.linhas) return null;
   const mx = g.mistura;
   return planoTela({ colunas: g.colunas, linhas: g.linhas, painel: mx ? mx.fino : painel, cfg: tela.projeto,
@@ -340,7 +357,7 @@ export function planoSala(telas, cat, sala) {
   for (const t of telas || []) {
     const c = idx.get(t.painel);
     if (!c || !c.painel) continue;
-    const g = geometria(t, c.painel, outroModelo(t, idx));
+    const g = geometria(t, c.painel, outrosModelos(t, idx));
     if (!g.gabinetes) continue;
     const mx = g.mistura;
     entra.push({
@@ -525,7 +542,7 @@ export function calcularSugestoes(telas, catalogo, regras, { sala, linhas } = {}
       erros.push({ tipo: 'tela_sem_painel', tela: tela.id });
       continue;
     }
-    const bases = geometria(tela, painelItem.painel, outroModelo(tela, cat));
+    const bases = geometria(tela, painelItem.painel, outrosModelos(tela, cat));
     if (bases.gabinetes && daSala.has(tela)) Object.assign(bases, basesDoProjeto(daSala.get(tela)));
     infoTelas.push({ id: tela.id, bases, erro: bases.gabinetes ? null : 'sem_medida' });
     if (!bases.gabinetes) continue;
@@ -536,20 +553,37 @@ export function calcularSugestoes(telas, catalogo, regras, { sala, linhas } = {}
     let daTela = ativas.filter(r => regraValeParaTela(r, tela));
     const mx = bases.mistura;
     if (mx) {
-      // placas misturadas: as regras de um modelo (o case do painel, jumpers, chapinhas…) valem para cada modelo
-      // com os gabinetes e cases dele (NT 0,5 × 0,5 → jumper de 1 m; NT 0,5 × 1 → de 1,5 m); as outras, para a
-      // tela inteira. A cópia do 2º modelo volta com o id da regra dela (_regra).
+      // placas misturadas: as regras de um modelo (o case do painel, jumpers, chapinhas…) valem com os gabinetes e
+      // cases dos modelos a que servem (NT 0,5 × 0,5 → jumper de 1 m; NT 0,5 × 1 → de 1,5 m); as outras, para a
+      // tela inteira. Modelos que dão no mesmo item somam antes de arredondar (3 lotes de NT → um jumper de 1 m só,
+      // sem a sobra do arredondamento em cada lote). A cópia sem o modelo da tela leva o id da regra em _regra.
       const doModelo = r => r.item === '@painel' || (Array.isArray(r.paineis) && r.paineis.length > 0);
-      const deA = Object.assign({}, bases, mx.a), deB = Object.assign({}, bases, mx.b);
-      const telaB = Object.assign({}, tela, { painel: mx.painel });
-      daTela = daTela.map(r => (doModelo(r) ? Object.assign({}, r, { _bases: deA, _rotulo: mx.modelos.a.modelo || '' }) : r))
-        .concat(ativas.filter(r => doModelo(r) && regraValeParaTela(r, telaB)).map(r => Object.assign({}, r, {
-          id: r.id + '#b', _regra: r.id, _bases: deB, _rotulo: mx.modelos.b.modelo || '', item: r.item === '@painel' ? mx.painel : r.item
-        })));
+      const ls = Object.keys(mx.modelos);
+      const nomeDe = l => { const c = cat.get(mx.ids[l]); return (c && c.nome ? String(c.nome).replace(/^Case de Led\s+/i, '') : '') || mx.modelos[l].modelo || ''; };
+      const copias = [];
+      for (const r of ativas) {
+        if (!doModelo(r)) continue;
+        const grupos = new Map();   // item → as letras dos modelos que dão nele
+        for (const l of ls) {
+          if (!regraValeParaTela(r, Object.assign({}, tela, { painel: mx.ids[l] }))) continue;
+          const item = r.item === '@painel' ? mx.ids[l] : r.item;
+          if (!grupos.has(item)) grupos.set(item, []);
+          grupos.get(item).push(l);
+        }
+        for (const [item, lt] of grupos) {
+          const b = Object.assign({}, bases);
+          for (const k of ['gabinetes', 'cases', 'm2']) b[k] = +lt.reduce((s, l) => s + mx.partes[l][k], 0).toFixed(3);
+          copias.push(Object.assign({}, r, {
+            id: lt[0] === 'a' ? r.id : r.id + '#' + lt.join(''), _regra: r.id, _bases: b, item,
+            _rotulo: lt.length === ls.length ? '' : lt.map(nomeDe).join(' + ')
+          }));
+        }
+      }
+      daTela = daTela.filter(r => !doModelo(r)).concat(copias);
     }
     const resolve = id => (id === '@painel' ? tela.painel : (cat.has(id) ? id : null));
     const res = avaliar(daTela, bases, null, resolve);
-    for (const id of res.ciclo) erros.push({ tipo: 'ciclo', regra: id.replace(/#b$/, ''), tela: tela.id });
+    for (const id of res.ciclo) erros.push({ tipo: 'ciclo', regra: id.replace(/#[a-d]+$/, ''), tela: tela.id });
     for (const o of res.origens) {
       const rotulo = o.rotulo;
       delete o.rotulo;
@@ -674,7 +708,7 @@ export function totaisLista(lista, linhas, catalogo) {
   for (const t of (lista && lista.telas) || []) {
     const c = cat.get(t.painel);
     if (!c || !c.painel) continue;
-    const g = geometria(t, c.painel, outroModelo(t, cat));
+    const g = geometria(t, c.painel, outrosModelos(t, cat));
     gabinetes += g.gabinetes; pesoPainel += g.peso_painel_kg; potMax += g.potencia_max_w; potMed += g.potencia_med_w; m2 += g.m2;
   }
   for (const l of linhas || []) {

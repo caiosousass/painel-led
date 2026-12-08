@@ -150,60 +150,85 @@ export function portasManuais(m, C, L) {
 }
 
 /* ============================================================
- * Placas misturadas: a mesma tela com dois modelos de placa do mesmo pixel — NT 0,5 × 0,5 com NT 0,5 × 1,
- * V10 com NT… (pedido do Caio, 07/12/2026: "a resolução do painel é a mesma, porém os modelos de placa são
- * diferentes"). A grade é a da placa MENOR ("fileira fina"); a maior ocupa k fileiras dela na mesma coluna.
- * Cada coluna é a sequência das placas de cima para baixo: 'a' = o modelo da tela, 'b' = o 2º modelo
- * (tela.mistura = { painel: '<2º modelo>', colunas: ['aaaabbb', …] }). A grande vai em qualquer lugar.
+ * Placas misturadas: a mesma tela com até 4 modelos de placa do mesmo pixel — NT 0,5 × 0,5 com NT 0,5 × 1, os 3
+ * lotes de NT (Flexível, Reto e Quina) numa tela de 45 m… (pedidos do Caio, 07/12/2026: "a resolução do painel é a
+ * mesma, porém os modelos de placa são diferentes"; "quero usar 3 lotes diferentes de painéis"). A grade é a da
+ * placa MAIS BAIXA ("fileira fina"); uma placa mais alta ocupa k fileiras dela na mesma coluna. Cada coluna é a
+ * sequência das placas de cima para baixo, uma letra por placa: 'a' = o modelo da tela, 'b', 'c', 'd' = os outros,
+ * na ordem (tela.mistura = { paineis: ['<b>', '<c>'], colunas: ['aaaabbb', …] }). Qualquer placa vai em qualquer
+ * lugar. K = { a: kA, b: kB, … }: quantas fileiras finas cada modelo ocupa.
  * ============================================================ */
+export const LETRAS = 'abcd';
 
-/* Os dois modelos misturam? Mesma largura e o mesmo pixel (na largura e por metro de altura) e a altura de um
- * múltipla da do outro. Devolve a fileira fina (u, em m; px_a dela) e quantas fileiras cada um ocupa. */
+/* Os modelos misturam? Todos com a mesma largura e o mesmo pixel (na largura e por metro de altura) e a altura de
+ * cada um múltipla da do mais baixo (até 8 vezes). Devolve a fileira fina (u, em m; px_a dela, pelo 1º modelo) e
+ * quantas fileiras finas cada um ocupa (k, na ordem). */
+export function misturaDeModelos(ms) {
+  if (!Array.isArray(ms) || ms.length < 2 || ms.length > LETRAS.length || ms.some(m => !m)) return null;
+  const A = ms[0], larg = m => num(m.larg_m) || 0.5, alt = m => num(m.alt_m) || 0.5, dens = m => num(m.px_a) / alt(m);
+  const pxl = num(A.px_l), d0 = dens(A);   // d = pixels por metro de altura
+  if (!(pxl > 0) || !(d0 > 0)) return null;
+  if (ms.some(m => Math.abs(larg(m) - larg(A)) > 1e-6 || num(m.px_l) !== pxl || Math.abs(dens(m) - d0) > d0 * 0.005)) return null;
+  const u = Math.min(...ms.map(alt)), ks = ms.map(m => alt(m) / u);
+  if (ks.some(k => Math.abs(k - Math.round(k)) > 1e-6 || Math.round(k) > 8)) return null;
+  const k = ks.map(Math.round);
+  return { u, k, px_a: Math.round(num(A.px_a) / k[0]) };
+}
+/* dois modelos: a fileira fina e as fileiras de cada um ({ u, kA, kB, px_a }) ou null */
 export function misturaCompativel(A, B) {
-  if (!A || !B) return null;
-  const la = num(A.larg_m) || 0.5, lb = num(B.larg_m) || 0.5, aa = num(A.alt_m) || 0.5, ab = num(B.alt_m) || 0.5;
-  if (Math.abs(la - lb) > 1e-6 || !(num(A.px_l) > 0) || num(A.px_l) !== num(B.px_l)) return null;
-  const da = num(A.px_a) / aa, db = num(B.px_a) / ab;   // pixels por metro de altura
-  if (!(da > 0) || Math.abs(da - db) > da * 0.005) return null;
-  const u = Math.min(aa, ab), kA = aa / u, kB = ab / u;
-  if (Math.abs(kA - Math.round(kA)) > 1e-6 || Math.abs(kB - Math.round(kB)) > 1e-6 || Math.max(kA, kB) > 8) return null;
-  return { u, kA: Math.round(kA), kB: Math.round(kB), px_a: Math.round(num(A.px_a) / Math.round(kA)) };
+  const r = misturaDeModelos([A, B]);
+  return r && { u: r.u, kA: r.k[0], kB: r.k[1], px_a: r.px_a };
 }
+/* K dos modelos de uma mistura ({ a: dados, b: dados, … }); null se eles não misturam */
+export function fileirasDosModelos(modelos) {
+  const ls = [...LETRAS].filter(l => modelos && modelos[l]);
+  const r = misturaDeModelos(ls.map(l => modelos[l]));
+  if (!r) return null;
+  const K = {};
+  ls.forEach((l, i) => { K[l] = r.k[i]; });
+  return K;
+}
+/* o modelo de menos fileiras (ele enche as sobras); no empate, o da tela ou o primeiro */
+const maisBaixo = K => Object.keys(K).reduce((m, l) => (K[l] < K[m] ? l : m), 'a' in K ? 'a' : Object.keys(K)[0]);
 
-/* a coluna enchida com um modelo (de baixo para cima); o que sobra em cima vai com a placa menor */
-export function colunaCheia(L, kA, kB, m = 'a') {
-  const k = m === 'b' ? kB : kA, n = Math.floor(L / k), resto = L - n * k;
-  return blocosDaColuna((m === 'b' ? 'a' : 'b').repeat(resto) + m.repeat(n), kA, kB);
+/* a coluna enchida com um modelo (de baixo para cima); o que sobra em cima vai com a placa mais baixa */
+export function colunaCheia(L, K, m = 'a') {
+  const k = K[m] || 1, n = Math.floor(L / k), menor = maisBaixo(K);
+  return blocosDaColuna(menor.repeat(Math.floor((L - n * k) / (K[menor] || 1))) + m.repeat(n), K);
 }
-function blocosDaColuna(s, kA, kB) {
+function blocosDaColuna(s, K) {
   let r = 0;
-  return [...s].map(m => { const b = { m, k: m === 'b' ? kB : kA, r0: r }; r += b.k; return b; });
+  return [...s].map(m => { const b = { m, k: K[m] || 1, r0: r }; r += b.k; return b; });
 }
 export const textoDaColuna = bs => bs.map(b => b.m).join('');
 
 /* as placas de cada coluna (de cima para baixo): [{ m, k, r0 }]. Coluna sem desenho, ou que não fecha a altura
  * (a tela mudou de tamanho), fica com o modelo da tela. */
-export function colunasDaMistura(colunas, C, L, kA, kB) {
+export function colunasDaMistura(colunas, C, L, K) {
+  const letras = new RegExp('^[' + Object.keys(K).join('') + ']+$');
   const out = [];
   for (let c = 0; c < C; c++) {
     const s = Array.isArray(colunas) && typeof colunas[c] === 'string' ? colunas[c] : '';
-    const bs = /^[ab]+$/.test(s) ? blocosDaColuna(s, kA, kB) : null;
-    out.push(bs && bs.reduce((a, b) => a + b.k, 0) === L ? bs : colunaCheia(L, kA, kB, 'a'));
+    const bs = letras.test(s) ? blocosDaColuna(s, K) : null;
+    out.push(bs && bs.reduce((a, b) => a + b.k, 0) === L ? bs : colunaCheia(L, K, 'a'));
   }
   return out;
 }
 
-/* Põe uma placa do modelo m na fileira fina r da coluna (o toque do editor). Menor que a tocada: a tocada vira
- * placas menores; maior: junta as vizinhas — primeiro na altura em que as grandes se empilham a partir do chão,
- * depois para baixo, depois para cima. Devolve a coluna nova (a mesma, se já era) ou null se não cabe ali. */
-export function pintarPlaca(bs, r, m, kA, kB, L) {
+/* Põe uma placa do modelo m na fileira fina r da coluna (o toque do editor). Mais baixa que a tocada: a tocada vira
+ * placas do pincel (a sobra, se houver, vai em cima com a mais baixa); mais alta: junta as vizinhas — primeiro na
+ * altura em que as grandes se empilham a partir do chão, depois para baixo, depois para cima. Devolve a coluna
+ * nova (a mesma, se já era) ou null se não cabe ali. */
+export function pintarPlaca(bs, r, m, K, L) {
   const i = bs.findIndex(b => r >= b.r0 && r < b.r0 + b.k);
-  if (i < 0) return null;
-  const alvo = bs[i], kM = m === 'b' ? kB : kA;
+  if (i < 0 || !K[m]) return null;
+  const alvo = bs[i], kM = K[m];
   if (alvo.m === m) return bs;
   let s;
-  if (kM <= alvo.k) s = textoDaColuna(bs.slice(0, i)) + m.repeat(alvo.k / kM) + textoDaColuna(bs.slice(i + 1));
-  else {
+  if (kM <= alvo.k) {
+    const n = Math.floor(alvo.k / kM), menor = maisBaixo(K);
+    s = textoDaColuna(bs.slice(0, i)) + menor.repeat(alvo.k - n * kM) + m.repeat(n) + textoDaColuna(bs.slice(i + 1));
+  } else {
     const borda = new Set([0, ...bs.map(b => b.r0 + b.k)]);
     const ok = a => a >= 0 && a + kM <= L && borda.has(a) && borda.has(a + kM);
     const cands = [];
@@ -212,7 +237,33 @@ export function pintarPlaca(bs, r, m, kA, kB, L) {
     if (a == null) return null;
     s = textoDaColuna(bs.filter(b => b.r0 + b.k <= a)) + m + textoDaColuna(bs.filter(b => b.r0 >= a + kM));
   }
-  return blocosDaColuna(s, kA, kB);
+  return blocosDaColuna(s, K);
+}
+
+/* Tira o modelo da letra l da mistura: as placas dele voltam para o modelo da tela ('a'; se a altura não fecha,
+ * para o mais baixo que fecha) e as letras de depois andam uma para trás (tirar o 'b' de a/b/c: o 'c' vira 'b').
+ * Coluna que não fecha fica vazia (volta inteira para o modelo da tela). K = o da mistura antes de tirar. */
+export function tirarModelo(colunas, l, K) {
+  if (l === 'a' || !K || !K[l]) return (colunas || []).slice();
+  const ficam = ['a', ...Object.keys(K).filter(x => x !== 'a' && x !== l).sort((p, q) => K[p] - K[q])].filter(x => K[x]);
+  const anda = x => (x > l ? LETRAS[LETRAS.indexOf(x) - 1] : x);
+  return (colunas || []).map(s => {
+    if (typeof s !== 'string') return '';
+    let out = '', vao = 0;
+    const fecha = () => {
+      if (!vao) return true;
+      const x = ficam.find(y => vao % K[y] === 0);
+      if (!x) return false;
+      out += anda(x).repeat(vao / K[x]); vao = 0;
+      return true;
+    };
+    for (const ch of s) {
+      if (ch === l) { vao += K[l]; continue; }
+      if (!fecha()) return '';
+      out += anda(ch);
+    }
+    return fecha() ? out : '';
+  });
 }
 
 /* a placa que cobre a fileira fina r da coluna c ({ r0, k, m }); sem mistura, a própria célula */
@@ -222,7 +273,7 @@ export function gabineteEm(pl, c, r) {
   return { r0: r, k: 1, m: 'a' };
 }
 /* o modelo (dados do painel) de uma placa da tela */
-export const modeloDaPlaca = (pl, b) => (pl && pl.mistura ? (b.m === 'b' ? pl.mistura.modelos.b : pl.mistura.modelos.a) : pl && pl.painel) || {};
+export const modeloDaPlaca = (pl, b) => (pl && pl.mistura ? pl.mistura.modelos[b.m] || pl.mistura.modelos.a : pl && pl.painel) || {};
 
 /* réguas (juntam circuitos vizinhos até o limite de consumo) e os racks da tela sozinha */
 function reguasERacks(circuitos, cfg) {
@@ -258,13 +309,13 @@ function reguasERacks(circuitos, cfg) {
 }
 
 /* O plano de uma tela com placas misturadas. t.painel = o da grade fina (px_a e alt_m da fileira fina);
- * t.mistura = { colunas: [[{ m, k, r0 }]], modelos: { a, b } }. O cabo corre sempre na vertical (as fileiras das
+ * t.mistura = { colunas: [[{ m, k, r0 }]], modelos: { a, b, … } }. O cabo corre sempre na vertical (as fileiras das
  * colunas não se alinham); cada placa entra uma vez na corrente e o ponto dela é a fileira fina de BAIXO (a bolinha
  * e o caminho ficam no canto de baixo, como nas outras). Portas e circuitos cortam só entre placas. */
 function planoTelaMisto(t) {
   const C = Math.round(num(t.colunas)), L = Math.round(num(t.linhas));
   if (!(C > 0 && L > 0)) return null;
-  const mx = t.mistura, A = mx.modelos.a || {}, Bm = mx.modelos.b || {}, cols = mx.colunas;
+  const mx = t.mistura, modelos = mx.modelos, A = modelos.a || {}, cols = mx.colunas;
   const p = t.painel || {};
   const cfg = configTela(t.cfg);
   const pxCel = num(p.px_l) * num(p.px_a);
@@ -274,7 +325,7 @@ function planoTelaMisto(t) {
   const serp = cfg.serpentina !== false;
   const dono = cols.map(col => { const a = []; col.forEach((b, i) => { for (let j = 0; j < b.k; j++) a[b.r0 + j] = i; }); return a; });
   const placa = ([c, r]) => cols[c][dono[c][r]];
-  const mod = b => (b.m === 'b' ? Bm : A);
+  const mod = b => modelos[b.m] || A;
   const pxB = b => b.k * pxCel, wB = b => num(mod(b).w_max);
   const vistos = new Set();
   // as placas de uma sequência de células finas, na ordem, cada uma uma vez só na tela inteira
@@ -374,9 +425,11 @@ function planoTelaMisto(t) {
   const { reguas, racks, limR } = reguasERacks(circuitos, cfg);
 
   const todas = cols.flatMap(col => col);
-  const nB = todas.filter(b => b.m === 'b').length, nA = todas.length - nB;
-  const soma = k => nA * num(A[k]) + nB * num(Bm[k]);
-  const casesDe = (n, m) => (n && num(m.por_case) ? Math.ceil(n / num(m.por_case)) : 0);
+  const n = {};   // placas de cada modelo
+  for (const l of Object.keys(modelos)) n[l] = 0;
+  for (const b of todas) n[b.m] = (n[b.m] || 0) + 1;
+  const soma = k => Object.keys(n).reduce((s, l) => s + n[l] * num((modelos[l] || {})[k]), 0);
+  const casesDe = (q, m) => (q && num(m.por_case) ? Math.ceil(q / num(m.por_case)) : 0);
   const wTotal = todas.reduce((s, b) => s + wB(b), 0);
   const maiorBloco = cheia || manual ? 0 : Math.max(...op.blocos);
   const usados = portas.reduce((a, pt) => a + pt.caminho.length, 0);
@@ -384,10 +437,10 @@ function planoTelaMisto(t) {
     colunas: C, linhas: L, gabinetes: todas.length,
     largura_m: +(C * (num(p.larg_m) || 0.5)).toFixed(3), altura_m: +(L * (num(p.alt_m) || 0.5)).toFixed(3),
     px_l: num(p.px_l), px_a: num(p.px_a), cfg,
-    mistura: { colunas: cols, modelos: mx.modelos, n_a: nA, n_b: nB },
+    mistura: { colunas: cols, modelos, K: fileirasDosModelos(modelos), n },
     totais: {
       gabinetes: todas.length, pixels: C * L * pxCel, potencia_max_w: soma('w_max'), potencia_med_w: soma('w_med'),
-      peso_kg: +soma('kg').toFixed(1), cases: casesDe(nA, A) + casesDe(nB, Bm)
+      peso_kg: +soma('kg').toFixed(1), cases: Object.keys(n).reduce((s, l) => s + casesDe(n[l], modelos[l] || {}), 0)
     },
     dados: {
       modo: manual ? 'manual' : cheia ? 'cheia' : 'colunas', sentido: manual ? 'manual' : 'vertical', faixas: manual ? 0 : faixas.length,
@@ -617,7 +670,7 @@ export function planoSala(telas, sala) {
       largura_m: pl ? pl.largura_m : 0, altura_m: pl ? pl.altura_m : 0
     };
     const mx = pl && pl.mistura;
-    const modelos = mx ? [mx.n_a ? mx.modelos.a.modelo : '', mx.n_b ? mx.modelos.b.modelo : ''].filter(Boolean) : [p.modelo].filter(Boolean);
+    const modelos = mx ? [...new Set(Object.keys(mx.n).filter(l => mx.n[l]).map(l => (mx.modelos[l] || {}).modelo).filter(Boolean))] : [p.modelo].filter(Boolean);
     let portas, circuitos, reguas;
     if (pl) { portas = pl.dados.portas.length; circuitos = pl.energia.circuitos.length; reguas = pl.energia.reguas.length; }
     else {
