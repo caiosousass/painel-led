@@ -657,6 +657,10 @@ test('circuito: bloco que passa do limite se divide em colunas inteiras (P3.9 39
   const nt2 = cat.find(c => c.id === 'led-nt-50x100').painel;
   const lo = M.planoProjeto({ painel: 'led-nt-50x100', modo: 'medida', largura_m: 6, altura_m: 3 }, nt2);
   assert.equal(lo.energia.circuitos.length, 12);
+  // painel de 4 m: o máximo de 3 placas não corta a coluna no meio — continua 1 circuito por coluna (4 placas)
+  const lo4 = M.planoProjeto({ painel: 'led-nt-50x100', modo: 'medida', largura_m: 6, altura_m: 4 }, nt2);
+  assert.equal(lo4.energia.circuitos.length, 12);
+  assert.ok(lo4.energia.circuitos.every(c => c.gabinetes === 4 && new Set(c.caminho.map(q => q[0])).size === 1));
 });
 
 test('manutenção: período do dia / semana / mês e a produção da equipe dia a dia por técnico', () => {

@@ -387,16 +387,19 @@ function planoTelaMisto(t) {
     pt.cols = [...new Set(pt.caminho.map(([c]) => c))];
   });
 
-  // ---- circuitos: cada porta é um circuito, dividido se passar do limite (por consumo e por placas do modelo) ----
+  // ---- circuitos: cada porta é um circuito — sobe e desce como o cabo de sinal, sejam quais forem as placas (pedido
+  // do Caio, 07/12/2026: "pode fazer o cabeamento subindo e descendo independente dos modelos estarem misturados");
+  // passando do consumo do circuito (3,5 kW), divide em colunas inteiras. O máximo de placas por circuito do modelo
+  // (NT 0,5 × 1: 3) não vale aqui: cortava a coluna no meio (3 grandes | 1 + 2 | 2) ----
   const limW = Math.max(0.1, num(cfg.kw_circuito) || 3.5) * 1000;
-  const parte = b => {   // quanto do circuito a placa ocupa (no modelo dela: 1 / quantas cabem num circuito)
-    const w = wB(b), pc = num(mod(b).por_circuito), n = Math.min(pc > 0 ? pc : Infinity, w > 0 ? Math.floor(limW / w) : Infinity);
+  const parte = b => {   // quanto do circuito a placa ocupa (pelo consumo dela: 1 / quantas cabem num circuito)
+    const w = wB(b), n = w > 0 ? Math.floor(limW / w) : Infinity;
     return Number.isFinite(n) ? 1 / Math.max(1, n) : 0;
   };
   const carga = cam => cam.reduce((s, q) => s + parte(placa(q)), 0);
   const cabeNum = cam => carga(cam) <= 1 + 1e-9;
-  // Pedaços seguidos, o mínimo de circuitos: com o mesmo número de placas em cada (como numa tela de um modelo
-  // só) quando dá; senão, o consumo mais por igual — 3 NT 0,5 × 1 + 8 NT 0,5 × 0,5 + 3 NT 0,5 × 1 → 3 | 8 | 3.
+  // Pedaços seguidos, o mínimo de circuitos (só quando uma coluna sozinha passa do consumo): com o mesmo número de
+  // placas em cada (como numa tela de um modelo só) quando dá; senão, o consumo mais por igual.
   const cortar = cam => {
     if (cabeNum(cam)) return [cam];
     const encher = wMax => {   // enche cada circuito até o limite (e até wMax watts)
@@ -547,7 +550,10 @@ export function planoTela(t) {
     let pedacos;
     if (todo.length <= maxGab) pedacos = [todo];
     else {
-      const linhasPor = Math.floor(maxGab / pc.tam);
+      // o máximo de placas do modelo (NT 0,5 × 1: 3, da L'Oréal — 1 tronco por coluna) não corta a linha no meio:
+      // painel de 4 m = 1 coluna de 4 placas por circuito. Só o consumo (3,5 kW) corta uma linha.
+      const porW = wGab ? Math.floor(limW / wGab) : Infinity;
+      const linhasPor = Math.max(Math.floor(maxGab / pc.tam), porW >= pc.tam ? 1 : 0);
       pedacos = [];
       if (linhasPor >= 1) {
         let a = 0;

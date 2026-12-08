@@ -8,7 +8,8 @@
  * PAINÉIS: medidas, pixels, peso e consumo vêm do Projetech Calculator (PANELS).
  * pixels por porta (650.000) é PADRÃO A CONFIRMAR. Gabinetes por circuito: vazio = pelo consumo (até 3,5 kW por
  * circuito de powercon — no projeto da Syngenta cada bloco de porta, 21 gabinetes de V10, é um circuito); o NT 50×100
- * tem 3 (L’Oréal: 1 tronco por coluna).
+ * tem 3 (L’Oréal: 1 tronco por coluna) — esse máximo não corta coluna (4 m = 4 por circuito) e não vale na tela de
+ * placas misturadas (lá o circuito sobe e desce com a porta, como o sinal).
  *
  * REGRAS: tiradas de ~60 telas das listas conferidas (pasta "LISTAS (ATUALIZADO)").
  * Cada uma diz em obs de onde saiu. Tudo editável na tela de Regras.

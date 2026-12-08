@@ -688,9 +688,23 @@ test('placas misturadas: NT 0,5 × 0,5 com NT 0,5 × 1 em qualquer lugar — 4 p
   assert.ok(pl.dados.portas.every(p => p.pixels === 2 * 10 * 168 * 168));   // a mesma resolução em cada porta (EDID igual)
   // cada placa entra uma vez, pelo ponto dela (a fileira fina de baixo): a grande de baixo da 1ª coluna é a [0, 9]
   assert.deepEqual(pl.dados.portas[0].caminho, [[0, 9], [0, 7], [0, 5], [0, 3], [0, 2], [0, 1], [0, 0], [1, 0], [1, 1], [1, 2], [1, 3], [1, 5], [1, 7], [1, 9]]);
-  // AC: até 3 NT 0,5 × 1 por circuito; a porta misturada vira 3 grandes | 8 pequenas | 3 grandes (o consumo por igual)
-  assert.deepEqual(pl.energia.circuitos.filter(c => c.porta === 1).map(c => c.gabinetes), [3, 8, 3]);
+  // AC: o circuito é a porta — sobe e desce como o sinal, sejam quais forem as placas (antes o "3 NT 0,5 × 1 por
+  // circuito" cortava a coluna no meio: 3 | 8 | 3); 8 pequenas + 6 grandes = 2.490 W, cabe nos 3,5 kW
+  assert.deepEqual(pl.energia.circuitos.map(c => c.caminho), pl.dados.portas.map(p => p.caminho));
+  assert.equal(pl.energia.circuitos[0].w, 8 * 124.5 + 6 * 249);
+  // passando do consumo, divide em colunas inteiras (1,5 kW: cada coluna da porta 1 é um circuito — uma sobe, a outra desce)
+  const pl15 = M.planoProjeto(Object.assign({}, t, { projeto: { kw_circuito: 1.5 } }), NT, M.outrosModelos(t, idx));
+  const p1 = pl15.energia.circuitos.filter(c => c.porta === 1);
+  assert.deepEqual(p1.map(c => [...new Set(c.caminho.map(q => q[0]))]), [[0], [1]]);
+  assert.deepEqual(p1.map(c => c.gabinetes), [7, 7]);
   assert.equal(pl.energia.w_total, 28 * 124.5 + 26 * 249);
+  // a Plenária (NT Flexível 45 × 4 m com 23 colunas de NT 0,5 × 1): 45 portas = 45 circuitos, nenhum corta coluna
+  const plen = { id: 'pl', nome: 'Plenária', painel: 'led-nt-flex', modo: 'medida', largura_m: 45, altura_m: 4,
+    mistura: { paineis: ['led-nt-50x100'], colunas: Array.from({ length: 90 }, (_, c) => (c < 23 ? 'bbbb' : 'a'.repeat(8))) } };
+  const pp = M.planoSala([plen], cat, {}).telas[0].pl;
+  assert.equal(pp.energia.circuitos.length, 45);
+  assert.deepEqual(pp.energia.circuitos.map(c => c.caminho), pp.dados.portas.map(p => p.caminho));
+  assert.ok(pp.energia.circuitos.every(c => c.w <= 3500));
   // sem o 2º modelo no catálogo, a tela volta a ser de um modelo só (8 × 10 NT)
   assert.equal(M.geometriaDaTela(t, M.indexar(cat.filter(c => c.id !== 'led-nt-50x100'))).gabinetes, 80);
   // a placa grande desenhada inteira na folha, com a etiqueta do tamanho dela; no AC, o consumo de cada placa

@@ -134,8 +134,11 @@ No **Projeto da sala**, em cima, a sala vista de frente, em escala (zoom − / +
    consumo somam placa por placa. O **cabo de sinal** corre na vertical (as
    fileiras das colunas não se alinham), uma vez por placa: no caso do NovaLCT (8 colunas × 5 m: 2 colunas com 4
    pequenas + 3 grandes, 4 de grandes e 2 de pequenas) saem 4 portas de 14, 10, 10 e 20 placas, **todas com 336 × 1.680
-   px** (EDIDs iguais). Os **circuitos** cortam só entre placas e respeitam os 3 NT 0,5 × 1 por circuito (3 grandes | 8
-   pequenas | 3 grandes). Nas folhas, a placa grande sai inteira, com a etiqueta *WH-168x336* e o consumo dela no AC.
+   px** (EDIDs iguais). Os **circuitos** de AC seguem as portas: **sobem e descem como o cabo de sinal**, sejam quais
+   forem as placas (pedido do Caio, 07/12/2026 — antes o "3 NT 0,5 × 1 por circuito" cortava a coluna no meio). Só
+   passando do consumo (3,5 kW) a porta se divide, em colunas inteiras. A Plenária (NT Flexível 45 × 4 m com colunas
+   de NT 0,5 × 1): 45 portas = 45 circuitos, o maior com 1.992 W. Nas folhas, a placa grande sai inteira, com a
+   etiqueta *WH-168x336* e o consumo dela no AC.
 2. **Sinal** — escolha o padrão do cabo de cada tela pelos desenhos (o canto onde começa e o sentido, como a NovaStar
    mostra), serpentina, "linhas inteiras" ou "enche a porta" e o limite de pixels; ou **desenhe as portas à mão**:
    toque num gabinete e passe pelos outros na ordem do cabo (tocar no meio de uma porta continua dali; num gabinete
@@ -309,7 +312,8 @@ map do Calculator reparte igual). Linha que não cabe numa porta: a tela vira fa
 de 40 com limite 23 → 2 de 20). *Encher a porta* (o "Livre" do Calculator) = uma corrente só. O canto, o sentido e
 a serpentina vêm do Calculator; aqui, o automático escolhe o sentido que usa menos portas (empate: o que reparte
 por igual). Cada bloco de porta é um **circuito** (dividido se passar de 3,5 kW ou do máximo de gabinetes do
-painel — o NT 50×100 usa 3); a régua junta circuitos até **7,5 kW**. Os **racks** enchem até as saídas: 9 réguas
+painel — o NT 50×100 usa 3, da L'Oréal: 1 tronco por coluna; esse máximo nunca corta uma coluna no meio, então o
+NT 50×100 de 4 m fica com 1 circuito de 4 placas por coluna); a régua junta circuitos até **7,5 kW**. Os **racks** enchem até as saídas: 9 réguas
 num rack de 9 — a 10ª abre o 2º — e as réguas se repartem **por igual** (15 → 8 + 7; 24 → 8 + 8 + 8; pedido do Caio,
 07/12/2026: a Plenária de 45 m saía com 4 racks de 4). *Réguas por rack*, na sala, ainda aceita um número (até as
 saídas do rack); vazio é o padrão.
