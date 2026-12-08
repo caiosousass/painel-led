@@ -174,9 +174,11 @@ details.card:not([open])>summary{margin-bottom:0}
 input.erro,textarea.erro,select.erro{border-color:var(--danger)!important}
 .aviso-tela{font-size:12.5px;color:var(--t-amarelo);background:rgba(245,158,11,.10);border:1px solid rgba(245,158,11,.35);border-radius:10px;padding:7px 10px;margin:0 0 8px}
 .grade{display:grid;gap:10px}
-.g2{grid-template-columns:1fr 1fr} .g3{grid-template-columns:repeat(3,1fr)} .g4{grid-template-columns:repeat(4,1fr)} .g5{grid-template-columns:repeat(5,1fr)}
-@media (max-width:1100px){.g5{grid-template-columns:repeat(3,1fr)}}
-@media (max-width:560px){.g3{grid-template-columns:1fr 1fr}.g4{grid-template-columns:1fr 1fr}.g5{grid-template-columns:1fr 1fr}.m1{grid-template-columns:1fr}}
+.g2{grid-template-columns:1fr 1fr} .g3{grid-template-columns:repeat(3,1fr)} .g4{grid-template-columns:repeat(4,1fr)} .g5{grid-template-columns:repeat(5,minmax(0,1fr))}
+/* os botões grandes da linha de 5 (Listas): o texto quebra dentro do botão em vez de empurrar a linha para fora */
+.g5>*{min-width:0} .g5 .btn{white-space:normal;text-align:center;line-height:1.2}
+@media (max-width:1100px){.g5{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:560px){.g3{grid-template-columns:1fr 1fr}.g4{grid-template-columns:1fr 1fr}.g5{grid-template-columns:repeat(2,minmax(0,1fr))}.m1{grid-template-columns:1fr}}
 .dica{font-size:12.5px;color:var(--mut);margin:6px 0 0}
 input[type=search]{background:var(--campo);border:1px solid var(--line);border-radius:11px;padding:10px 12px;color:var(--txt);outline:none;width:100%;min-height:44px}
 .busca-linha{display:flex;gap:8px;align-items:center;margin-bottom:10px}
@@ -198,12 +200,15 @@ input[type=search]{background:var(--campo);border:1px solid var(--line);border-r
 .barra.grossa{height:12px}
 
 /* ===== listas de cartões (listas de evento) ===== */
-.lcards{display:grid;gap:10px}
-@media (min-width:760px){.lcards{grid-template-columns:1fr 1fr}}
+/* minmax(0, 1fr): a coluna não cresce com o texto (nome do evento + sala comprido empurrava o cartão para fora) */
+.lcards{display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}
+@media (min-width:760px){.lcards{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.lcards>*{min-width:0}
 .lcard{display:block;text-align:left;width:100%;background:linear-gradient(180deg,var(--card),var(--card2));border:1px solid var(--line);border-radius:14px;padding:13px 14px;cursor:pointer;color:var(--txt)}
 .lcard:hover{border-color:var(--acc)}
-.lcard .l1{display:flex;align-items:center;gap:8px}
-.lcard .l1 b{font-size:15.5px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lcard .l1{display:flex;align-items:flex-start;gap:8px}
+/* o título quebra em até 2 linhas (a sala e o "Monta dia" ficam à vista); passando disso, "…" */
+.lcard .l1 b{font-size:15.5px;line-height:1.35;flex:1;min-width:0;overflow:hidden;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2}
 .lcard .l2{font-size:12.5px;color:var(--mut);margin:4px 0 8px;display:flex;gap:10px;flex-wrap:wrap}
 .lcard .l3{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--mut)}
 .lcard .l1 .lcard-mais{margin:-6px -6px -6px 0;flex:none}

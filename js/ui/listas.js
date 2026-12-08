@@ -43,7 +43,7 @@ export function cartaoLista(ctx, l, { soSala } = {}) {
     rodape = `${B.barra(prog.pct, prog.pct === 100 ? 'verde' : '')}<span class="num">${prog.resolvidos}/${prog.total} · ${prog.pct}%</span>`;
   } else rodape = `<span>${linhas.filter(M.linhaAtiva).length} itens</span>`;
   return `<div class="lcard" data-lista="${B.esc(l.id)}" role="button" tabindex="0">
-    <div class="l1">${l.fixada ? `<span class="lcard-fixa" title="Fixada no topo">${B.ico('fixar')}</span>` : ''}<b>${B.esc(titulo)}</b>${B.pillStatus(l.status)}<button class="icon-btn sm lcard-mais" data-mais="${B.esc(l.id)}" title="Mais ações" aria-label="Mais ações">${B.ico('mais')}</button></div>
+    <div class="l1">${l.fixada ? `<span class="lcard-fixa" title="Fixada no topo">${B.ico('fixar')}</span>` : ''}<b title="${B.esc(titulo)}">${B.esc(titulo)}</b>${B.pillStatus(l.status)}<button class="icon-btn sm lcard-mais" data-mais="${B.esc(l.id)}" title="Mais ações" aria-label="Mais ações">${B.ico('mais')}</button></div>
     <div class="l2"><span>${l.os ? 'OS ' + B.esc(l.os) : 'sem OS'}</span><span>${quando}${dias != null && dias >= 0 && dias <= 7 && !['retornada', 'em_evento', 'cancelada'].includes(l.status) ? ' · <b class="' + (dias <= 1 ? 'vermelho' : 'amarelo') + '">' + B.emDias(dias) + '</b>' : ''}</span>
       <span>${(l.telas || []).length} pain${(l.telas || []).length === 1 ? 'el' : 'éis'}${gab ? ' · ' + gab + ' gab' : ''}</span></div>
     ${telasTxt || extra ? `<div class="l4">${telasTxt ? `<span>${B.esc(telasTxt)}</span>` : ''}${extra ? `<span class="mut2">${extra}</span>` : ''}</div>` : ''}
