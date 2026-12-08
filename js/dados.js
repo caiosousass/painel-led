@@ -97,7 +97,9 @@ export async function abrirDados({ supabaseUrl, supabaseKey, supabase } = {}) {
     modo: supabaseUrl && supabaseKey && supabase ? 'nuvem' : 'local',
     persistente: loja.persistente,
     usuario: null,           // { id, nome, papel, email }
-    sync: { online: typeof navigator === 'undefined' || navigator.onLine !== false, enviando: false, ultima: null, erro: null },
+    // pronto: já baixou o que mudou no servidor nesta sessão · puxando: baixando agora · adiou: uma lista
+    // esperou o download para recalcular (a tela redesenha quando ele termina)
+    sync: { online: typeof navigator === 'undefined' || navigator.onLine !== false, enviando: false, ultima: null, erro: null, pronto: false, puxando: false, adiou: false },
     sb: null
   };
 
@@ -263,29 +265,58 @@ export async function abrirDados({ supabaseUrl, supabaseKey, supabase } = {}) {
     return { k: kk, t: row.tabela, id: row.id, d: doc, del: !!row.excluido };
   }
 
-  async function puxar() {
+  /* Baixa o que mudou no servidor, em ordem de atualizado_em, página a página a partir do ÚLTIMO REGISTRO
+   * VISTO (não da posição). Por posição, o que era gravado no meio do download ia para o fim da fila e a
+   * página seguinte pulava registros que nunca mais vinham — o próprio aparelho grava no meio (as regras
+   * padrão). John Deere, 08/12/2026: um aparelho sem uso desde 05/12 ficou sem 3 linhas da Plenária e a
+   * lista recriou as 3 (NT Reto 9 + 9). Um download de cada vez. */
+  const PAGINA = 1000;
+  const SYNC_VERSAO = 2; // 2 (v78): cada aparelho baixa tudo de novo uma vez — recupera o que o download por posição pulou
+  let filaPuxar = Promise.resolve();
+  function puxar() {
+    const p = filaPuxar.catch(() => {}).then(puxarAgora);
+    filaPuxar = p;
+    return p;
+  }
+  async function puxarAgora() {
     if (!D.sb) return;
-    let desde = meta.get('ultimo_servidor') || '1970-01-01T00:00:00Z';
-    // 5 s de sobreposição: transação que comitou fora de ordem não escapa (reaplicar é inofensivo)
-    const desdeSeguro = new Date(new Date(desde).getTime() - 5000).toISOString();
-    let pagina = 0, maior = desde;
-    const mudou = new Set();
-    for (;;) {
-      const { data, error } = await D.sb.from('led_docs').select('*').gt('atualizado_em', desdeSeguro)
-        .order('atualizado_em', { ascending: true }).range(pagina * 1000, pagina * 1000 + 999);
-      if (error) throw error;
-      const regs = [];
-      for (const row of data) {
-        const r = receber(row);
-        if (r) { regs.push(r); mudou.add(row.tabela); }
-        if (row.atualizado_em > maior) maior = row.atualizado_em;
+    D.sync.puxando = true;
+    try {
+      const tudo = meta.get('sync_versao') !== SYNC_VERSAO;
+      const desde = (!tudo && meta.get('ultimo_servidor')) || '1970-01-01T00:00:00Z';
+      // 5 s de sobreposição: transação que comitou fora de ordem não escapa (reaplicar é inofensivo)
+      let cursor = new Date(new Date(desde).getTime() - 5000).toISOString(), noCursor = new Set(), maior = desde;
+      const mudou = new Set();
+      for (;;) {
+        const { data, error } = await D.sb.from('led_docs').select('*').gte('atualizado_em', cursor)
+          .order('atualizado_em', { ascending: true }).order('tabela', { ascending: true }).order('id', { ascending: true }).limit(PAGINA);
+        if (error) throw error;
+        const regs = [];
+        let novos = 0;
+        for (const row of data) {
+          if (row.atualizado_em === cursor && noCursor.has(row.tabela + ':' + row.id)) continue; // já veio na página anterior
+          novos++;
+          const r = receber(row);
+          if (r) { regs.push(r); mudou.add(row.tabela); }
+          if (row.atualizado_em > maior) maior = row.atualizado_em;
+        }
+        if (regs.length) await loja.gravar('docs', regs);
+        if (data.length < PAGINA || !novos) break; // !novos: página inteira no mesmo instante, já vista (não acontece na prática)
+        const ult = data[data.length - 1].atualizado_em;
+        const doUltimo = data.filter(r => r.atualizado_em === ult).map(r => r.tabela + ':' + r.id);
+        noCursor = new Set(ult === cursor ? [...noCursor, ...doUltimo] : doUltimo);
+        cursor = ult;
       }
-      if (regs.length) await loja.gravar('docs', regs);
-      if (data.length < 1000) break;
-      pagina++;
+      await D.setMeta('ultimo_servidor', maior);
+      if (tudo) await D.setMeta('sync_versao', SYNC_VERSAO);
+      const primeira = !D.sync.pronto;
+      D.sync.pronto = true;
+      if (mudou.size) avisar('outro', [...mudou]);
+      if (primeira) avisar('pronto', []);
+    } finally {
+      D.sync.puxando = false;
+      if (D.sync.adiou) { D.sync.adiou = false; avisar('outro', []); }
     }
-    await D.setMeta('ultimo_servidor', maior);
-    if (mudou.size) avisar('outro', [...mudou]);
   }
   D.puxar = puxar;
 
@@ -358,13 +389,19 @@ export async function abrirDados({ supabaseUrl, supabaseKey, supabase } = {}) {
     if (D.modo !== 'nuvem' || !D.sb) return;
     try { await puxar(); } catch (e) { D.sync.erro = e.message || String(e); }
     agendarEnvio(0);
+    let conectou = false;
     D.sb.channel('led-docs').on('postgres_changes', { event: '*', schema: 'public', table: 'led_docs' }, async payload => {
       const r = receber(payload.new);
       if (!r) return;
       await loja.gravar('docs', [r]);
       if (payload.new.atualizado_em > (meta.get('ultimo_servidor') || '')) await D.setMeta('ultimo_servidor', payload.new.atualizado_em);
       avisar('outro', [payload.new.tabela]);
-    }).subscribe();
+    }).subscribe(status => {
+      // reconectou (aba que ficou em segundo plano, sinal que caiu): baixa o que passou enquanto estava fora
+      if (status !== 'SUBSCRIBED') return;
+      if (conectou) puxar().catch(() => {});
+      conectou = true;
+    });
     if (typeof window !== 'undefined') {
       window.addEventListener('online', () => { D.sync.online = true; avisar('sync', []); puxar().catch(() => {}); agendarEnvio(0); });
       window.addEventListener('offline', () => { D.sync.online = false; avisar('sync', []); });

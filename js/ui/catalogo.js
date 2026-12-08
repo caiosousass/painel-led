@@ -109,7 +109,7 @@ async function editarItem(ctx, c) {
           <label class="campo"><span>Máx. gabinetes por circuito</span><input class="p-ci" inputmode="numeric" value="${v(p.por_circuito || '')}" placeholder="pelo consumo" ${ro}></label>
           <label class="campo"><span>Pixels por porta</span><input class="p-pp" inputmode="numeric" value="${v(p.px_porta || 650000)}" ${ro}></label>
         </div>
-        <p class="dica">Pixels por porta decide os blocos do sinal; cada bloco é um circuito de energia, dividido se passar de 3,5 kW (ou do máximo de gabinetes por circuito, se preenchido — o NT 50×100 usa 3). Isso muda os cabos RJ45 20 m e powercon 10 m.</p>
+        <p class="dica">Pixels por porta decide os blocos do sinal; cada bloco é um circuito de energia (um cabo), dividido se passar do limite por cabo — 4,4 kW, ajustável no projeto (ou do máximo de gabinetes por circuito, se preenchido — o NT 50×100 usa 3). Isso muda os cabos RJ45 20 m e powercon 10 m.</p>
       </div>
       ${!novo ? `<p class="dica">Quantidade atual considera perdas, descartes e ajustes registrados. Para recontar, use "Ajustar inventário" na tela do item no Estoque.</p>` : ''}`,
     botoes: sup ? [{ txt: 'Cancelar', valor: null }].concat(!novo ? [{ txt: 'Ver no estoque', valor: 'estoque' }] : []).concat([{

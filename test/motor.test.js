@@ -120,6 +120,34 @@ test('sugestão removida fica recusada e não volta no recálculo', () => {
   assert.equal(M.linhaAtiva(linhas.find(l => l.item === 'proc')), false);
 });
 
+test('item repetido (John Deere, 08/12/2026): sem decisão fica uma cópia; cópia removida à mão não mexe; avisa quando sobram duas', () => {
+  const sug = new Map([['led-nt', { qtd: 9, origens: [] }], ['pc-pial-f', { qtd: 3, origens: [] }]]);
+  const L = (id, item, extra) => Object.assign({ id, lista: 'L', item, qtd: 9, sug: 9, origem: 'regra', travado: false, recusado: false, origens: [], obs: '',
+    sep_qtd: null, sep_marca: null, sep_por: null, sep_em: null, ret_ok: null, ret_avaria: null, ret_por: null, ret_em: null }, extra);
+  // duas cópias sem decisão de ninguém: fica a de menor id (a mesma em qualquer aparelho)
+  const a = M.aplicarSugestoes([L('b2', 'led-nt'), L('a1', 'led-nt')], sug, { novoId, listaId: 'L' });
+  assert.deepEqual(a.linhas.filter(l => l.item === 'led-nt').map(l => l.id), ['a1']);
+  assert.ok(a.diff.some(d => d.item === 'led-nt' && d.tipo === 'repetida' && d.de === 9 && d.para === 0));
+  // a Plenária como o Caio deixou: uma ativa + a cópia que ele removeu (e o powercon mexido + a cópia removida) → nada muda
+  const jd = [L('06d4', 'led-nt'), L('bee4', 'led-nt', { recusado: true }),
+    L('0a26', 'pc-pial-f', { qtd: 2, sug: 3, travado: true }), L('0fa6', 'pc-pial-f', { qtd: 3, sug: 3, recusado: true })];
+  const b = M.aplicarSugestoes(jd, sug, { novoId, listaId: 'L' });
+  assert.deepEqual(b.linhas.map(l => l.id), ['06d4', 'bee4', '0a26', '0fa6']);
+  assert.deepEqual(b.diff, []);
+  assert.deepEqual(M.itensRepetidos(b.linhas), []);
+  // quantidade mexida numa cópia: sai só a cópia pura (fica o que o técnico fez)
+  const c = M.aplicarSugestoes([L('x', 'pc-pial-f', { qtd: 2, sug: 3, travado: true }), L('a', 'pc-pial-f', { qtd: 3, sug: 3 })], sug, { novoId, listaId: 'L' });
+  assert.deepEqual(c.linhas.filter(l => l.item === 'pc-pial-f').map(l => [l.id, l.qtd]), [['x', 2]]);
+  // separada numa cópia: a outra (pura) sai, nenhum check some
+  const sep = M.marcarSeparado(L('s', 'led-nt'), { por: 'Zé', em: '2026-12-08T10:00' });
+  const e = M.aplicarSugestoes([L('a0', 'led-nt'), sep], sug, { novoId, listaId: 'L' });
+  assert.deepEqual(e.linhas.filter(l => l.item === 'led-nt').map(l => [l.id, l.sep_qtd]), [['s', 9]]);
+  // as duas com decisão (as duas mexidas): ficam as duas, e a lista avisa
+  const d = [L('x', 'pc-pial-f', { qtd: 2, travado: true }), L('y', 'pc-pial-f', { qtd: 4, travado: true })];
+  assert.equal(M.aplicarSugestoes(d, sug, { novoId, listaId: 'L' }).linhas.filter(l => l.item === 'pc-pial-f').length, 2);
+  assert.deepEqual(M.itensRepetidos(d), [{ item: 'pc-pial-f', vezes: 2 }]);
+});
+
 test('mudar de 20 para 25 m² com a lista em separação: diff aparece e nenhum check some', () => {
   const s20 = M.calcularSugestoes([tela({ modo: 'm2', m2: 20 })], CAT, REGRAS);
   let { linhas } = M.aplicarSugestoes([], s20.itens, { novoId, listaId: 'L' });
@@ -421,7 +449,8 @@ test('manutenção semanal: resumo por ação, painel e defeito; alerta se chega
 test('projeto: Girassol 6 × 3,5 m e Ipês 35 × 4,5 m como no PDF da Abbvie (OS 30469)', () => {
   const cat = catalogoInicial();
   const V10 = cat.find(c => c.id === 'led-v10').painel;
-  const gira = M.planoProjeto({ painel: 'led-v10', modo: 'medida', largura_m: 6, altura_m: 3.5, montagem: 'chao' }, V10);
+  const abbvie = { kw_circuito: 3.5, kw_regua: 7.5 };   // os limites de quando esse PDF foi feito (o padrão hoje é 4,4 / 7,04)
+  const gira = M.planoProjeto({ painel: 'led-v10', modo: 'medida', largura_m: 6, altura_m: 3.5, montagem: 'chao', projeto: abbvie }, V10);
   // dados: 3 colunas por porta (21 gabinetes), 4 portas, serpentina que nasce embaixo à esquerda
   assert.equal(gira.dados.cols_por_porta, 3);
   assert.deepEqual(gira.dados.portas.map(p => p.gabinetes), [21, 21, 21, 21]);
@@ -430,11 +459,15 @@ test('projeto: Girassol 6 × 3,5 m e Ipês 35 × 4,5 m como no PDF da Abbvie (OS
   // energia: 2 réguas de 6 colunas (945 W/coluna, limite 7,5 kW), 1 rack
   assert.deepEqual(gira.energia.reguas.map(r => r.colunas), [6, 6]);
   assert.equal(gira.energia.racks.length, 1);
-  const ipes = M.planoProjeto({ painel: 'led-v10', modo: 'medida', largura_m: 35, altura_m: 4.5, montagem: 'chao' }, V10);
+  const ipes = M.planoProjeto({ painel: 'led-v10', modo: 'medida', largura_m: 35, altura_m: 4.5, montagem: 'chao', projeto: abbvie }, V10);
   assert.equal(ipes.dados.cols_por_porta, 2);
   assert.equal(ipes.dados.portas.length, 35);
   assert.equal(ipes.energia.reguas.length, 12);
   assert.deepEqual(ipes.energia.racks.map(r => r.reguas.length), [6, 6]);   // 12 réguas: 2 racks de 9, por igual
+  // com o padrão de hoje: cada cabo leva 1 porta (2,43 kW) e a régua de 7,04 kW só 2 cabos (3 dariam 7,29 kW)
+  const ipesHoje = M.planoProjeto({ painel: 'led-v10', modo: 'medida', largura_m: 35, altura_m: 4.5, montagem: 'chao' }, V10);
+  assert.equal(ipesHoje.energia.circuitos.length, 35);
+  assert.equal(ipesHoje.energia.reguas.length, 18);
   // começando pela direita, de cima
   const dir = M.planoProjeto({ painel: 'led-v10', modo: 'medida', largura_m: 6, altura_m: 3.5, projeto: { inicio: 'sup-dir' } }, V10);
   assert.deepEqual(dir.dados.portas[0].caminho[0], [11, 0]);

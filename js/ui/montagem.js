@@ -225,7 +225,7 @@ function energiaSvg(its, ps, L) {
     const x = (Math.min(...saidas.map(q => q[0])) + Math.max(...saidas.map(q => q[0]))) / 2;
     xr.set(r.n, x);
     const marcada = est.selE && est.selE.tipo === 'regua' && est.selE.id === r.id;
-    const kw = r.w / 1000, lim = (ps.telas[r.tela] ? +ps.telas[r.tela].cfg.kw_regua || 7.5 : 7.5);
+    const kw = r.w / 1000, lim = (ps.telas[r.tela] ? +ps.telas[r.tela].cfg.kw_regua || Cab.PROJETO_PADRAO.kw_regua : Cab.PROJETO_PADRAO.kw_regua);
     for (const [sx, sy] of saidas) out.push(`<line x1="${sx}" y1="${sy}" x2="${x}" y2="${yR}" stroke="${marcada ? '#0ea5e9' : '#93a0c7'}" stroke-width="${u * (marcada ? 0.45 : 0.22)}"/>`);
     out.push(`<g data-regua="${esc(r.id)}" style="cursor:pointer"><rect x="${x - wR / 2}" y="${yR}" width="${wR}" height="${hR}" rx="${u * 0.6}" fill="${kw > lim + 1e-9 ? '#dc2626' : '#2563eb'}" stroke="${marcada ? '#0ea5e9' : '#1e3a8a'}" stroke-width="${u * (marcada ? 0.7 : 0.25)}"/>`
       + `<text x="${x}" y="${yR + hR * 0.68}" font-size="${u * 2.3}" font-weight="700" text-anchor="middle" fill="#ffffff">R${r.n}</text></g>`);
@@ -362,7 +362,7 @@ function energiaHtml(ctx, ps, pode) {
   const ro = pode ? '' : 'disabled';
   const kw = w => n2((w / 1000).toFixed(2)) + ' kW';
   const nomeTela = ti => (ps.telas[ti] && ps.telas[ti].nome) || 'Painel';
-  const limReg = r => (ps.telas[r.tela] ? +ps.telas[r.tela].cfg.kw_regua || 7.5 : 7.5) * 1000;
+  const limReg = r => (ps.telas[r.tela] ? +ps.telas[r.tela].cfg.kw_regua || Cab.PROJETO_PADRAO.kw_regua : Cab.PROJETO_PADRAO.kw_regua) * 1000;
   const opReguas = atual => ps.reguasSala.filter(r => !r.estimada).map(r => `<option value="${B.esc(r.id)}" ${r.id === atual ? 'selected' : ''}>R${r.n} · ${kw(r.w)} · ${B.esc(nomeTela(r.tela))}</option>`).join('') + '<option value="__nova">+ Nova régua</option>';
   const opRacks = atual => ps.racks.map(k => `<option value="${B.esc(k.id)}" ${k.id === atual ? 'selected' : ''}>Rack ${k.n} · ${Cab.RACKS[k.tipo] || 9} saídas</option>`).join('') + '<option value="__novo">+ Novo rack</option>';
   const resumo = `<p class="peq mut2" style="margin:0 0 8px">${ps.circuitos} circuito${ps.circuitos === 1 ? '' : 's'} · ${ps.reguas} régua${ps.reguas === 1 ? '' : 's'} · ${ps.racks.length} rack${ps.racks.length === 1 ? '' : 's'}${ps.energia_manual ? ' · <b>montagem sua</b>' : ' · sugestão do sistema'}</p>`;

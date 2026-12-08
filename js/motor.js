@@ -300,7 +300,7 @@ export function geometria(tela, painel, outros) {
   const pxPorGab = num(p.px_l) * num(p.px_a);
   const pixels = gabinetes * pxPorGab;
   const porCase = num(p.por_case) || 6;
-  // sem desenho (m² / nº de gabinetes): circuitos pelo máximo de gabinetes do painel ou pelo consumo (3,5 kW)
+  // sem desenho (m² / nº de gabinetes): circuitos pelo máximo de gabinetes do painel ou pelo consumo (limite por cabo, 4,4 kW)
   const porCirc = num(p.por_circuito) || (num(p.w_max) ? Math.max(1, Math.floor(3500 / num(p.w_max))) : 12);
   const pxPorta = num(p.px_porta) || 650000;
   const chao = (tela.montagem || 'chao') === 'chao' && colunas > 0 && linhas > 0;
@@ -648,7 +648,9 @@ export function aplicarSugestoes(linhasAtuais, sugestoes, { novoId, listaId } = 
   const linhas = [];
   const diff = [];
   const vistos = new Set();
+  const repetidas = repetidasQueSaem(linhasAtuais);
   for (const l of linhasAtuais || []) {
+    if (repetidas.has(l.id)) { diff.push({ item: l.item, de: num(l.qtd), para: 0, tipo: 'repetida' }); continue; }
     const s = sug.get(l.item);
     vistos.add(l.item);
     if (s) {
@@ -679,6 +681,40 @@ export function aplicarSugestoes(linhasAtuais, sugestoes, { novoId, listaId } = 
     diff.push({ item, de: 0, para: s.qtd, tipo: 'entrou' });
   }
   return { linhas, diff };
+}
+
+/* O mesmo item duas vezes na lista. Aconteceu na Plenária do John Deere (08/12/2026): um aparelho atrasado
+ * recalculou sem ver as linhas que já existiam e criou outras (NT Reto 9 + 9). Rede de segurança:
+ *  - nenhuma cópia com decisão de alguém → fica a de menor id (a mesma em todos os aparelhos), as outras saem;
+ *  - quantidade mexida ou separação numa cópia → saem só as cópias "puras" (fica o que o técnico fez);
+ *  - uma cópia removida à mão → nada muda (pode ser justamente a cópia que o técnico tirou).
+ * Devolve os ids das linhas que saem. */
+const linhaPura = l => l.origem === 'regra' && !l.travado && !l.recusado && !temSeparacao(l)
+  && l.ret_ok == null && !num(l.ret_avaria) && !String(l.obs || '').trim();
+export function repetidasQueSaem(linhas) {
+  const porItem = new Map();
+  for (const l of linhas || []) {
+    if (l.origem !== 'regra') continue;
+    if (!porItem.has(l.item)) porItem.set(l.item, []);
+    porItem.get(l.item).push(l);
+  }
+  const sai = new Set();
+  for (const ls of porItem.values()) {
+    if (ls.length < 2 || ls.some(l => l.recusado)) continue;
+    const puras = ls.filter(linhaPura);
+    if (puras.length === ls.length) {
+      const fica = ls.reduce((a, b) => (String(b.id) < String(a.id) ? b : a));
+      for (const l of ls) if (l !== fica) sai.add(l.id);
+    } else for (const l of puras) sai.add(l.id);
+  }
+  return sai;
+}
+
+/* Itens que continuam mais de uma vez na lista (ativos): a tela avisa para o técnico decidir. */
+export function itensRepetidos(linhas) {
+  const n = new Map();
+  for (const l of linhas || []) if (linhaAtiva(l)) n.set(l.item, (n.get(l.item) || 0) + 1);
+  return [...n].filter(([, q]) => q > 1).map(([item, vezes]) => ({ item, vezes }));
 }
 
 /* O técnico mudou a quantidade na mão → trava. Voltar ao valor sugerido destrava. */

@@ -7,8 +7,20 @@ function servidorFalso() {
   const linhas = new Map(); // 'tabela:id' → row
   let relogio = Date.parse('2026-10-13T10:00:00Z');
   const canais = [];
+  const ordem = (x, y) => x.atualizado_em.localeCompare(y.atualizado_em) || x.tabela.localeCompare(y.tabela) || x.id.localeCompare(y.id);
   const srv = {
     online: true, linhas,
+    aoServirPagina: null,   // gancho: algo grava no servidor entre uma página e outra do download
+    // o servidor regrava um doc (outro aparelho, ou o próprio, gravou de novo): ele vai para o fim da fila
+    regravar(k) { relogio += 1000; const row = Object.assign({}, linhas.get(k), { atualizado_em: new Date(relogio).toISOString() }); linhas.set(k, row); },
+    semear(n, inicio) {   // n docs de linhas, um por segundo a partir de inicio
+      let t = Date.parse(inicio);
+      for (let i = 0; i < n; i++) {
+        const id = 'l' + String(i).padStart(4, '0');
+        linhas.set('linhas:' + id, { tabela: 'linhas', id, dados: { id, lista: 'JD', item: 'x' + i, qtd: 1 }, excluido: false, atualizado_em: new Date(t += 1000).toISOString() });
+      }
+      relogio = Math.max(relogio, t);
+    },
     criar(userId) {
       const cliente = {
         auth: {
@@ -32,11 +44,16 @@ function servidorFalso() {
               return { error: null };
             },
             select: () => {
-              let desde = '';
+              let desde = '', inclusivo = false;
               const q = {
-                gt: (_c, v) => { desde = v; return q; },
+                gt: (_c, v) => { desde = v; inclusivo = false; return q; },
+                gte: (_c, v) => { desde = v; inclusivo = true; return q; },
                 order: () => q,
-                range: async (a, b) => ({ data: [...linhas.values()].filter(r => r.atualizado_em > desde).sort((x, y) => x.atualizado_em.localeCompare(y.atualizado_em)).slice(a, b + 1), error: null })
+                limit: async n => {
+                  const data = [...linhas.values()].filter(r => (inclusivo ? r.atualizado_em >= desde : r.atualizado_em > desde)).sort(ordem).slice(0, n);
+                  if (srv.aoServirPagina) srv.aoServirPagina();
+                  return { data, error: null };
+                }
               };
               return q;
             }
@@ -102,6 +119,35 @@ test('o que o técnico tica aparece no aparelho do supervisor; sem sinal fica na
   await novo.puxar();
   assert.deepEqual(novo.estado.linhas.map(l => l.id), ['b']);
   assert.equal(novo.estado.listas[0].evento, 'Honda');
+});
+
+test('download em páginas não pula o que é gravado no meio (John Deere, 08/12/2026); avisa "pronto" uma vez; baixa tudo de novo uma vez', async () => {
+  const srv = servidorFalso();
+  srv.semear(1500, '2026-12-05T18:00:00Z');
+  // depois da 1ª página, 64 docs do começo são regravados (o próprio aparelho subindo as regras padrão):
+  // vão para o fim da fila — pela posição, a 2ª página pulava os 64 que estavam logo depois dos 1000 primeiros
+  let paginas = 0;
+  srv.aoServirPagina = () => { if (++paginas === 1) for (let i = 0; i < 64; i++) srv.regravar('linhas:l' + String(i).padStart(4, '0')); };
+  const ap = await abrirDados({ supabaseUrl: 'x', supabaseKey: 'y', supabase: srv.criar('caio') });
+  await ap.conectar();
+  const avisos = [];
+  ap.aoMudar(o => avisos.push(o));
+  assert.equal(ap.sync.pronto, false);
+  await ap.puxar();
+  assert.equal(ap.estado.linhas.length, 1500);
+  assert.equal(ap.sync.pronto, true);
+  assert.equal(ap.sync.puxando, false);
+  await ap.puxar();
+  assert.equal(avisos.filter(o => o === 'pronto').length, 1);   // só no primeiro download da sessão
+
+  // aparelho que já tinha baixado pelo jeito antigo (pode ter pulado algo): a versão nova baixa tudo de novo, uma vez
+  srv.aoServirPagina = null;
+  const velho = await abrirDados({ supabaseUrl: 'x', supabaseKey: 'y', supabase: srv.criar('velho') });
+  await velho.conectar();
+  await velho.setMeta('ultimo_servidor', '2026-12-05T20:00:00Z');
+  await velho.puxar();
+  assert.equal(velho.estado.linhas.length, 1500);
+  assert.equal(velho.meta('sync_versao'), 2);
 });
 
 test('categorias do catálogo: documento à parte (estado.categorias), fora da lista de itens, e vão no backup', async () => {

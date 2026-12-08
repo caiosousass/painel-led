@@ -87,6 +87,13 @@ const ctx = {
     return M.frequencias(hist, { soChao: true });
   },
   regrasAtivas: () => D.estado.regras.filter(r => r.ativa !== false),
+  /* A lista pode se recalcular sozinha agora? Na nuvem, só depois de baixar o que mudou no servidor (e não no
+   * meio de um download): com a cópia atrasada do aparelho, o recálculo recriava linhas que já existiam. */
+  recalcSozinho: () => {
+    if (D.modo !== 'nuvem' || (D.sync.pronto && !D.sync.puxando)) return true;
+    D.sync.adiou = true;
+    return false;
+  },
   ir: rota => { if (location.hash !== '#/' + rota) location.hash = '#/' + rota; else renderizar(); },
   atualizar: () => renderizar({ manterRolagem: true }),
   painelSemente: semear
@@ -120,11 +127,13 @@ async function iniciar() {
 
 /* Regras padrão novas: troca sozinho se ninguém editou regra à mão; se editou, só avisa (Ajustes). */
 async function atualizarRegrasPadrao() {
-  // v73: os racks enchem até as saídas (pedido do Caio) — o "por quê?" da regra do rack de 9 acompanha (só o texto)
+  // o "por quê?" que mudou sem mudar a conta (só o texto): v73 — os racks enchem até as saídas;
+  // v78 — limite por cabo 4,4 kW e por régua 7,04 kW (pedido do Caio, 08/12/2026)
   if (ctx.admin()) {
-    const nova = regrasIniciais().find(r => r.id === 'r-rack-9-racks-9');
-    const velhas = D.estado.regras.filter(r => r.id === 'r-rack-9-racks-9' && /até 4 réguas por rack/.test(r.obs || ''));
-    if (nova && velhas.length) await D.salvar('regras', velhas.map(r => Object.assign({}, r, { obs: nova.obs })), { silencioso: true });
+    const seed = new Map(regrasIniciais().map(r => [r.id, r]));
+    const textoVelho = r => (r.id === 'r-rack-9-racks-9' ? /até 4 réguas por rack/ : /3,5 kW|7,5 kW/).test(r.obs || '');
+    const velhas = D.estado.regras.filter(r => seed.has(r.id) && seed.get(r.id).obs !== r.obs && textoVelho(r));
+    if (velhas.length) await D.salvar('regras', velhas.map(r => Object.assign({}, r, { obs: seed.get(r.id).obs })), { silencioso: true });
   }
   if (!D.estado.regras.length || (D.meta('regras_versao') || 1) >= VERSAO_REGRAS) return;
   const novas = regrasIniciais();
@@ -297,12 +306,14 @@ function telaCadastro(msg, valores = {}) {
 /* ---------------- casca ---------------- */
 async function entrarNoApp() {
   D.podeGravar = t => Perm.podeGravar(D.usuario, t);
-  await atualizarCatalogo();
-  await atualizarRegrasPadrao();
+  // na nuvem, catálogo e regras padrão só depois de baixar o que mudou (aposSincronizar): com a cópia atrasada
+  // do aparelho, a troca das regras era refeita à toa ("atualizou as regras padrão" de novo, 3 dias depois)
+  if (D.modo !== 'nuvem') { await atualizarCatalogo(); await atualizarRegrasPadrao(); }
   montarCasca();
   D.aoMudar((origem) => {
     if (origem === 'sync') return atualizarSync();
     if (origem === 'perfil') { montarCasca(); return renderizar(); }
+    if (origem === 'pronto') return aposSincronizar();
     atualizarBadges();
     if (origem === 'outro') agendarRender();
   });
@@ -312,6 +323,17 @@ async function entrarNoApp() {
     await D.iniciarSync();
     atualizarSync();
   }
+}
+
+/* Primeiro download da sessão terminou (ou terminou depois, quando o sinal voltou): agora sim o catálogo e as
+ * regras padrão, com os dados do servidor, e a tela de novo — a lista que esperou recalcula sozinha. */
+async function aposSincronizar() {
+  try {
+    await atualizarCatalogo();
+    await atualizarRegrasPadrao();
+  } catch (e) { console.error(e); }
+  atualizarBadges();
+  agendarRender();
 }
 
 function montarCasca() {

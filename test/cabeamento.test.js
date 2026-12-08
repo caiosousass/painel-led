@@ -72,12 +72,17 @@ test('larguraTexto mede como a Helvetica do jsPDF', () => {
 
 test('portas desenhadas à mão (editor): viram as portas e os circuitos; tela que mudou de tamanho volta ao automático', () => {
   const cam = (c0, n) => Array.from({ length: n }, (_, k) => [c0 + Math.floor(k / 5), k % 5]);
-  const pl = Cab.planoTela(tela(9, 5, { portas_manual: [cam(0, 15), cam(3, 30)] }));
+  const pl = Cab.planoTela(tela(9, 5, { portas_manual: [cam(0, 15), cam(3, 30)], kw_circuito: 3.5 }));
   assert.equal(pl.dados.modo, 'manual');
   assert.deepEqual(pl.dados.portas.map(p => p.gabinetes), [15, 30]);
   assert.equal(pl.dados.sem_porta, 0);
   assert.equal(pl.dados.portas_excedem, 1);                       // 30 × 28.224 px passa de 650 mil
-  assert.deepEqual(pl.energia.circuitos.map(c => c.gabinetes), [15, 15, 15]);   // 30 gab de V10 (4 kW) = 2 circuitos
+  assert.deepEqual(pl.energia.circuitos.map(c => c.gabinetes), [15, 15, 15]);   // 30 gab de V10 (4 kW) passam de 3,5 kW = 2 circuitos
+  // limite por cabo padrão (4,4 kW, 08/12/2026): os 4 kW da porta grande cabem num cabo só
+  assert.equal(Cab.PROJETO_PADRAO.kw_circuito, 4.4);
+  assert.equal(Cab.PROJETO_PADRAO.kw_regua, 7.04);
+  const padrao = Cab.planoTela(tela(9, 5, { portas_manual: [cam(0, 15), cam(3, 30)] }));
+  assert.deepEqual(padrao.energia.circuitos.map(c => c.gabinetes), [15, 30]);
   // "Limpar": desenho à mão sem porta nenhuma
   const vazio = Cab.planoTela(tela(9, 5, { portas_manual: [] }));
   assert.equal(vazio.dados.portas.length, 0);

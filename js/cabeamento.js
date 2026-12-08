@@ -25,11 +25,12 @@ const num = v => {
 
 /* Por tela. inicio: canto onde o cabo começa · sentido: auto | vertical | horizontal · serpentina ·
  * portas: 'colunas' (linhas inteiras, padrão) | 'cheia' (enche a porta, quebra a linha) · px_porta ·
- * max_gab_porta · kw_circuito · kw_regua · reguas_rack (0 = até encher as saídas do rack) · rack · controladora ·
+ * max_gab_porta · kw_circuito (o "limite por cabo": 4,4 kW = 20 A × 220 V) · kw_regua (7,04 kW = 32 A × 220 V; os dois
+ * a pedido do Caio, 08/12/2026 — antes 3,5 e 7,5) · reguas_rack (0 = até encher as saídas do rack) · rack · controladora ·
  * backup (2 cabos por porta) · bkp_mesma (a reserva nas saídas que sobram da mesma CVT/controladora, em vez da BKP) */
 export const PROJETO_PADRAO = {
   inicio: 'inf-esq', sentido: 'auto', serpentina: true, portas: 'colunas', px_porta: 0, max_gab_porta: 0,
-  backup: false, bkp_mesma: false, kw_circuito: 3.5, kw_regua: 7.5, reguas_rack: 0, rack: 'rack-9', processadora: '', controladora: 'auto'
+  backup: false, bkp_mesma: false, kw_circuito: 4.4, kw_regua: 7.04, reguas_rack: 0, rack: 'rack-9', processadora: '', controladora: 'auto'
 };
 export const RACKS = { 'rack-5': 5, 'rack-9': 9, 'rack-12': 12 };
 /* Quantas réguas cabem num rack: todas as saídas dele — a 10ª régua abre o 2º rack de 9 (pedido do Caio,
@@ -290,7 +291,7 @@ export const modeloDaPlaca = (pl, b) => (pl && pl.mistura ? pl.mistura.modelos[b
 
 /* réguas (juntam circuitos vizinhos até o limite de consumo) e os racks da tela sozinha */
 function reguasERacks(circuitos, cfg) {
-  const limR = Math.max(0.1, num(cfg.kw_regua) || 7.5) * 1000;
+  const limR = Math.max(0.1, num(cfg.kw_regua) || PROJETO_PADRAO.kw_regua) * 1000;
   const maiorCirc = circuitos.reduce((m, c) => Math.max(m, c.w), 0);
   const porRegua = maiorCirc ? Math.max(1, Math.floor(limR / maiorCirc)) : circuitos.length;
   const nReguas = circuitos.length ? Math.ceil(circuitos.length / porRegua) : 0;
@@ -389,9 +390,9 @@ function planoTelaMisto(t) {
 
   // ---- circuitos: cada porta é um circuito — sobe e desce como o cabo de sinal, sejam quais forem as placas (pedido
   // do Caio, 07/12/2026: "pode fazer o cabeamento subindo e descendo independente dos modelos estarem misturados");
-  // passando do consumo do circuito (3,5 kW), divide em colunas inteiras. O máximo de placas por circuito do modelo
+  // passando do limite do cabo (4,4 kW), divide em colunas inteiras. O máximo de placas por circuito do modelo
   // (NT 0,5 × 1: 3) não vale aqui: cortava a coluna no meio (3 grandes | 1 + 2 | 2) ----
-  const limW = Math.max(0.1, num(cfg.kw_circuito) || 3.5) * 1000;
+  const limW = Math.max(0.1, num(cfg.kw_circuito) || PROJETO_PADRAO.kw_circuito) * 1000;
   const parte = b => {   // quanto do circuito a placa ocupa (pelo consumo dela: 1 / quantas cabem num circuito)
     const w = wB(b), n = w > 0 ? Math.floor(limW / w) : Infinity;
     return Number.isFinite(n) ? 1 / Math.max(1, n) : 0;
@@ -530,7 +531,7 @@ export function planoTela(t) {
 
   // ---- circuitos de energia: cada bloco de porta é um circuito, dividido se passar do limite ----
   const wGab = num(p.w_max);
-  const limW = Math.max(0.1, num(cfg.kw_circuito) || 3.5) * 1000;
+  const limW = Math.max(0.1, num(cfg.kw_circuito) || PROJETO_PADRAO.kw_circuito) * 1000;
   const limGab = num(p.por_circuito) > 0 ? num(p.por_circuito) : Infinity;
   const maxGab = Math.max(1, Math.min(limGab, wGab ? Math.floor(limW / wGab) : Infinity));
   const circuitos = [];
@@ -551,7 +552,7 @@ export function planoTela(t) {
     if (todo.length <= maxGab) pedacos = [todo];
     else {
       // o máximo de placas do modelo (NT 0,5 × 1: 3, da L'Oréal — 1 tronco por coluna) não corta a linha no meio:
-      // painel de 4 m = 1 coluna de 4 placas por circuito. Só o consumo (3,5 kW) corta uma linha.
+      // painel de 4 m = 1 coluna de 4 placas por circuito. Só o consumo (o limite do cabo) corta uma linha.
       const porW = wGab ? Math.floor(limW / wGab) : Infinity;
       const linhasPor = Math.max(Math.floor(maxGab / pc.tam), porW >= pc.tam ? 1 : 0);
       pedacos = [];
@@ -694,7 +695,7 @@ export function planoSala(telas, sala) {
     if (pl) { portas = pl.dados.portas.length; circuitos = pl.energia.circuitos.length; reguas = pl.energia.reguas.length; }
     else {
       portas = num(e.portas); circuitos = num(e.circuitos);
-      reguas = g.potencia_max_w ? Math.ceil(g.potencia_max_w / ((num(cfg.kw_regua) || 7.5) * 1000)) : 0;
+      reguas = g.potencia_max_w ? Math.ceil(g.potencia_max_w / ((num(cfg.kw_regua) || PROJETO_PADRAO.kw_regua) * 1000)) : 0;
     }
     // reserva na mesma CVT: cada CVT leva os 2 cabos de cada porta (o "até 8 cabos" conta os dois)
     const cabosCvt = portas * (cfg.backup && cfg.bkp_mesma ? 2 : 1);
@@ -728,7 +729,7 @@ export function planoSala(telas, sala) {
     // com o editor: os circuitos que ficaram sem régua vão para réguas novas (até o limite da régua)
     const sobra = it.pl.energia.circuitos.filter(c => !usados.has(chaveCircuito(it, c.n)));
     if (!sobra.length) return;
-    const limR = Math.max(0.1, num(it.cfg.kw_regua) || 7.5) * 1000, maior = Math.max(...sobra.map(c => c.w));
+    const limR = Math.max(0.1, num(it.cfg.kw_regua) || PROJETO_PADRAO.kw_regua) * 1000, maior = Math.max(...sobra.map(c => c.w));
     const por = maior ? Math.max(1, Math.floor(limR / maior)) : sobra.length;
     let a = 0;
     for (const q of dividir(sobra.length, Math.ceil(sobra.length / por))) {
@@ -952,6 +953,7 @@ export const CORES_PORTA = ['#5fd8ca', '#e290ea', '#7fd17f', '#8b8ff2', '#f2e35c
 export const TIPOS_TECNICO = { ac: 'Cabeamento de AC', sinal: 'Cabeamento de Sinal', ambos: 'Cabeamento de AC e Sinal' };
 const n2t = v => String(+(+v).toFixed(2)).replace('.', ',');
 const fmtNum = (n, casas = 0) => { const v = (+n || 0).toFixed(casas).split('.'); return v[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.') + (v[1] ? ',' + v[1] : ''); };
+const fmtKw = n => fmtNum(n, 2).replace(/,?0+$/, '');   // 7,04 · 4,4 · 7 (com 1 casa, 7,04 virava 7,0)
 const dataCurta = iso => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || '').trim()); return m ? `${m[3]}/${m[2]}/${m[1].slice(2)}` : String(iso || ''); };
 
 /* Onde cada tela fica na sala, em metros a partir da esquerda: a posição que o editor gravou (tela.pos.x)
@@ -1960,7 +1962,7 @@ function carimboDaSala(P, Q, ps, meta, modo, esc, alvos, { numero, total, razaoL
   const sinal = [[its.length > 1 ? 'Resolução total' : 'Resolução', `${fmtNum(pxW)} × ${fmtNum(pxH)} px`], ['Pixel pitch', pitches.length ? pitches.join(' / ') + ' mm' : pitch ? fmtNum(pitch, 2) + ' mm' : '—'], ['Portas', fmtNum(ps.portas)], ['Dimensão', dimensao], ['Escala', escala]];
   const grupos = modo === 'ac'
     ? [fisico, [['Circuitos', fmtNum(ps.circuitos)], ['Réguas', fmtNum(ps.reguas)], ['Racks', racksTxt], ['Dimensão', dimensao], ['Escala', escala]],
-      [['Modelo', modelos.join(' + ') || '—'], ['Limite por circuito', cada(c => c.kw_circuito, v => fmtNum(v, 1)) + ' kW'], ['Limite por régua', cada(c => c.kw_regua, v => fmtNum(v, 1)) + ' kW'], ['Réguas por rack', ps.racks.length ? ps.racks.map(k => k.reguas.length).join(' + ') : '—'], ['Processadora', ps.cfg.processadora || '—']]]
+      [['Modelo', modelos.join(' + ') || '—'], ['Limite por cabo', cada(c => c.kw_circuito, fmtKw) + ' kW'], ['Limite por régua', cada(c => c.kw_regua, fmtKw) + ' kW'], ['Réguas por rack', ps.racks.length ? ps.racks.map(k => k.reguas.length).join(' + ') : '—'], ['Processadora', ps.cfg.processadora || '—']]]
     : modo === 'sinal'
       ? [fisico, sinal, [['Modelo', modelos.join(' + ') || '—'], ['Controladora', ctrls || '—'], ['Processadora', ps.cfg.processadora || '—'], ['Limite por porta', g0 ? cada((c, it) => it.pl.dados.px_porta, fmtNum) + ' px' : '—'], ['Cabo de dados', caboDados]]]
       : [fisico, sinal, [['Modelo', modelos.join(' + ') || '—'], ['Controladora', ctrls || '—'], ['Circuitos', fmtNum(ps.circuitos)], ['Réguas', fmtNum(ps.reguas)], ['Racks', racksTxt]]];

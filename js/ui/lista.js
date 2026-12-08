@@ -120,6 +120,7 @@ export function render(ctx, [id]) {
   const esquec = lista.telas && lista.telas.length ? M.esquecidos(linhas, freq, { limiar: 0.6, catalogo: ctx.est.catalogo }).slice(0, 8) : [];
   const faltas = lista.status === 'retornada' || lista.status === 'cancelada' ? [] : M.faltasDeEstoque(lista, linhas, ctx.estadoEstoque(), { hoje: ctx.hoje() });
   const diverg = M.divergencias(linhas);
+  const repetidos = M.itensRepetidos(linhas);
   const erros = plano.sug.erros.filter(e => e.tipo === 'ciclo');
   const infoTela = new Map(plano.sug.telas.map(t => [t.id, t]));
   const daSala = new Map(plano.sug.sala.telas.map(it => [it.tela.id, it]));
@@ -196,6 +197,9 @@ export function render(ctx, [id]) {
       <p class="peq" style="margin:0 0 6px">Aplicando, ${plano.diff.length} ite${plano.diff.length === 1 ? 'm muda' : 'ns mudam'}. <b>Nada do que já foi separado é desmarcado.</b></p>
       ${diffHtml(ctx, plano.diff)}<button class="btn pri aplicar-diff">Aplicar mudanças</button></div>`);
   }
+  if (repetidos.length) avisos.push(`<div class="card aviso"><h2>${B.ico('alerta')} Item repetido na lista</h2>
+    ${repetidos.map(r => `<div class="peq" style="margin:4px 0"><b>${B.esc(ctx.nomeItem(r.item))}</b> aparece ${r.vezes} vezes — as quantidades somam.</div>`).join('')}
+    <p class="dica">Confira e remova a linha que sobra (ou ajuste a quantidade).</p></div>`);
   if (erros.length) avisos.push(`<div class="card alerta"><h2>${B.ico('alerta')} Regra com problema</h2><p class="peq">Há regras que dependem uma da outra em círculo e foram ignoradas: ${[...new Set(erros.map(e => e.regra))].map(r => B.esc(r)).join(', ')}. Corrija em Regras.</p></div>`);
   if (faltas.length) avisos.push(`<div class="card alerta"><h2>${B.ico('estoque')} Falta no estoque para estas datas</h2>
     ${faltas.map(f => `<div class="peq" style="margin:4px 0"><b>${B.esc(ctx.nomeItem(f.item))}</b>: precisa ${B.num(f.precisa)}, livres ${B.num(f.livre)} em ${B.dataSemana(f.dia)} → <b class="vermelho">faltam ${B.num(f.falta)}${(ctx.item(f.item) || {}).painel ? ' (' + B.num(Math.round(f.falta * ctx.item(f.item).painel.por_case)) + ' gabinetes)' : ''}</b>
@@ -282,6 +286,7 @@ function diffHtml(ctx, diff) {
   const { B } = ctx;
   return `<div class="diff">${diff.map(d => {
     const delta = d.para - d.de;
+    if (d.tipo === 'repetida') return `<div><span>${B.esc(ctx.nomeItem(d.item))} <span class="mut2">(linha repetida sai)</span></span><span class="menos">−${B.num(d.de)}</span></div>`;
     return `<div><span>${B.esc(ctx.nomeItem(d.item))}</span><span class="${delta > 0 ? 'mais' : 'menos'}">${delta > 0 ? '+' : '−'}${B.num(Math.abs(delta))} <span class="mut2">(${B.num(d.de)} → ${B.num(d.para)})</span></span></div>`;
   }).join('')}</div>`;
 }
@@ -331,9 +336,9 @@ export function ligar(el, ctx, [id]) {
   if (!lista) return;
   ligarBarraSalas(el, ctx, lista, 'lista');
 
-  // lista sem nada separado acompanha regras novas sozinha
+  // lista sem nada separado acompanha regras novas sozinha (na nuvem, só com o aparelho em dia: recalcSozinho)
   const plano = planoDeRecalculo(ctx, lista);
-  if (!plano.temSep && plano.diff.length && editavel(lista) && ctx.pode('listas')) {
+  if (!plano.temSep && plano.diff.length && editavel(lista) && ctx.pode('listas') && ctx.recalcSozinho()) {
     recalcularLista(ctx, lista).then(() => ctx.atualizar());
     return;
   }

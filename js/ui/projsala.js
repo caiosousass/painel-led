@@ -898,8 +898,8 @@ export function render(ctx, [id]) {
       <label class="campo"><span>Racks</span>${sel('racks', [['sala', 'Divididos na sala inteira'], ['tela', 'Um (ou mais) por painel']], sc.racks)}</label>
       <label class="campo"><span>Rack</span>${sel('rack', Object.entries(M.RACKS).map(([r, s]) => [r, s + ' saídas']), sc.rack || cfg0.rack)}</label>
       <label class="campo"><span>Réguas por rack</span><input inputmode="numeric" data-sc="reguas_rack" data-k="pj-rr" value="${v(sc.reguas_rack || cfg0.reguas_rack || null)}" placeholder="Até ${M.RACKS[sc.rack || cfg0.rack] || 9} (enche o rack)" title="Vazio: cada rack enche até as saídas dele e as réguas se repartem por igual (15 réguas → 8 + 7)" ${pode ? '' : 'disabled'}></label>
-      <label class="campo"><span>Limite por régua (kW)</span><input inputmode="decimal" data-todas="kw_regua" data-k="pj-kr" value="${v(cfg0.kw_regua)}" ${pode ? '' : 'disabled'}></label>
-      <label class="campo"><span>Limite por circuito (kW)</span><input inputmode="decimal" data-todas="kw_circuito" data-k="pj-kc" value="${v(cfg0.kw_circuito)}" ${pode ? '' : 'disabled'}></label>
+      <label class="campo"><span>Limite por régua (kW)</span><input inputmode="decimal" data-todas="kw_regua" data-k="pj-kr" value="${v(cfg0.kw_regua)}" title="Padrão ${v(M.PROJETO_PADRAO.kw_regua)} kW (32 A × 220 V): a régua fecha colunas até esse consumo" ${pode ? '' : 'disabled'}></label>
+      <label class="campo"><span>Limite por cabo (kW)</span><input inputmode="decimal" data-todas="kw_circuito" data-k="pj-kc" value="${v(cfg0.kw_circuito)}" title="Padrão ${v(M.PROJETO_PADRAO.kw_circuito)} kW (20 A × 220 V): cada cabo de energia (circuito) leva colunas inteiras até esse consumo" ${pode ? '' : 'disabled'}></label>
       <label class="campo"><span>Processadora</span><select data-sc="processadora" ${pode ? '' : 'disabled'}>${Cab.opcoesProcessadora(sc.processadora)
         .map(([val, txt]) => `<option value="${B.esc(val)}" ${val === (sc.processadora || '') ? 'selected' : ''}>${B.esc(txt)}</option>`).join('')}</select></label>
       <label class="campo"><span>Folha do PDF</span>${sel('folha', Object.entries(FORMATOS).map(([k, F]) => [k, F.nome]), formatoDaLista(lista))}</label>
@@ -937,7 +937,7 @@ export function ligar(el, ctx, [id]) {
   const pode = editavel(lista) && ctx.pode('listas');
   // a lista acompanha o projeto: sem nada separado, recalcula sozinha (regras novas, catálogo)
   const plano = planoDeRecalculo(ctx, lista);
-  if (pode && !plano.temSep && plano.diff.length) { recalcularLista(ctx, lista).then(() => ctx.atualizar()); return; }
+  if (pode && !plano.temSep && plano.diff.length && ctx.recalcSozinho()) { recalcularLista(ctx, lista).then(() => ctx.atualizar()); return; }
   const psAgora = () => M.planoSala(lista.telas || [], ctx.catIdx(), lista.projeto);
   if (!pode) { ligarMontagem(el, ctx, lista, psAgora(), null, false); el.querySelectorAll('input,select').forEach(i => { i.disabled = true; }); return; }
 
