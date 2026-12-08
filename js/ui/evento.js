@@ -37,7 +37,7 @@ export function render(ctx, [grupo]) {
   return `
   <button class="voltar" data-ir="listas">${B.ico('back')} Listas</button>
   <div class="cab"><div class="cresce"><h1>${B.esc(l0.evento || 'Evento sem nome')}</h1>
-    <div class="sub">${l0.os ? 'OS ' + B.esc(l0.os) + ' · ' : ''}${B.pillStatus(M.statusEvento(salas))} <span class="mut2">· ${quando}${l0.cliente ? ' · ' + B.esc(l0.cliente) : ''}</span></div></div>
+    <div class="sub">${l0.os ? 'OS ' + B.esc(l0.os) + ' · ' : ''}${B.pillStatus(M.statusEvento(salas))} <span class="mut2">· ${quando}${B.clienteAgencia(l0) ? ' · ' + B.esc(B.clienteAgencia(l0)) : ''}</span></div></div>
     <div class="acoes"><button class="icon-btn imprimir-todas" title="Imprimir todas as salas">${B.ico('print')}</button><button class="icon-btn menu-evento" title="Mais ações do evento" aria-label="Mais ações do evento">${B.ico('mais')}</button></div></div>
 
   <div class="card"><h2>Salas <span class="conta">${salas.length}</span><span class="dir peq mut2">cada sala separa e carrega à parte</span></h2>
@@ -55,7 +55,8 @@ export function render(ctx, [grupo]) {
     <div class="grade g3" style="margin-top:12px">
       <label class="campo"><span>OS</span><input data-ec="os" value="${B.esc(l0.os || '')}" ${pode ? '' : 'disabled'}></label>
       <label class="campo"><span>Evento</span><input data-ec="evento" value="${B.esc(l0.evento || '')}" ${pode ? '' : 'disabled'}></label>
-      <label class="campo"><span>Cliente / agência</span><input data-ec="cliente" value="${B.esc(l0.cliente || '')}" ${pode ? '' : 'disabled'}></label>
+      <label class="campo"><span>Cliente</span><input data-ec="cliente" value="${B.esc(l0.cliente || '')}" ${pode ? '' : 'disabled'}></label>
+      <label class="campo"><span>Agência</span><input data-ec="agencia" value="${B.esc(l0.agencia || '')}" placeholder="Direto (sem agência)" ${pode ? '' : 'disabled'}></label>
       <label class="campo"><span>Ida (sai do galpão)</span><input type="date" data-ec="ida" value="${idas.length === 1 ? idas[0] : ''}" ${pode ? '' : 'disabled'}></label>
       <label class="campo"><span>Volta</span><input type="date" data-ec="volta" value="${voltas.length === 1 ? voltas[0] : ''}" ${pode ? '' : 'disabled'}></label>
     </div>
@@ -217,7 +218,7 @@ export async function novaSala(ctx, grupo, { nome, abrir = 'lista' } = {}) {
   if (!sala) return null;
   const lista = {
     id: ctx.novoId(), grupo, sala: sala.trim(), ordem_sala: Math.max(-1, ...salas.map(l => l.ordem_sala ?? -1)) + 1,
-    os: l0.os || '', evento: l0.evento || '', cliente: l0.cliente || '', local: l0.local || '', ida: l0.ida || null, volta: l0.volta || null,
+    os: l0.os || '', evento: l0.evento || '', cliente: l0.cliente || '', agencia: l0.agencia || '', local: l0.local || '', ida: l0.ida || null, volta: l0.volta || null,
     responsavel_projeto: l0.responsavel_projeto || '', obs: '', status: 'rascunho', telas: [novaTela(ctx)],
     criada_em: ctx.agora(), criada_por: ctx.quem(), sep: null, conf: null, ret: null
   };

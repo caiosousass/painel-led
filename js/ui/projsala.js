@@ -849,7 +849,7 @@ export function render(ctx, [id]) {
       <label class="campo"><span>Sala / local</span><input data-lc="sala" data-k="pj-sala" value="${B.esc(lista.sala || '')}" placeholder="Ex.: Plenária, Foyer"></label>
       <label class="campo"><span>Evento</span><input data-lc="evento" data-k="pj-ev" value="${B.esc(lista.evento || '')}"></label>
       <label class="campo"><span>OS</span><input data-lc="os" data-k="pj-os" value="${B.esc(lista.os || '')}"></label>
-    </div><p class="dica">Data, cliente e local ficam na lista desta sala.</p></details>` : ''}
+    </div><p class="dica">Data, cliente, agência e local ficam na lista desta sala.</p></details>` : ''}
   ${barraSalas(ctx, lista, 'projeto')}
 
   ${htmlMontagem(ctx, lista, ps, pode)}

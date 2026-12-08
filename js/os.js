@@ -365,12 +365,32 @@ export function processamentoDaOS(outros) {
   return processadora ? { processadora, controladora } : null;
 }
 
+/* Cliente e agência do cabeçalho da proposta (vão separados para a lista e para o carimbo do projeto).
+ * Formato "Cliente:" + "Agência:": o campo Cliente costuma ser "Cliente - Evento" ("John Deere - Dealer Meeting
+ * 2026") — o cliente é o que vem antes do " - ". Formato novo, "Nome do evento:" + "Empresa:": a empresa que
+ * contrata é a agência, ou o próprio cliente quando o nome dela está no nome do evento ("TMA" em "TMA Brasil -
+ * XVIII Congresso"). "Direto" / "Cliente direto" = sem agência. */
+export function clienteEAgencia({ cliente, agencia, empresa } = {}, evento = '') {
+  const limpa = s => String(s || '').replace(/\s+/g, ' ').trim();
+  const direto = s => /\bdireto\b/i.test(s);
+  const palavras = s => ' ' + semAcento(s).replace(/[^a-z0-9]+/g, ' ').trim() + ' ';
+  let cl = limpa(cliente).split(/ [-–—] /)[0].trim(), ag = limpa(agencia);
+  if (direto(ag)) ag = '';
+  const em = limpa(empresa);
+  if (em && !direto(em)) {
+    if (palavras(em).trim() && palavras(evento).includes(palavras(em))) cl = cl || em;
+    else ag = ag || em;
+  }
+  return { cliente: cl, agencia: ag };
+}
+
 export function interpretarOS(abas, catalogo, opts = {}) {
   const usadas = abasDaOS(abas, opts.abas);
   if (!usadas.length) throw new Error('Planilha vazia.');
-  const out = { os: '', evento: '', cliente: '', local: '', cidade: '', montagem: null, fim: null, ida: null, volta: null, datas_ignoradas: [], telas: [], outros: [], avisos: [],
+  const out = { os: '', evento: '', cliente: '', agencia: '', local: '', cidade: '', montagem: null, fim: null, ida: null, volta: null, datas_ignoradas: [], telas: [], outros: [], avisos: [],
     abas: usadas.map(a => a.nome), abas_fora: abas.filter(a => !usadas.includes(a) && temItens(a)).map(a => a.nome) };
   const linhasData = [];
+  const cab = { cliente: '', agencia: '', empresa: '' };   // como vêm no cabeçalho; viram cliente e agência no fim
   let sala = '';
   let secao = '';          // "Vídeo", "Iluminação", "Painel de LED"… (linha "Quantidade | <seção>")
   let cabecalhoAcabou = false;
@@ -382,8 +402,10 @@ export function interpretarOS(abas, catalogo, opts = {}) {
 
     if (!out.os && /proposta|ordem de servi/i.test(a) && c.D) out.os = c.D;
     if (/^nome do evento/i.test(a)) out.evento = b;
-    if (/^cliente/i.test(a) && !out.evento) out.evento = b; // formato antigo: "Cliente:" traz o nome do evento
-    if (/^(empresa|ag[eê]ncia)/i.test(c.C || '') && c.D && !/cliente direto/i.test(c.D)) out.cliente = out.cliente || c.D;
+    // formato antigo: "Cliente:" traz o nome do evento (e o cliente antes do " - ": "John Deere - Dealer Meeting 2026")
+    if (/^cliente/i.test(a) && b) { if (!out.evento) out.evento = b; cab.cliente = cab.cliente || b; }
+    if (/^ag[eê]ncia/i.test(c.C || '') && c.D) cab.agencia = cab.agencia || c.D;
+    else if (/^empresa/i.test(c.C || '') && c.D) cab.empresa = cab.empresa || c.D;
     if (/^local/i.test(a)) { out.local = b; if (/^cidade/i.test(c.C || '')) out.cidade = c.D || ''; }
 
     // "Montagem:", "Data da Montagem:", "Data Evento:", "Desmontagem:"… (a data pode estar na coluna A ou B)
@@ -490,6 +512,7 @@ export function interpretarOS(abas, catalogo, opts = {}) {
   for (const t of out.telas) { const k = t.sala + '|' + t.nome_curto; vezesCurto[k] = (vezesCurto[k] || 0) + 1; }
   for (const t of out.telas) { const k = t.sala + '|' + t.nome_curto; if (vezesCurto[k] > 1) { contaCurto[k] = (contaCurto[k] || 0) + 1; t.nome_curto += ' ' + contaCurto[k]; } }
 
+  Object.assign(out, clienteEAgencia(cab, out.evento));
   if (out.montagem) out.ida = somaDias(out.montagem, -DIAS_ANTES);
   if (out.fim) out.volta = somaDias(out.fim, DIAS_DEPOIS);
   return out;

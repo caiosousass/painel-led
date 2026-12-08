@@ -32,7 +32,7 @@ export function cartaoLista(ctx, l, { soSala } = {}) {
   // sem evento ainda: o nome vem da sala ou das telas, em vez de "Lista sem nome"
   const telasTxt = resumoTelas(ctx, l);
   const titulo = soSala ? (l.sala || B.nomeLista(l)) : l.evento ? B.nomeLista(l) : (l.sala || (telasTxt && !/sem (medida|painel)/.test(telasTxt.split(' · ')[0]) ? 'Sem nome · ' + telasTxt.split(' · ')[0] : 'Lista sem nome'));
-  const extra = [l.cliente, l.local].filter(Boolean).map(B.esc).join(' · ');
+  const extra = [B.clienteAgencia(l), l.local].filter(Boolean).map(B.esc).join(' · ');
   const dias = l.ida ? M.D.dif(hoje, l.ida) : null;
   const quando = l.ida ? `${B.dataSemana(l.ida)}${l.volta && l.volta !== l.ida ? ' → ' + B.dataSemana(l.volta) : ''}` : 'sem data';
   let rodape;
@@ -93,7 +93,7 @@ export function render(ctx) {
     todas: () => true
   };
   const conta = k => todas.filter(grupos[k]).length;
-  let ls = todas.filter(grupos[filtro]).filter(l => !q || norm([l.evento, l.sala, l.os, l.cliente, l.local].join(' ')).includes(q));
+  let ls = todas.filter(grupos[filtro]).filter(l => !q || norm([l.evento, l.sala, l.os, l.cliente, l.agencia, l.local].join(' ')).includes(q));
   ls.sort((a, b) => (filtro === 'retornadas' ? String(b.ida || '').localeCompare(String(a.ida || '')) : String(a.ida || '9999').localeCompare(String(b.ida || '9999'))));
   // fixadas no topo (um evento sobe se alguma sala dele estiver fixada)
   const fixa = l => !!(l.fixada || (l.grupo && todas.some(x => x.grupo === l.grupo && x.fixada)));
@@ -121,7 +121,7 @@ export function render(ctx) {
   <div class="abas" style="margin-bottom:10px">
     ${[['abertas', 'Abertas'], ['evento', 'No evento'], ['retornadas', 'Retornadas'], ['todas', 'Todas']].map(([k, t]) => `<button data-f="${k}" class="${filtro === k ? 'on' : ''}">${t} (${conta(k)})</button>`).join('')}
   </div>
-  <div class="busca-linha"><input type="search" class="buscar" placeholder="Buscar por evento, OS, cliente…" value="${B.esc(busca)}"></div>
+  <div class="busca-linha"><input type="search" class="buscar" placeholder="Buscar por evento, OS, cliente, agência…" value="${B.esc(busca)}"></div>
   ${ls.length ? `<div class="lcards">${blocos.join('')}</div>`
     : `<div class="card vazio">${B.ico('listas')}<div>${q ? 'Nada encontrado.' : 'Nenhuma lista aqui.'}</div></div>`}`;
 }
@@ -153,7 +153,7 @@ export function novaTela(ctx, extra) {
 
 export async function novaLista(ctx, dados, { abrir } = {}) {
   const lista = Object.assign({
-    id: ctx.novoId(), os: '', evento: '', cliente: '', local: '', ida: null, volta: null, obs: '',
+    id: ctx.novoId(), os: '', evento: '', cliente: '', agencia: '', local: '', ida: null, volta: null, obs: '',
     status: 'rascunho', telas: [novaTela(ctx)], criada_em: ctx.agora(), criada_por: ctx.quem(), sep: null, conf: null, ret: null
   }, dados || {});
   await ctx.D.salvar('listas', lista);
@@ -221,8 +221,9 @@ async function importarOS(ctx, arquivo, { abasEscolhidas, abasLidas } = {}) {
       <div class="grade g2 m1">
         <label class="campo"><span>OS</span><input class="f-os" value="${B.esc(info.os)}"></label>
         <label class="campo"><span>Evento</span><input class="f-evento" value="${B.esc(info.evento)}"></label>
-        <label class="campo"><span>Cliente / agência</span><input class="f-cliente" value="${B.esc(info.cliente)}"></label>
-        <label class="campo"><span>Local</span><input class="f-local" value="${B.esc([info.local, info.cidade].filter(Boolean).join(' · '))}"></label>
+        <label class="campo"><span>Cliente</span><input class="f-cliente" value="${B.esc(info.cliente)}"></label>
+        <label class="campo"><span>Agência</span><input class="f-agencia" value="${B.esc(info.agencia || '')}" placeholder="Direto (sem agência)"></label>
+        <label class="campo" style="grid-column:1/-1"><span>Local</span><input class="f-local" value="${B.esc([info.local, info.cidade].filter(Boolean).join(' · '))}"></label>
         <label class="campo"><span>Ida (sai do galpão)</span><input type="date" class="f-ida" value="${info.ida || ''}"></label>
         <label class="campo"><span>Volta (chega no galpão)</span><input type="date" class="f-volta" value="${info.volta || ''}"></label>
       </div>
@@ -285,7 +286,7 @@ async function importarOS(ctx, arquivo, { abasEscolhidas, abasLidas } = {}) {
       },
       valor: el => ({
         os: el.querySelector('.f-os').value.trim(), evento: el.querySelector('.f-evento').value.trim(),
-        cliente: el.querySelector('.f-cliente').value.trim(), local: el.querySelector('.f-local').value.trim(),
+        cliente: el.querySelector('.f-cliente').value.trim(), agencia: el.querySelector('.f-agencia').value.trim(), local: el.querySelector('.f-local').value.trim(),
         ida: el.querySelector('.f-ida').value || null, volta: el.querySelector('.f-volta').value || null,
         porSala: variasSalas && (el.querySelector('[name="modo-os"]:checked') || {}).value === 'salas',
         escolhidas: [...el.querySelectorAll('.tela[data-i]')].filter(d => d.querySelector('.f-usa').checked)
@@ -332,7 +333,7 @@ async function importarOS(ctx, arquivo, { abasEscolhidas, abasLidas } = {}) {
   const mesma = (a, b) => normSala(a) === normSala(b);
   const listas = comTela.map((sala, k) => ({
     id: ctx.novoId(), grupo, sala: sala || 'Sala sem nome', ordem_sala: k,
-    os: res.os, evento: res.evento, cliente: res.cliente, local: res.local, ida: res.ida, volta: res.volta,
+    os: res.os, evento: res.evento, cliente: res.cliente, agencia: res.agencia, local: res.local, ida: res.ida, volta: res.volta,
     telas: escolhidas.filter(e => (e.t.sala || '') === sala).map(e => tela(e, e.t.nome_curto)),
     obs: obsDe(
       info.outros.filter(o => mesma(o.sala, sala) || (k === 0 && !comTela.some(s => mesma(s, o.sala)))),

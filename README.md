@@ -38,7 +38,11 @@ equipe usar junto — e o administrador ver de qualquer lugar — ligue o modo o
      fora). A **ida** fica **1 dia antes** da montagem e a **volta 1 dia depois** do último dia do evento — o
      material sai na véspera e chega no dia seguinte, e o estoque fica reservado com folga. O horário da OS
      não mexe nisso; dá para mudar as datas na hora de importar. Data sem ano ("31/07") pega o ano das
-     outras datas da OS.
+     outras datas da OS. **Cliente e agência** vêm separados, como no PDF da proposta e no carimbo do projeto:
+     "Cliente: John Deere - Dealer Meeting 2026" + "Agência: Esfera" → cliente *John Deere* (o que vem antes do
+     " - "), agência *Esfera*; "Direto" / "Cliente direto" = sem agência. No formato novo ("Nome do evento:" +
+     "Empresa:") a empresa vai para a agência — ou para o cliente, quando o nome dela está no nome do evento
+     ("TMA" em "TMA Brasil - XVIII Congresso"). Tudo editável na hora de importar.
    - **Evento com várias salas (sublistas)**: hotel grande ou mais de um hotel → **uma lista por sala**, todas
      no mesmo evento. Cada sala é separada, conferida, carregada e volta à parte (romaneio com "SALA" em
      destaque). Ao importar uma OS com mais de uma sala, o padrão é "Uma lista por sala". A tela do **evento**
@@ -46,7 +50,7 @@ equipe usar junto — e o administrador ver de qualquer lugar — ligue o modo o
      salas (uma por página) e exporta o projeto do evento inteiro num PDF. **Barra das salas** em cima dos painéis
      (na lista e no Projeto da sala): lista solta → *Outra sala / local* (pede o nome desta e da nova; vira evento);
      no evento → botões de cada sala (com o nº de painéis) e *+ Sala / local*. Cada sala pode ter vários painéis.
-     No ⋯: *Mover painéis para outra sala*, *Dividir em salas*. OS, nome e cliente mudam em todas
+     No ⋯: *Mover painéis para outra sala*, *Dividir em salas*. OS, nome, cliente e agência mudam em todas
      as salas; datas e local podem ser diferentes por sala (o app pergunta). Itens "por lista" (ferramentas,
      fita, cinta, rack 5…) vão para **cada sala**, porque cada uma é carregada à parte.
      **⋯ do evento** (no cabeçalho do evento em Listas e na tela do evento): abrir o evento, projeto inteiro,
@@ -54,7 +58,7 @@ equipe usar junto — e o administrador ver de qualquer lugar — ligue o modo o
      também), com os itens e o histórico de separação; a confirmação mostra cada sala que some e avisa das que já
      separaram, estão no evento ou voltaram. Pode quem pode excluir cada sala (admin, ou quem criou e mexe em
      listas); sala criada por outra pessoa trava: só um admin apaga o evento inteiro. Perdas e manutenções ficam.
-   - **Cartão da lista** (Listas, Início, evento): mostra as telas (painel e medida), cliente e local, um botão
+   - **Cartão da lista** (Listas, Início, evento): mostra as telas (painel e medida), cliente, agência e local, um botão
      **Projeto** e o **⋯** com as ações sem precisar entrar na lista — abrir a lista ou o projeto, imprimir,
      exportar o projeto, **fixar no topo**, dividir em salas, duplicar, cancelar e excluir. As fixadas vêm
      primeiro em Listas, com o alfinete, para a equipe toda (um evento sobe se alguma sala dele estiver fixada).
@@ -175,7 +179,7 @@ impressa ("Salvar como PDF" do navegador: o app põe esse nome no título da pá
 `Retorno Painel de LED - …` na folha do retorno. O que estiver vazio sai do nome.
 
 A sala inteira numa folha 16:9, com o nome da sala, as telas e as medidas no alto e o carimbo da Projetech (nome do
-projeto, local, tipo de projeto, engenheiro(a) responsável, data, escala, OS, cliente e número da folha).
+projeto, local, tipo de projeto, engenheiro(a) responsável, data, escala, OS, cliente, agência e número da folha).
 
 - **Cabeamento de AC** — cada circuito de powercon com a sua cor e o caminho do cabo (início verde, fim
   vermelho); os circuitos descem (cabo **fino**) até a ponta azul da **prolonga Steck** da régua e as prolongas
@@ -417,4 +421,4 @@ banco de verdade — exclusão vira marcação, para todos os aparelhos ficarem 
 | `js/ui/*.js` | as telas |
 | `js/permissoes.js` | quem pode o quê (módulos, níveis, modelos prontos) — o banco usa a mesma tabela |
 | `supabase-led.sql` | banco, permissões por pessoa (RLS), tempo real e o administrador |
-| `test/` | `node --test` dentro de `led/` — 107 testes (perdas, cabeamento, portas à mão, energia, processamento e projeto técnico, critérios de aceite, Honda 6 × 3,5 m, Syngenta, Borges e Costa, sincronização offline) |
+| `test/` | `node --test` dentro de `led/` — 108 testes (perdas, cabeamento, portas à mão, energia, processamento e projeto técnico, critérios de aceite, Honda 6 × 3,5 m, Syngenta, Borges e Costa, sincronização offline) |

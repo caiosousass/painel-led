@@ -56,6 +56,8 @@ export const pill = (txt, cor) => `<span class="pill ${cor || ''}">${esc(txt)}</
 export const pillStatus = s => { const x = STATUS_LISTA[s] || [s, '']; return pill(x[0], x[1]); };
 // Nome da lista para gente: "FICO Forum · Foyer" (a sala entra quando a lista é sublista de um evento)
 export const nomeLista = l => [(l && l.evento) || 'Lista sem nome', l && l.sala].filter(Boolean).join(' · ');
+// "John Deere · agência Esfera" (o que houver) — cabeçalho do evento e cartões
+export const clienteAgencia = l => [l && l.cliente, l && l.agencia ? 'agência ' + l.agencia : ''].filter(Boolean).join(' · ');
 
 export const BASE_NOME = {
   gabinetes: 'gabinetes', cases: 'cases', colunas: 'colunas', linhas: 'linhas', largura_m: 'm de largura', altura_m: 'm de altura',

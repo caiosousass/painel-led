@@ -82,7 +82,8 @@ test('PDF da proposta vira lista: cabeçalho, datas, salas e só os painéis de 
   const r = interpretarOS(abasDoPdf(RUNS), catalogoInicial(), { nome: '34000-1 - Agência Exemplo - Congresso - 28-10 á 01-11-2026.pdf' });
   assert.equal(r.os, '34000-1');
   assert.equal(r.evento, 'Congresso Exemplo 2026');
-  assert.equal(r.cliente, 'Agência Exemplo');
+  assert.equal(r.cliente, '');                    // "Empresa:" no formato novo é a agência
+  assert.equal(r.agencia, 'Agência Exemplo');
   assert.equal(r.local, 'Centro de Convenções');
   assert.equal(r.cidade, 'São Paulo');
   assert.equal(r.ida, '2026-10-27');   // véspera da montagem (28/10)

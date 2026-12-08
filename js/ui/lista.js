@@ -239,7 +239,8 @@ export function render(ctx, [id]) {
     <div class="grade g3" style="margin-top:12px">
       <label class="campo"><span>OS</span><input data-lc="os" data-k="l-os" value="${B.esc(lista.os || '')}" inputmode="text"></label>
       <label class="campo"><span>Evento</span><input data-lc="evento" data-k="l-ev" value="${B.esc(lista.evento || '')}"></label>
-      <label class="campo"><span>Cliente / agência</span><input data-lc="cliente" data-k="l-cl" value="${B.esc(lista.cliente || '')}"></label>
+      <label class="campo"><span>Cliente</span><input data-lc="cliente" data-k="l-cl" value="${B.esc(lista.cliente || '')}"></label>
+      <label class="campo"><span>Agência</span><input data-lc="agencia" data-k="l-ag" value="${B.esc(lista.agencia || '')}" placeholder="Direto (sem agência)"></label>
       <label class="campo"><span>Sala / local no evento</span><input data-lc="sala" data-k="l-sala" value="${B.esc(lista.sala || '')}" placeholder="Ex.: Foyer, Hotel B — Plenária"></label>
       <label class="campo"><span>Local</span><input data-lc="local" data-k="l-lo" value="${B.esc(lista.local || '')}"></label>
       <label class="campo"><span>Ida (sai do galpão)</span><input type="date" data-lc="ida" data-k="l-ida" value="${lista.ida || ''}"></label>
@@ -353,10 +354,10 @@ export function ligar(el, ctx, [id]) {
     inp.addEventListener('change', async () => {
       const campo = inp.dataset.lc;
       const v = inp.value.trim() || (inp.type === 'date' ? null : '');
-      // sala de um evento: OS, nome e cliente são do evento (mudam em todas as salas);
+      // sala de um evento: OS, nome, cliente e agência são do evento (mudam em todas as salas);
       // datas e local podem ser diferentes por sala/hotel — pergunta
       const outras = lista.grupo ? ctx.M.salasDoEvento(ctx.est.listas, lista.grupo).filter(l => l.id !== lista.id) : [];
-      if (outras.length && ['os', 'evento', 'cliente'].includes(campo)) {
+      if (outras.length && ['os', 'evento', 'cliente', 'agencia'].includes(campo)) {
         for (const l of outras) { l[campo] = v; await ctx.D.salvar('listas', l, { silencioso: true }); }
         B.toast(`Atualizado também nas outras ${outras.length} sala${outras.length === 1 ? '' : 's'} do evento.`);
       } else if (outras.length && ['ida', 'volta', 'local'].includes(campo) && outras.some(l => (l[campo] || null) !== v)
@@ -726,7 +727,7 @@ async function moverTelas(ctx, lista) {
   if (!destino) {
     destino = {
       id: ctx.novoId(), grupo: lista.grupo, sala: res.nova, ordem_sala: Math.max(0, ...irmas.map(l => l.ordem_sala ?? 0)) + 1,
-      os: lista.os || '', evento: lista.evento || '', cliente: lista.cliente || '', local: lista.local || '', ida: lista.ida || null, volta: lista.volta || null,
+      os: lista.os || '', evento: lista.evento || '', cliente: lista.cliente || '', agencia: lista.agencia || '', local: lista.local || '', ida: lista.ida || null, volta: lista.volta || null,
       responsavel_projeto: lista.responsavel_projeto || '', obs: '', status: 'rascunho', telas: [],
       criada_em: ctx.agora(), criada_por: ctx.quem(), sep: null, conf: null, ret: null
     };

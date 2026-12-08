@@ -59,8 +59,9 @@ function htmlRomaneio(ctx, lista, { retorno } = {}) {
       <div>${B.esc(lista.evento || '')}${lista.os ? ' · OS ' + B.esc(lista.os) : ''}</div></div>
       ${lista.sala ? `<div class="sala-imp"><small>SALA</small>${B.esc(lista.sala)}</div>` : ''}</div>
     <div class="meta">
-      <div><b>Cliente:</b> ${B.esc(lista.cliente || '—')}</div><div><b>Local:</b> ${B.esc(lista.local || '—')}</div>
+      <div><b>Cliente:</b> ${B.esc(lista.cliente || '—')}</div><div><b>Agência:</b> ${B.esc(lista.agencia || '—')}</div>
       <div><b>Ida:</b> ${B.dataBR(lista.ida, true)} &nbsp; <b>Volta:</b> ${B.dataBR(lista.volta, true)}</div>
+      <div style="grid-column:1/-1"><b>Local:</b> ${B.esc(lista.local || '—')}</div>
       <div style="grid-column:1/-1"><b>Painéis:</b> ${telas || '—'}</div>
       <div><b>Cases de LED:</b> ${B.num(tot.cases_led)}</div><div><b>Peso dos painéis:</b> ${B.num(tot.peso_painel_kg, 1)} kg</div>
       <div><b>Potência:</b> ${B.num(tot.potencia_max_w / 1000, 1)} kW máx</div>

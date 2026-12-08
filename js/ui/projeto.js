@@ -21,7 +21,7 @@ function metaDaLista(ctx, lista, hoje) {
     projeto: lista.evento || '', local: lista.local || '', sala: lista.sala || '',
     responsavel: lista.responsavel_projeto || ctx.quem(), emissao: hoje || '',
     montagem: lista.ida ? ctx.M.D.mais(lista.ida, 1) : '',   // a ida é 1 dia antes da montagem
-    cliente: lista.cliente || '', agencia: '', os: lista.os || ''
+    cliente: lista.cliente || '', agencia: lista.agencia || '', os: lista.os || ''
   };
 }
 

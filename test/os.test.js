@@ -246,6 +246,32 @@ test('OS padrão novo (TMA 34568): todas as abas confirmadas entram; "3 × paine
     ['Almoço VIP - 04 salas', 'Painel 3', 5, 3.5, 'led-v10', null], ['Almoço VIP - 04 salas', 'Painel 4', 4, 2.5, 'led-v10', null],
     ['Painel ao lado da escada', 'Painel 1', 6, 2.5, 'led-p19', null], ['Painel ao lado da escada', 'Painel 2', 1, 2.5, 'led-p19-q', null]
   ]);
+  // "Empresa: TMA" e o evento é "TMA Brasil - …": a empresa é o próprio cliente (direto, sem agência)
+  assert.deepEqual([r.evento, r.cliente, r.agencia], ['TMA Brasil - XVIII Congresso', 'TMA', '']);
+});
+
+test('cliente e agência separados, como no PDF da proposta e no carimbo do projeto', async () => {
+  const { interpretarOS, clienteEAgencia } = await import('../js/os.js');
+  // formato "Cliente:" + "Agência:" (John Deere 34333): o cliente é o que vem antes do " - "
+  const r = interpretarOS([{ nome: 'Proposta', linhas: [
+    { c: { A: 'PROPOSTA TÉCNICA E COMERCIAL', D: '34333-16' } },
+    { c: { A: 'Cliente:', B: 'John Deere - Dealer Meeting 2026', C: 'Agência:', D: 'Esfera' } },
+    { c: { A: 'Local:', B: 'Royal Palm Tower Campinas (Anhanguera)', C: 'Cidade:', D: 'Campinas' } },
+    { c: { A: 'Montagem:', B: '09/12/2026 a 10/12/2026' } }, { c: { A: 'Evento:', B: '11/12/2026 a 12/12/2026' } },
+    { c: { A: 'Descrição de equipamentos' } }
+  ] }], catalogoInicial());
+  assert.deepEqual([r.os, r.evento, r.cliente, r.agencia], ['34333-16', 'John Deere - Dealer Meeting 2026', 'John Deere', 'Esfera']);
+  const ca = (cliente, agencia, empresa, evento) => Object.values(clienteEAgencia({ cliente, agencia, empresa }, evento));
+  assert.deepEqual(ca('Abbvie - MM 23749/26 – RESIDII', 'MM'), ['Abbvie', 'MM']);
+  assert.deepEqual(ca('Opella', 'Direto'), ['Opella', '']);                       // "Direto" = sem agência
+  assert.deepEqual(ca('EY - Evento Service Now', 'Cleinte direto'), ['EY', '']);  // até com o erro de digitação
+  assert.deepEqual(ca('Roche - Summit SMA (RIME)', ''), ['Roche', '']);
+  assert.deepEqual(ca('Coca-Cola - Convenção', 'Nocta'), ['Coca-Cola', 'Nocta']); // hífen sem espaço é do nome
+  // formato novo ("Nome do evento:" + "Empresa:"): a empresa é a agência, a não ser que esteja no nome do evento
+  assert.deepEqual(ca('', '', 'MCI', 'J&J - KOM'), ['', 'MCI']);
+  assert.deepEqual(ca('', '', 'Agencia GB Live', 'Convenção Sherwin Williams - Suvinil'), ['', 'Agencia GB Live']);
+  assert.deepEqual(ca('', '', 'TMA', 'TMA Brasil - XVIII Congresso'), ['TMA', '']);
+  assert.deepEqual(ca('', '', 'MCI', 'Encontro Comercial'), ['', 'MCI']);       // palavra inteira: "comercial" não é "MCI"
 });
 
 test('abas: alternativas ("Opção 01 | Opção 02") só a confirmada ou a primeira; complementares todas; repetida uma vez', async () => {

@@ -73,6 +73,7 @@ export function render(ctx, [txt]) {
       <label class="campo"><span>Sala / local</span><input class="r-sala" value="${B.esc(d.sala || '')}" placeholder="Ex.: Plenária"></label>
       <label class="campo"><span>OS</span><input class="r-os" value="${B.esc(d.os || '')}"></label>
       <label class="campo"><span>Cliente</span><input class="r-cliente" value="${B.esc(d.cliente || '')}"></label>
+      <label class="campo"><span>Agência</span><input class="r-agencia" value="${B.esc(d.agencia || '')}" placeholder="Direto (sem agência)"></label>
       <label class="campo"><span>Local</span><input class="r-local" value="${B.esc(d.local || '')}"></label>
       <label class="campo"><span>Ida (sai do galpão)</span><input type="date" class="r-ida" value="${d.montagem ? M.D.mais(d.montagem, -1) : ''}"></label>
     </div>
@@ -126,7 +127,7 @@ export function ligar(el, ctx) {
       if (alvo) {
         lista = alvo;
         Object.assign(lista, { telas, calc_id: d.id || lista.calc_id || null });
-        for (const [k, val] of [['evento', d.evento], ['sala', d.sala], ['os', d.os], ['cliente', d.cliente], ['local', d.local]]) if (val) lista[k] = val;
+        for (const [k, val] of [['evento', d.evento], ['sala', d.sala], ['os', d.os], ['cliente', d.cliente], ['agencia', d.agencia], ['local', d.local]]) if (val) lista[k] = val;
         await ctx.D.salvar('listas', lista, { silencioso: true });
         const r = await recalcularLista(ctx, lista);
         await ctx.D.registrar('projeto', `atualizou a sala ${B.nomeLista(lista)} pelo Projetech Calculator (${telas.length} pain${telas.length === 1 ? 'el' : 'éis'})`, lista.id);
@@ -135,7 +136,7 @@ export function ligar(el, ctx) {
         const q = s => el.querySelector(s).value.trim();
         const ida = el.querySelector('.r-ida').value || null;
         lista = {
-          id: ctx.novoId(), os: q('.r-os'), evento: q('.r-evento'), sala: q('.r-sala'), cliente: q('.r-cliente'), local: q('.r-local'),
+          id: ctx.novoId(), os: q('.r-os'), evento: q('.r-evento'), sala: q('.r-sala'), cliente: q('.r-cliente'), agencia: q('.r-agencia'), local: q('.r-local'),
           ida, volta: null, obs: '', responsavel_projeto: d.responsavel || '', calc_id: d.id || null,
           status: 'rascunho', telas, criada_em: ctx.agora(), criada_por: ctx.quem(), sep: null, conf: null, ret: null
         };
