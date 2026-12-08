@@ -700,7 +700,7 @@ export function aplicarSugestoes(linhasAtuais, sugestoes, { novoId, listaId } = 
  *  - quantidade mexida ou separação numa cópia → saem só as cópias "puras" (fica o que o técnico fez);
  *  - uma cópia removida à mão → nada muda (pode ser justamente a cópia que o técnico tirou).
  * Devolve os ids das linhas que saem. */
-const linhaPura = l => l.origem === 'regra' && !l.travado && !l.recusado && !temSeparacao(l)
+const linhaPura = l => l.origem === 'regra' && !l.travado && !l.recusado && !temSeparacao(l) && !l.cat
   && l.ret_ok == null && !num(l.ret_avaria) && !String(l.obs || '').trim();
 export function repetidasQueSaem(linhas) {
   const porItem = new Map();
@@ -840,16 +840,72 @@ export function pendenciasSeparacao(linhas) {
     .map(x => ({ id: x.l.id, item: x.l.item, status: x.s, qtd: num(x.l.qtd), separado: num(x.l.sep_qtd) }));
 }
 
+/* A ordem escolhida por cima da ordem padrão: o que está na escolhida vai na posição dela; o que não está (item novo,
+ * folha nova) fica logo depois de quem vem antes dele na padrão. */
+export function ordenarPelaEscolha(padrao, escolha) {
+  if (!Array.isArray(escolha) || !escolha.length) return padrao.slice();
+  const pos = new Map();
+  escolha.forEach((k, i) => { if (!pos.has(k)) pos.set(k, i); });
+  let r = -1, d = 0;
+  return padrao.map((k, i) => {
+    if (pos.has(k)) { r = pos.get(k); d = 0; return { k, r, i }; }
+    d += 1e-3;
+    return { k, r: r + d, i };
+  }).sort((a, b) => a.r - b.r || a.i - b.i).map(x => x.k);
+}
+
+/* As categorias da lista (pedido do Caio, 08/12/2026: "criar uma categoria provisória só para essa lista, tipo
+ * Backup"): as do catálogo (na ordem escolhida), as da lista (lista.categorias: [{ id, nome, depois }], depois = a
+ * categoria de antes; sem, no fim) e Outros. de(linha) = a categoria da linha nesta lista: linha.cat (a pessoa
+ * mudou, ou o avulso) quando existe aqui; senão a do catálogo. */
+export function categoriasDaLista(lista, ordemCat, nomes, cat) {
+  const extras = ((lista && lista.categorias) || []).filter(c => c && c.id && c.nome);
+  const ordem = (ordemCat || []).filter(k => k !== 'outros');
+  for (const c of extras) { const i = c.depois ? ordem.indexOf(c.depois) : -1; if (i >= 0) ordem.splice(i + 1, 0, c.id); else ordem.push(c.id); }
+  ordem.push('outros');
+  const nm = Object.assign({}, nomes || {}, Object.fromEntries(extras.map(c => [c.id, c.nome])));
+  const tem = new Set(ordem);
+  return {
+    ordem, extras, extra: new Set(extras.map(c => c.id)),
+    nome: k => nm[k] || 'Outros',
+    de: l => {
+      if (l && l.cat && tem.has(l.cat)) return l.cat;
+      const c = cat && itemDaLinha(l, cat);
+      return c && c.cat && tem.has(c.cat) ? c.cat : 'outros';
+    }
+  };
+}
+
 /* Ordem de separação: as categorias na ordem do Catálogo (ordemCat) e, dentro de cada uma, a ordem do galpão
- * (ordem do item) — nunca a ordem em que a lista foi montada. Sem ordemCat, só a ordem do item. */
-export function ordenarParaSeparar(linhas, catalogo, ordemCat) {
+ * (ordem do item) — nunca a ordem em que a lista foi montada. Com a lista: as categorias dela (as criadas só nela,
+ * linha.cat) e a ordem que a pessoa arrastou (lista.ordem_itens: os itens, na ordem). Sem ordemCat, só a ordem do item. */
+export function ordenarParaSeparar(linhas, catalogo, ordemCat, { lista } = {}) {
   const cat = indexar(catalogo);
-  const pos = new Map((ordemCat || []).map((c, i) => [c, i]));
-  const pc = c => (pos.size ? (c && pos.has(c.cat) ? pos.get(c.cat) : pos.size) : 0);
-  return (linhas || []).slice().sort((a, b) => {
-    const ca = itemDaLinha(a, cat), cb = itemDaLinha(b, cat);
-    return (pc(ca) - pc(cb)) || (num(ca && ca.ordem) - num(cb && cb.ordem)) || String(ca ? ca.nome : '').localeCompare(String(cb ? cb.nome : ''));
-  });
+  const ls = linhas || [];
+  const nome = l => { const c = itemDaLinha(l, cat); return String(c ? c.nome : l.item); };
+  const ordItem = l => num((itemDaLinha(l, cat) || {}).ordem);
+  if (!lista) {
+    const pos = new Map((ordemCat || []).map((c, i) => [c, i]));
+    const pc = c => (pos.size ? (c && pos.has(c.cat) ? pos.get(c.cat) : pos.size) : 0);
+    return ls.slice().sort((a, b) => {
+      const ca = itemDaLinha(a, cat), cb = itemDaLinha(b, cat);
+      return (pc(ca) - pc(cb)) || (num(ca && ca.ordem) - num(cb && cb.ordem)) || nome(a).localeCompare(nome(b));
+    });
+  }
+  const C = categoriasDaLista(lista, ordemCat, null, cat);
+  const pos = new Map(C.ordem.map((c, i) => [c, i]));
+  const padrao = ls.slice().sort((a, b) => (pos.get(C.de(a)) - pos.get(C.de(b))) || (ordItem(a) - ordItem(b)) || nome(a).localeCompare(nome(b)));
+  const escolha = Array.isArray(lista.ordem_itens) ? lista.ordem_itens : null;
+  if (!escolha || !escolha.length) return padrao;
+  // dentro de cada categoria, a ordem arrastada (pelo item; o mesmo item duas vezes fica junto)
+  const out = [];
+  for (const k of C.ordem) {
+    const daCat = padrao.filter(l => C.de(l) === k);
+    if (!daCat.length) continue;
+    const ids = ordenarPelaEscolha([...new Set(daCat.map(l => l.item))], escolha);
+    for (const id of ids) out.push(...daCat.filter(l => l.item === id));
+  }
+  return out;
 }
 
 /* Categorias do catálogo na ordem escolhida (Catálogo → Categorias); sem nada salvo, as de fábrica.

@@ -34,7 +34,8 @@ function imprimir(html, titulo) {
 function htmlRomaneio(ctx, lista, { retorno } = {}) {
   const { B, M } = ctx;
   const cat = ctx.catIdx();
-  const linhas = M.ordenarParaSeparar(ctx.linhasDa(lista.id).filter(M.linhaAtiva), ctx.est.catalogo, ctx.ORDEM_CAT);
+  const linhas = M.ordenarParaSeparar(ctx.linhasDa(lista.id).filter(M.linhaAtiva), ctx.est.catalogo, ctx.ORDEM_CAT, { lista });
+  const C = M.categoriasDaLista(lista, ctx.ORDEM_CAT, ctx.CATEGORIAS, cat);
   const tot = M.totaisLista(lista, linhas, ctx.est.catalogo);
   const telas = (lista.telas || []).map(t => {
     const c = cat.get(t.painel);
@@ -44,9 +45,9 @@ function htmlRomaneio(ctx, lista, { retorno } = {}) {
   let grupoAtual = null;
   const corpo = linhas.map(l => {
     const c = M.itemDaLinha(l, cat);
-    const g = c ? c.cat : 'outros';
+    const g = C.de(l);
     let cab = '';
-    if (g !== grupoAtual) { grupoAtual = g; cab = `<tr class="cat"><td colspan="${retorno ? 6 : 5}">${B.esc(ctx.CATEGORIAS[g] || 'Outros')}</td></tr>`; }
+    if (g !== grupoAtual) { grupoAtual = g; cab = `<tr class="cat"><td colspan="${retorno ? 6 : 5}">${B.esc(C.nome(g))}</td></tr>`; }
     if (retorno) {
       const r = M.linhaRetorno(l);
       return cab + `<tr><td class="n">${B.num(r.enviado)}</td><td>${B.esc(c ? c.nome : l.item)}${(l.patrimonios || []).length ? '<div class="pat-imp">' + textoPatrimonio(B, l) + '</div>' : ''}</td><td class="n">${r.respondido ? B.num(r.ok) : ''}</td>

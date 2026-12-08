@@ -45,6 +45,19 @@ equipe usar junto — e o administrador ver de qualquer lugar — ligue o modo o
      coluna **Obs.** da lista impressa e da lista no PDF do projeto. No PDF, quando algum item tem observação, a
      coluna Obs. fica mais larga (Equipamento encolhe até o nome mais comprido); se o texto não cabe numa linha,
      vai em duas, de letra menor, e o que não couber termina em "…" (a lista impressa mostra tudo).
+   - **Arrastar os itens** (pedido do Caio, 08/12/2026): cada item tem a alça **⠿** à esquerda. Segure e arraste
+     para mudar o lugar dele; perto da borda, a tela rola sozinha (no celular também). Solto em **outra
+     categoria**, o item passa para ela só nesta lista, e o aviso tem *Desfazer*. Na alça, ↑ e ↓ do teclado
+     também mudam o lugar. A ordem escolhida (`lista.ordem_itens`) vale na separação, no retorno, na lista
+     impressa e no PDF do projeto. O que entra depois (recálculo, item novo) cai no lugar do galpão, ao lado do
+     vizinho de sempre. **Voltar à ordem do galpão** (embaixo da lista) desfaz a ordem escolhida.
+   - **Categoria só desta lista** (ex.: **Backup**, Reserva, Palco 2): **+ Categoria** embaixo da lista, com o
+     nome e onde ela entra (depois de qual categoria). Não mexe no Catálogo. Os itens entram por **+ Item em
+     Backup** (do catálogo, ou *Item fora do catálogo* escrito à mão), arrastando pela alça, ou pelo lápis do
+     item (*Categoria nesta lista*, que também cria uma nova). Um item do catálogo que já está na lista só muda
+     de categoria. *editar* (ao lado do nome) renomeia ou muda o lugar. *Apagar categoria* devolve cada item à
+     categoria dele no Catálogo; os itens fora do catálogo vão para Outros. Fica em `lista.categorias` e
+     `linha.cat`.
    - **Importar OS** (.xlsx ou o PDF da proposta — o PDF é lido no próprio navegador, sem biblioteca): só entram as linhas de painel de LED (iluminação, áudio, estrutura e acessórios ficam de
      fora). A **ida** fica **1 dia antes** da montagem e a **volta 1 dia depois** do último dia do evento — o
      material sai na véspera e chega no dia seguinte, e o estoque fica reservado com folga. O horário da OS
@@ -185,8 +198,10 @@ sala), depois as folhas técnicas dela; a numeração é corrida e as listas de 
 de todas as salas numa tela só, na ordem do PDF e com a numeração dele — sem trocar de sala. Folhas pequenas (3 por
 linha), médias (2) ou grandes (1). Cada folha tem **Editar** (abre a sala já nessa folha; tocar na folha faz o mesmo)
 e **Excluir** (a mesma regra do *Excluir folha* da sala); cada sala tem **+ Folha** (abre a sala com a janela de
-acrescentar) e **⇅ Ordem** (a ordem das folhas dela). A lista de material de uma sala só vai para o bloco *Listas de
-material* no fim do PDF quando é a última folha da sala; posta no meio, ela fica no lugar dela, dentro da sala.
+acrescentar) e **⇅ Ordem** (a ordem das folhas dela). **Arrastar:** cada folha tem a alça **⠿** no rodapé.
+Segure e arraste para mudar a ordem dentro da sala (← → do teclado também). A lista de material de uma sala só
+vai para o bloco *Listas de material* no fim do PDF quando é a última folha da sala; posta no meio, ela fica no
+lugar dela, dentro da sala.
 
 **Nome dos arquivos** (o padrão da equipe, sempre o nome do evento — nunca o da sala, porque o PDF já traz as
 salas dentro): `Projeto Painel de LED - <OS> - <evento> - <local>` no projeto, `Lista Painel de LED - …` na lista
@@ -283,8 +298,9 @@ projeto, local, tipo de projeto, engenheiro(a) responsável, data, escala, OS, c
   - sozinha, quando a sala tem 2 ou mais lotes;
   - nas salas com um lote só, por **+ Folha → Lotes**;
   - em *Energia e processamento → Folha de lotes* (Automático / Com / Sem).
-- **Ordem das folhas** (botão **⇅ Ordem** nas *Folhas do PDF* e em cada sala do *Projeto inteiro*): ↑ e ↓ em todas
-  as folhas da sala (título, lotes, AC, Sinal, as acrescentadas e a lista, que anda inteira mesmo com várias páginas).
+- **Ordem das folhas** (botão **⇅ Ordem** nas *Folhas do PDF* e em cada sala do *Projeto inteiro*): segure a alça
+  **⠿** e arraste (↑ ↓ na alça, pelo teclado). Vale para todas as folhas da sala: título, lotes, AC, Sinal, as
+  acrescentadas e a lista, que anda inteira mesmo com várias páginas.
   A numeração do carimbo segue a ordem, e *Ordem padrão* volta ao normal. Uma folha nova entra logo depois da folha
   de onde foi criada, sem bagunçar a ordem escolhida.
 - **Folhas do projeto: excluir e acrescentar** (nas *Folhas do PDF*):
@@ -398,7 +414,8 @@ Tudo é editável: **Regras** (com simulador) e **Catálogo**.
 uma categoria com itens, você escolhe para qual categoria eles vão. *Painel de LED* não sai (é dela que o sistema
 tira os painéis), mas pode mudar de lugar e de nome. **A ordem das categorias é a ordem da lista**: na tela, na
 impressão, na separação, no retorno e na folha do projeto; dentro de cada categoria vale a *Ordem no galpão* do
-item. As categorias ficam num documento só, na tabela do catálogo (`_categorias`) — sincroniza com a equipe e vai
+item. Isso vale a não ser que a lista tenha uma ordem arrastada ou uma categoria só dela (ver *Arrastar os
+itens*). As categorias ficam num documento só, na tabela do catálogo (`_categorias`) — sincroniza com a equipe e vai
 no backup, sem mudar nada no banco.
 
 **Última atualização e histórico por item**: o Catálogo mostra no topo a última mudança (data, hora, quem e qual
@@ -475,4 +492,4 @@ banco de verdade — exclusão vira marcação, para todos os aparelhos ficarem 
 | `js/ui/*.js` | as telas |
 | `js/permissoes.js` | quem pode o quê (módulos, níveis, modelos prontos) — o banco usa a mesma tabela |
 | `supabase-led.sql` | banco, permissões por pessoa (RLS), tempo real e o administrador |
-| `test/` | `node --test` dentro de `led/` — 116 testes (perdas, cabeamento, portas à mão, energia, processamento e projeto técnico, critérios de aceite, Honda 6 × 3,5 m, Syngenta, Borges e Costa, sincronização offline) |
+| `test/` | `node --test` dentro de `led/` — 117 testes (perdas, cabeamento, portas à mão, energia, processamento e projeto técnico, critérios de aceite, Honda 6 × 3,5 m, Syngenta, Borges e Costa, sincronização offline) |

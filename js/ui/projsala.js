@@ -46,7 +46,8 @@ export async function tirarFolha(ctx, lista, folha, fs0, grava, { desfaz = true 
 }
 
 /* Ordem das folhas da sala (pedido do Caio, 08/12/2026: "quero poder mudar a sequência das folhas do projeto, de
- * todas as folhas"): ↑ ↓ em cada uma; grava projeto.ordem (as chaves, na ordem) ou volta à ordem padrão.
+ * todas as folhas"): arrastar pela alça ⠿ (como no editor da OS); grava projeto.ordem (as chaves, na ordem) ou volta à
+ * ordem padrão.
  * grava(projeto, chaves) salva; a lista de material (mesmo em várias páginas) anda inteira. */
 export async function ordenarFolhas(ctx, lista, grava) {
   const { B } = ctx;
@@ -61,28 +62,27 @@ export async function ordenarFolhas(ctx, lista, grava) {
   const pj = lista.projeto || {};
   const desenhar = el => {
     el.querySelector('.fo-lista').innerHTML = linhas.map((x, i) => `<div class="fo-lin" data-i="${i}">
-        <button class="icon-btn sm sobe" title="Passar para antes" ${i ? '' : 'disabled'}>↑</button>
-        <button class="icon-btn sm desce" title="Passar para depois" ${i < linhas.length - 1 ? '' : 'disabled'}>↓</button>
+        ${B.alcaHtml('Arraste para mudar a folha de lugar (ou use ↑ ↓)')}
         <span class="fo-num">${i + 1}</span>
         <span class="cresce"><b>${B.esc(x.nome)}</b>${x.paginas > 1 ? ` <span class="mut2">(${x.paginas} folhas)</span>` : ''}${x.sub ? `<br><span class="peq mut2">${B.esc(x.sub)}</span>` : ''}</span>
       </div>`).join('');
   };
   const r = await B.modal({
     titulo: 'Ordem das folhas' + (lista.sala ? ' · ' + lista.sala : ''),
-    corpo: `<p class="dica" style="margin:0 0 10px">A ordem das folhas no PDF${lista.grupo ? ' desta sala' : ''}: use ↑ e ↓. A numeração do carimbo segue a ordem (a folha de título não conta).${lista.grupo ? ' No PDF de todas as salas, a lista de material que está no fim vai junto das outras listas, no fim do PDF.' : ''}</p>
+    corpo: `<p class="dica" style="margin:0 0 10px">A ordem das folhas no PDF${lista.grupo ? ' desta sala' : ''}: segure a alça ⠿ e arraste. A numeração do carimbo segue a ordem (a folha de título não conta).${lista.grupo ? ' No PDF de todas as salas, a lista de material que está no fim vai junto das outras listas, no fim do PDF.' : ''}</p>
       <div class="fo-lista"></div>`,
     botoes: [{ txt: 'Cancelar', valor: null }].concat(Array.isArray(pj.ordem) ? [{ txt: 'Ordem padrão', valor: 'padrao' }] : [], [{ txt: 'Salvar', cls: 'pri', valor: () => linhas.map(x => x.k) }]),
     aoAbrir: el => {
       desenhar(el);
-      el.addEventListener('click', e => {
-        const b = e.target.closest('button.sobe, button.desce'), lin = b && b.closest('.fo-lin');
-        if (!lin) return;
-        const i = +lin.dataset.i, j = b.classList.contains('sobe') ? i - 1 : i + 1;
-        if (j < 0 || j >= linhas.length) return;
-        [linhas[i], linhas[j]] = [linhas[j], linhas[i]];
-        desenhar(el);
-        const foco = el.querySelector(`.fo-lin[data-i="${j}"] .${b.classList.contains('sobe') ? 'sobe' : 'desce'}`);
-        if (foco && !foco.disabled) foco.focus();
+      B.arrastavel(el.querySelector('.fo-lista'), {
+        caixa: '.fo-lista', item: '.fo-lin', alca: '.alca',
+        aoSoltar: ({ el: lin, teclado }) => {
+          const lins = [...el.querySelectorAll('.fo-lin')], j = lins.indexOf(lin);
+          linhas.splice(0, linhas.length, ...lins.map(x => linhas[+x.dataset.i]));
+          desenhar(el);
+          // pelo teclado, a alça continua com o foco (no lugar novo)
+          if (teclado) { const h = el.querySelectorAll('.fo-lin .alca')[j]; if (h) h.focus(); }
+        }
       });
     }
   });
@@ -897,8 +897,7 @@ export function render(ctx, [id]) {
 
   // o que o projeto põe na lista (e o resto da lista desta sala)
   const cat = ctx.catIdx();
-  const ativas = ctx.linhasDa(id).filter(M.linhaAtiva)
-    .sort((a, b) => { const ca = M.itemDaLinha(a, cat) || {}, cb = M.itemDaLinha(b, cat) || {}; return ctx.ORDEM_CAT.indexOf(ca.cat) - ctx.ORDEM_CAT.indexOf(cb.cat) || (ca.ordem || 0) - (cb.ordem || 0); });
+  const ativas = M.ordenarParaSeparar(ctx.linhasDa(id).filter(M.linhaAtiva), ctx.est.catalogo, ctx.ORDEM_CAT, { lista });
   const doProjeto = new Set(['pc-10m', 'rj-20m', 'regua-pc', 'rack-9', 'rack-12', 'rack-5', 'camlock-150', 'send-660', 'taurus-tb1', 'taurus-tb60', 'cvt10', 'cvt4k-s', 'usb-ab', 'prol-media', 'prol-longa', 'mf-192', 'mf-144', 'mf-096', 'peso']);
   const ctrls = Object.entries(ps.controladoras).map(([c, q]) => q + ' × ' + NOME_CTRL[c]).join(' + ');
   const racksTxt = ps.racks.length ? pl1(ps.racks.length, 'rack', 'racks') + ' de ' + [...new Set(ps.racks.map(r => M.RACKS[r.tipo]))].join('/') + ' saídas' : 'sem rack';

@@ -313,3 +313,118 @@ export function baixarArquivo(nome, conteudo, tipo = 'application/json') {
 export function barra(pct, cor) {
   return `<div class="barra ${cor || ''}"><i style="width:${Math.max(0, Math.min(100, pct))}%"></i></div>`;
 }
+
+/* Arrastar para mudar a ordem — pedido do Caio (08/12/2026): "clica e arrasta", em vez de ficar apertando setinha.
+ * Segura a alça (⠿) e arrasta: o item acompanha o dedo/mouse, os outros abrem espaço e, perto da borda, a página
+ * (ou a janela) rola sozinha. Na alça, ↑ e ↓ (← →) também mudam de lugar, pelo teclado.
+ *  raiz: o elemento com as caixas (os ouvintes ficam nele — use um que a tela recria a cada desenho);
+ *  caixa: seletor das caixas; item: seletor dos itens (filhos diretos da caixa); alca: seletor da alça;
+ *  entreCaixas: o item pode ir para outra caixa; cabeca: seletor do título da caixa (soltar em cima = começo dela);
+ *  aoSoltar({ el, de, para, teclado }): chamado só quando o item mudou de lugar (de/para = as caixas). */
+export function arrastavel(raiz, { caixa, item, alca, entreCaixas = false, cabeca, aoSoltar }) {
+  if (!raiz) return;
+  let a = null, raf = 0;
+  const itensDe = cx => [...cx.children].filter(x => x.matches(item));
+  const caixas = () => (raiz.matches(caixa) ? [raiz] : [...raiz.querySelectorAll(caixa)]);
+  const rolador = el => {
+    for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+      const s = getComputedStyle(p).overflowY;
+      if ((s === 'auto' || s === 'scroll') && p.scrollHeight > p.clientHeight + 1) return p;
+    }
+    return document.scrollingElement || document.documentElement;
+  };
+  const dentro = (r, x, y) => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+  const posicionar = () => {
+    if (!a) return;
+    const { el } = a, x = a.px, y = a.py;
+    el.style.transform = '';
+    const alvo = (entreCaixas ? caixas() : [a.de]).flatMap(itensDe).find(c => c !== el && dentro(c.getBoundingClientRect(), x, y));
+    if (alvo) {
+      const r = alvo.getBoundingClientRect(), re = el.getBoundingClientRect();
+      const mesmaLinha = Math.min(r.bottom, re.bottom) - Math.max(r.top, re.top) > Math.min(r.height, re.height) / 2;
+      const depois = mesmaLinha ? x > r.left + r.width / 2 : y > r.top + r.height / 2;
+      const mesmaCaixa = alvo.parentElement === el.parentElement;
+      const alvoAntes = mesmaCaixa && !!(alvo.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING);
+      // o alvo vem antes: entra antes dele quando passa do meio dele (e vice-versa) — não fica pulando
+      if (!mesmaCaixa) (depois ? alvo.after(el) : alvo.before(el));
+      else if (alvoAntes && !depois) alvo.before(el);
+      else if (!alvoAntes && depois) alvo.after(el);
+    } else if (entreCaixas) {
+      // em cima do título de outra caixa, ou num espaço dela sem item: vai para o começo / o fim dela
+      const cx = caixas().find(c => c !== el.parentElement && dentro(c.getBoundingClientRect(), x, y));
+      if (cx) {
+        const its = itensDe(cx), h = cabeca && cx.querySelector(cabeca);
+        if (h && y <= h.getBoundingClientRect().bottom) (its.length ? its[0].before(el) : h.after(el));
+        else if (its.length) its[its.length - 1].after(el);
+        else if (h) h.after(el); else cx.prepend(el);
+      }
+    }
+    const n = el.getBoundingClientRect();
+    el.style.transform = `translate(${Math.round(x - a.gx - n.left)}px, ${Math.round(y - a.gy - n.top)}px)`;
+  };
+  // perto da borda (de cima ou de baixo) a página rola sozinha, mais rápido quanto mais perto
+  const rolar = () => {
+    if (!a) return;
+    const sc = a.sc, doc = sc === document.scrollingElement || sc === document.documentElement;
+    const r = doc ? { top: 0, bottom: window.innerHeight } : sc.getBoundingClientRect();
+    const m = doc ? 90 : 50;
+    let v = 0;
+    if (a.py < r.top + m) v = -Math.ceil((r.top + m - a.py) / 3);
+    else if (a.py > r.bottom - m) v = Math.ceil((a.py - (r.bottom - m)) / 3);
+    if (v) { const antes = sc.scrollTop; sc.scrollTop += v; if (sc.scrollTop !== antes) posicionar(); }
+    raf = requestAnimationFrame(rolar);
+  };
+  const mover = e => { if (!a || e.pointerId !== a.id) return; a.px = e.clientX; a.py = e.clientY; posicionar(); };
+  const soltar = e => { if (a && e.pointerId === a.id) fim(true); };
+  const cancelar = e => { if (a && e.pointerId === a.id) fim(false); };
+  const fim = ok => {
+    if (!a) return;
+    const b = a;
+    a = null;
+    cancelAnimationFrame(raf);
+    b.el.style.transform = '';
+    b.el.classList.remove('arrastando');
+    raiz.classList.remove('ordenando');
+    document.body.classList.remove('sem-selecao');
+    window.removeEventListener('pointermove', mover);
+    window.removeEventListener('pointerup', soltar);
+    window.removeEventListener('pointercancel', cancelar);
+    if (!ok) { b.de.insertBefore(b.el, b.prox && b.prox.parentElement === b.de ? b.prox : null); return; }
+    if (b.el.parentElement !== b.de || b.el.nextSibling !== b.prox) aoSoltar({ el: b.el, de: b.de, para: b.el.parentElement, teclado: false });
+  };
+  raiz.addEventListener('pointerdown', e => {
+    const h = e.target.closest(alca);
+    if (!h || !raiz.contains(h) || e.button > 0 || a) return;
+    const el = h.closest(item);
+    if (!el || !el.parentElement || !el.parentElement.matches(caixa)) return;
+    e.preventDefault();
+    const r = el.getBoundingClientRect();
+    a = { el, de: el.parentElement, prox: el.nextSibling, px: e.clientX, py: e.clientY, gx: e.clientX - r.left, gy: e.clientY - r.top, sc: rolador(el), id: e.pointerId };
+    // o item muda de lugar na página enquanto arrasta (e a captura do ponteiro se perderia): a janela acompanha
+    window.addEventListener('pointermove', mover);
+    window.addEventListener('pointerup', soltar);
+    window.addEventListener('pointercancel', cancelar);
+    el.classList.add('arrastando');
+    raiz.classList.add('ordenando');
+    document.body.classList.add('sem-selecao');
+    raf = requestAnimationFrame(rolar);
+  });
+  raiz.addEventListener('keydown', e => {
+    const h = e.target.closest && e.target.closest(alca);
+    if (!h || a) return;
+    const el = h.closest(item), cx = el && el.parentElement;
+    if (!el || !cx) return;
+    const its = itensDe(cx), i = its.indexOf(el);
+    const sobe = e.key === 'ArrowUp' || e.key === 'ArrowLeft', desce = e.key === 'ArrowDown' || e.key === 'ArrowRight';
+    if (!sobe && !desce) return;
+    e.preventDefault();
+    if (sobe && i > 0) its[i - 1].before(el);
+    else if (desce && i < its.length - 1) its[i + 1].after(el);
+    else return;
+    h.focus();
+    aoSoltar({ el, de: cx, para: cx, teclado: true });
+  });
+}
+
+// a alça de arrastar (⠿)
+export const alcaHtml = (titulo = 'Arraste para mudar de lugar (ou use ↑ ↓)') => `<button type="button" class="alca" title="${esc(titulo)}" aria-label="${esc(titulo)}"><svg viewBox="0 0 10 16" aria-hidden="true"><circle cx="2.5" cy="3" r="1.4"/><circle cx="7.5" cy="3" r="1.4"/><circle cx="2.5" cy="8" r="1.4"/><circle cx="7.5" cy="8" r="1.4"/><circle cx="2.5" cy="13" r="1.4"/><circle cx="7.5" cy="13" r="1.4"/></svg></button>`;

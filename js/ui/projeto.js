@@ -29,11 +29,12 @@ function metaDaLista(ctx, lista, hoje) {
 /* A lista de material da sala, do jeito que vai na folha (mesma ordem e categorias do romaneio impresso) */
 function dadosDaListaMaterial(ctx, lista) {
   const { B, M } = ctx, cat = ctx.catIdx();
-  const linhas = M.ordenarParaSeparar(ctx.linhasDa(lista.id).filter(M.linhaAtiva), ctx.est.catalogo, ctx.ORDEM_CAT);
+  const linhas = M.ordenarParaSeparar(ctx.linhasDa(lista.id).filter(M.linhaAtiva), ctx.est.catalogo, ctx.ORDEM_CAT, { lista });
+  const C = M.categoriasDaLista(lista, ctx.ORDEM_CAT, ctx.CATEGORIAS, cat);
   const tot = M.totaisLista(lista, linhas, ctx.est.catalogo);
   const grupos = [];
   for (const l of linhas) {
-    const c = M.itemDaLinha(l, cat), g = c ? c.cat : 'outros', nome = ctx.CATEGORIAS[g] || 'Outros';
+    const c = M.itemDaLinha(l, cat), g = C.de(l), nome = C.nome(g);
     if (!grupos.length || grupos[grupos.length - 1].chave !== g) grupos.push({ chave: g, nome, itens: [] });
     grupos[grupos.length - 1].itens.push({ qtd: l.qtd, nome: c ? c.nome : l.item, obs: l.obs || '' });
   }

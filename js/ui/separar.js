@@ -10,7 +10,8 @@ export function render(ctx, [id]) {
   const lista = ctx.lista(id);
   if (!lista) return `<div class="card vazio">Lista não encontrada.</div>`;
   const cat = ctx.catIdx();
-  const todas = M.ordenarParaSeparar(ctx.linhasDa(id).filter(M.linhaAtiva), ctx.est.catalogo, ctx.ORDEM_CAT);
+  const todas = M.ordenarParaSeparar(ctx.linhasDa(id).filter(M.linhaAtiva), ctx.est.catalogo, ctx.ORDEM_CAT, { lista });
+  const C = M.categoriasDaLista(lista, ctx.ORDEM_CAT, ctx.CATEGORIAS, cat);
   const prog = M.progressoSeparacao(todas);
   const fechada = !['pronta', 'separando'].includes(lista.status) || !ctx.pode('separacao');
   const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -28,8 +29,8 @@ export function render(ctx, [id]) {
     const c = M.itemDaLinha(l, cat);
     const s = M.statusSeparacao(l);
     let cab = '';
-    const g = c ? c.cat : 'outros';
-    if (g !== grupo) { grupo = g; cab = `<div class="ck-cat">${B.esc(ctx.CATEGORIAS[g] || 'Outros')}</div>`; }
+    const g = C.de(l);
+    if (g !== grupo) { grupo = g; cab = `<div class="ck-cat">${B.esc(C.nome(g))}</div>`; }
     const txtStatus = { faltou: '<b class="vermelho">faltou no galpão</b>', na: 'não se aplica', parcial: `<b class="amarelo">faltam ${B.num(+l.qtd - +l.sep_qtd)}</b>` }[s] || '';
     return cab + `<div class="ck ${s}" data-id="${B.esc(l.id)}">
       <button class="marca-btn" aria-label="${s === 'ok' ? 'Desmarcar' : 'Marcar como separado'}" ${fechada ? 'disabled' : ''}>${B.ico('check')}</button>
@@ -126,7 +127,7 @@ export function ligar(el, ctx, [id]) {
   if (todos) todos.onclick = async () => {
     const sem = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
     const q = sem(busca);
-    const alvo = M.ordenarParaSeparar(ctx.linhasDa(id).filter(M.linhaAtiva), ctx.est.catalogo, ctx.ORDEM_CAT)
+    const alvo = M.ordenarParaSeparar(ctx.linhasDa(id).filter(M.linhaAtiva), ctx.est.catalogo, ctx.ORDEM_CAT, { lista })
       .filter(l => M.statusSeparacao(l) === 'pendente')
       .filter(l => !q || sem(ctx.nomeItem(l.item)).includes(q));
     if (!alvo.length) return;
@@ -146,7 +147,7 @@ export function ligar(el, ctx, [id]) {
 
   const f = el.querySelector('.fechar');
   if (f) f.onclick = async () => {
-    const linhas = M.ordenarParaSeparar(ctx.linhasDa(id), ctx.est.catalogo, ctx.ORDEM_CAT);
+    const linhas = M.ordenarParaSeparar(ctx.linhasDa(id), ctx.est.catalogo, ctx.ORDEM_CAT, { lista });
     const pend = M.pendenciasSeparacao(linhas);
     let justificativa = '';
     if (pend.length) {

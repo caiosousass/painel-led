@@ -258,6 +258,13 @@ input[type=search]{background:var(--campo);border:1px solid var(--line);border-r
 .lin .obs-btn.on{color:var(--t-amarelo);border-color:rgba(245,158,11,.55)}
 /* coluna "Separado" na lista */
 .lin.com-sep{grid-template-columns:auto 1fr auto auto auto}
+.lin.com-alca{grid-template-columns:auto 1fr auto auto;padding-left:4px}
+.lin.com-alca.com-sep{grid-template-columns:auto auto 1fr auto auto auto}
+.grupo-extra{border:1px dashed var(--line2);border-radius:14px;padding:4px 8px 8px;margin:6px 0 10px}
+.grupo-extra h3 .tag{font-size:10px;text-transform:none;letter-spacing:0}
+.grupo-extra h3 .cat-editar{font-size:11px;font-weight:600;text-transform:none;letter-spacing:0;margin-left:4px}
+.grupo-extra .cat-vazia{margin:4px 2px 8px}
+.grupo-extra .add-na-cat{margin-top:2px}
 .lin .sep-btn{width:40px;height:40px;border-radius:10px;border:2px solid var(--line2);background:var(--campo);display:grid;place-items:center;cursor:pointer;color:transparent;padding:0}
 .lin .sep-btn .ico{width:22px;height:22px;stroke-width:3}
 .lin .sep-btn:disabled{cursor:default;opacity:.75}
@@ -586,8 +593,7 @@ body.cheio-mt .mt-quadro{max-height:calc(100vh - 150px)}
 .cat-lin.saiu select{width:auto;display:inline-block;margin-left:4px;min-height:36px;padding:6px 10px}
 
 /* Projeto → Ordem das folhas */
-.fo-lin{display:grid;grid-template-columns:auto auto auto 1fr;gap:6px;align-items:center;margin:0 0 6px;padding:4px 6px;border:1px solid var(--line);border-radius:10px;background:var(--card2)}
-.fo-lin .icon-btn:disabled{opacity:.3;cursor:default}
+.fo-lin{display:grid;grid-template-columns:auto auto 1fr;gap:6px;align-items:center;margin:0 0 6px;padding:6px 8px 6px 4px;border:1px solid var(--line);border-radius:10px;background:var(--card2)}
 .fo-lin .fo-num{min-width:22px;text-align:center;font-weight:700;color:var(--acc)}
 .fo-lin .cresce{min-width:0;overflow-wrap:anywhere}
 
@@ -614,3 +620,11 @@ body.cheio-mt .mt-quadro{max-height:calc(100vh - 150px)}
 .pe-rod{display:flex;align-items:center;gap:6px;font-size:.85rem;min-width:0}
 .pe-rod .cresce{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pe-tam.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+
+/* Arrastar para mudar a ordem (alça ⠿) — lista, ordem das folhas, projeto inteiro */
+.alca{display:grid;place-items:center;width:22px;min-height:34px;padding:0;margin:0;border:0;background:none;color:var(--mut2);cursor:grab;touch-action:none;border-radius:6px;flex:0 0 auto}
+.alca svg{width:10px;height:16px;fill:currentColor}
+.alca:hover,.alca:focus-visible{color:var(--acc);background:var(--sutil);outline:none}
+.ordenando .alca{cursor:grabbing}
+.arrastando{position:relative;z-index:40;box-shadow:0 12px 30px rgba(0,0,0,.35);outline:2px solid var(--acc);opacity:.96;transition:none !important}
+body.sem-selecao,body.sem-selecao *{user-select:none;-webkit-user-select:none;cursor:grabbing !important}

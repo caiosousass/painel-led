@@ -943,3 +943,31 @@ test('item fora do catálogo (avulso): nome e categoria da linha, recalcular nã
   const t = M.totaisEvento([{ id: 'L' }, { id: 'L2' }], [av, Object.assign({}, av, { id: 'a2', lista: 'L2', qtd: 3 })]);
   assert.deepEqual([t.get(av.item).total, t.get(av.item).cat], [5, 'dados']);
 });
+
+test('lista: ordem arrastada dos itens e categoria só da lista (Backup), por cima da ordem do galpão', () => {
+  assert.deepEqual(M.ordenarPelaEscolha(['a', 'b', 'c', 'd'], ['c', 'a']), ['c', 'd', 'a', 'b']);   // b e d vão junto de quem vinha antes
+  assert.deepEqual(M.ordenarPelaEscolha(['a', 'b', 'c'], ['c', 'b', 'a']), ['c', 'b', 'a']);
+  assert.deepEqual(M.ordenarPelaEscolha(['a', 'n', 'b'], ['b', 'a']), ['b', 'a', 'n']);           // novo: logo depois de quem vinha antes
+  assert.deepEqual(M.ordenarPelaEscolha(['a', 'b'], null), ['a', 'b']);
+  const ORD = ['led', 'energia', 'dados', 'processamento'];
+  const L = (id, item, extra) => Object.assign({ id, lista: 'L', item, qtd: 1, origem: 'regra' }, extra);
+  const linhas = [L('1', 'pc'), L('2', 'rj'), L('3', 'tronco'), L('4', 'dados'), L('5', 'proc'), L('6', M.idAvulso('Cabo HDMI'), { origem: 'manual', cat: 'dados' })];
+  const nomes = ls => ls.map(l => l.item);
+  // sem nada escolhido: a ordem do galpão (categoria e ordem do item); o avulso no fim da categoria dele
+  assert.deepEqual(nomes(M.ordenarParaSeparar(linhas, CAT, ORD, { lista: {} })), ['pc', 'tronco', 'rj', 'dados', 'avulso:Cabo HDMI', 'proc']);
+  // ordem arrastada (dentro da categoria) e item novo depois de quem vinha antes dele
+  const lista = { ordem_itens: ['tronco', 'pc', 'avulso:Cabo HDMI', 'dados', 'rj'] };
+  assert.deepEqual(nomes(M.ordenarParaSeparar(linhas, CAT, ORD, { lista })), ['tronco', 'pc', 'avulso:Cabo HDMI', 'dados', 'rj', 'proc']);
+  // categoria só da lista, depois de Energia; o powercon (do catálogo) e o avulso vão para ela
+  const comBackup = Object.assign({ categorias: [{ id: 'lc-1', nome: 'Backup', depois: 'energia' }] }, lista);
+  const C = M.categoriasDaLista(comBackup, ORD, { energia: 'Energia', dados: 'Dados' }, M.indexar(CAT));
+  assert.deepEqual(C.ordem, ['led', 'energia', 'lc-1', 'dados', 'processamento', 'outros']);
+  assert.deepEqual([C.nome('lc-1'), C.nome('energia'), C.nome('xx')], ['Backup', 'Energia', 'Outros']);
+  const ls2 = linhas.map(l => (l.item === 'pc' || M.ehAvulso(l.item) ? Object.assign({}, l, { cat: 'lc-1' }) : l));
+  assert.deepEqual(ls2.map(C.de), ['lc-1', 'dados', 'energia', 'dados', 'processamento', 'lc-1']);
+  assert.deepEqual(nomes(M.ordenarParaSeparar(ls2, CAT, ORD, { lista: comBackup })), ['tronco', 'pc', 'avulso:Cabo HDMI', 'dados', 'rj', 'proc']);
+  // categoria apagada: a marca que sobrou na linha não vale mais (volta para a do catálogo)
+  assert.equal(M.categoriasDaLista({}, ORD, {}, M.indexar(CAT)).de(ls2[0]), 'energia');
+  // linha com categoria escolhida não é "cópia pura" (não sai como repetida)
+  assert.deepEqual([...M.repetidasQueSaem([L('a', 'pc'), L('b', 'pc', { cat: 'lc-1' })])], ['a']);
+});

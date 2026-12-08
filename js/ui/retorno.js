@@ -11,7 +11,8 @@ export function render(ctx, [id]) {
   const lista = ctx.lista(id);
   if (!lista) return `<div class="card vazio">Lista não encontrada.</div>`;
   const cat = ctx.catIdx();
-  const linhas = M.ordenarParaSeparar(ctx.linhasDa(id).filter(M.linhaAtiva), ctx.est.catalogo, ctx.ORDEM_CAT).filter(l => M.quantidadeEnviada(l) > 0);
+  const linhas = M.ordenarParaSeparar(ctx.linhasDa(id).filter(M.linhaAtiva), ctx.est.catalogo, ctx.ORDEM_CAT, { lista }).filter(l => M.quantidadeEnviada(l) > 0);
+  const C = M.categoriasDaLista(lista, ctx.ORDEM_CAT, ctx.CATEGORIAS, cat);
   const res = M.resumoRetorno(linhas);
   const fechado = lista.status === 'retornada';
   const podeConferir = ['separada', 'em_evento'].includes(lista.status) && ctx.pode('retorno');
@@ -24,8 +25,8 @@ export function render(ctx, [id]) {
     const c = M.itemDaLinha(l, cat);
     const r = M.linhaRetorno(l);
     let cab = '';
-    const g = c ? c.cat : 'outros';
-    if (g !== grupo) { grupo = g; cab = `<div class="ck-cat">${B.esc(ctx.CATEGORIAS[g] || 'Outros')}</div>`; }
+    const g = C.de(l);
+    if (g !== grupo) { grupo = g; cab = `<div class="ck-cat">${B.esc(C.nome(g))}</div>`; }
     const cls = !r.respondido ? '' : r.falta ? 'falta' : r.avaria ? 'avaria' : 'ok';
     const st = !r.respondido ? '' : r.falta ? `<b class="vermelho">faltam ${B.num(r.falta)}</b>` : r.avaria ? `<b class="amarelo">${B.num(r.avaria)} com avaria</b>` : '<b class="verde">voltou tudo</b>';
     return cab + `<div class="rt ${cls}" data-id="${B.esc(l.id)}">

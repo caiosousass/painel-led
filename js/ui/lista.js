@@ -213,22 +213,19 @@ export function render(ctx, [id]) {
     ${diverg.map(d => `<div class="linha-flex peq" style="margin:4px 0"><span class="cresce"><b>${B.esc(ctx.nomeItem(d.item))}</b>: você fixou ${B.num(d.qtd)} — a regra sugere ${B.num(d.sug)}</span>${pode ? `<button class="btn sm usar-sug" data-id="${B.esc(d.id)}">Usar ${B.num(d.sug)}</button>` : ''}</div>`).join('')}</div>`);
 
   /* ---- itens ---- */
-  const grupos = new Map();
-  for (const l of ativas) {
-    const c = M.itemDaLinha(l, cat);
-    const g = c ? c.cat : 'outros';
-    if (!grupos.has(g)) grupos.set(g, []);
-    grupos.get(g).push(l);
-  }
-  const ordemGrupo = [...ctx.ORDEM_CAT, 'outros'];
+  const C = M.categoriasDaLista(lista, ctx.ORDEM_CAT, ctx.CATEGORIAS, cat);
+  const grupos = new Map(C.ordem.map(k => [k, []]));
+  for (const l of M.ordenarParaSeparar(ativas, ctx.est.catalogo, ctx.ORDEM_CAT, { lista })) grupos.get(C.de(l)).push(l);
   // coluna "Separado": quem pode separar tica na própria lista (rascunho, pronta ou separando)
   const verSep = vSep && ativas.length > 0;
   const sepOn = verSep && colunaSepLigada(ctx, lista, linhas);
   const sep = sepOn ? { pode: pSep && ['rascunho', 'pronta', 'separando'].includes(s) } : null;
-  const itensHtml = [...grupos.entries()].sort((a, b) => ordemGrupo.indexOf(a[0]) - ordemGrupo.indexOf(b[0])).map(([g, ls]) => {
-    const ord = l => (M.itemDaLinha(l, cat) || {}).ordem || 0;
-    ls.sort((a, b) => ord(a) - ord(b) || ctx.nomeItem(a.item).localeCompare(ctx.nomeItem(b.item)));
-    return `<div class="grupo"><h3>${B.esc(ctx.CATEGORIAS[g] || 'Outros')}</h3>${ls.map(l => linhaHtml(ctx, l, cat, regraIdx, pode, sep, podeObs)).join('')}</div>`;
+  // categoria criada só nesta lista ("Backup"): aparece mesmo vazia, com + Item e editar
+  const itensHtml = [...grupos.entries()].filter(([g, ls]) => ls.length || C.extra.has(g)).map(([g, ls]) => {
+    const extra = C.extra.has(g);
+    return `<div class="grupo${extra ? ' grupo-extra' : ''}" data-cat="${B.esc(g)}"><h3>${B.esc(C.nome(g))}${extra ? ` <span class="tag">só nesta lista</span>${pode ? ` <button class="link cat-editar" data-cat="${B.esc(g)}">editar</button>` : ''}` : ''}</h3>${ls.map(l => linhaHtml(ctx, l, cat, regraIdx, pode, sep, podeObs)).join('')}
+      ${extra && !ls.length ? `<p class="dica cat-vazia">Categoria vazia: arraste itens para cá pela alça ⠿${pode ? ' ou use + Item' : ''}.</p>` : ''}
+      ${extra && pode ? `<button class="btn sm add-na-cat" data-cat="${B.esc(g)}">${B.ico('add')} Item em ${B.esc(C.nome(g))}</button>` : ''}</div>`;
   }).join('');
 
   const irmas = lista.grupo ? M.salasDoEvento(ctx.est.listas, lista.grupo) : [];
@@ -271,8 +268,9 @@ export function render(ctx, [id]) {
       ${B.barra(prog.pct, prog.pct === 100 ? 'verde' : '')}
       <p class="dica" style="margin:6px 0 10px">${sep && sep.pode ? 'Toque no quadrado quando o item estiver separado. Separou só uma parte? Toque no número e diga quantos.' : 'Só para ver — a separação desta lista está fechada ou você não tem acesso à separação.'}</p>
       ${sep && sep.pode && ativas.some(l => M.statusSeparacao(l) === 'pendente') ? `<button class="btn ok sm sep-todos" style="margin:0 0 10px">${B.ico('check')} Marcar todos como separados (${ativas.filter(l => M.statusSeparacao(l) === 'pendente').length})</button>` : ''}` : ''}
-    ${itensHtml || `<p class="muted">${(lista.telas || []).length ? 'Os itens aparecem aqui assim que houver um painel com medida.' : 'Lista sem painel: use <b>Adicionar item à mão</b> abaixo.'}</p>`}
-    ${pode ? `<button class="btn add-item" style="margin-top:8px">${B.ico('add')} Adicionar item à mão</button>` : ''}
+    <div class="itens-lista">${itensHtml || `<p class="muted">${(lista.telas || []).length ? 'Os itens aparecem aqui assim que houver um painel com medida.' : 'Lista sem painel: use <b>Adicionar item à mão</b> abaixo.'}</p>`}</div>
+    ${pode ? `<div class="linha-flex" style="gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn add-item">${B.ico('add')} Adicionar item à mão</button><button class="btn add-cat" title="Uma categoria só desta lista (ex.: Backup) — não mexe no Catálogo">${B.ico('add')} Categoria</button>${(lista.ordem_itens || []).length ? '<button class="btn ghost sm ordem-galpao" title="Desfaz a ordem arrastada: volta à ordem do galpão (Catálogo)">Voltar à ordem do galpão</button>' : ''}</div>` : ''}
+    ${pode && ativas.length > 1 ? '<p class="dica" style="margin:8px 0 0">Segure a alça ⠿ e arraste para mudar o item de lugar — ou para outra categoria (vale na separação, na impressão e no PDF).</p>' : ''}
     ${podeObs && ativas.length ? `<p class="dica" style="margin:8px 0 0">${B.ico('nota')} em cada item: observação (sai na coluna <b>Obs.</b> da lista impressa e da lista no PDF do projeto).</p>` : ''}
     ${removidas.length ? `<div style="margin-top:12px"><button class="link ver-removidos">${mostrarRemovidos ? 'Esconder' : 'Ver'} itens tirados da lista (${removidas.length})</button>
       ${mostrarRemovidos ? removidas.map(l => `<div class="linha-flex peq" style="margin:6px 0"><span class="cresce mut2"><s>${B.esc(ctx.nomeItem(l.item))}</s> — a regra sugere ${B.num(l.sug)}</span>${pode ? `<button class="btn sm devolver" data-id="${B.esc(l.id)}">Devolver</button>` : ''}</div>`).join('') : ''}</div>` : ''}
@@ -325,7 +323,8 @@ function linhaHtml(ctx, l, cat, regraIdx, pode, sep, podeObs) {
     return `<div>• ${B.esc(B.fraseOrigem(o, cat))}${r && r.obs ? `<br><span class="mut2">${B.esc(r.obs)}</span>` : ''}</div>`;
   }).join('') || (c && c.avulso ? '<div>Item fora do catálogo, posto à mão — não entra no estoque nem nas regras.</div>' : '<div>Adicionado à mão — nenhuma regra sugere este item.</div>')}
     ${l.travado ? `<div class="amarelo">Você fixou ${B.num(l.qtd)}. Recalcular não mexe nesta quantidade.</div>` : ''}</div>` : '';
-  return `<div class="lin ${l.travado ? 'travada' : ''} ${l.origem === 'manual' ? 'manual' : ''} ${sep ? 'com-sep sep-' + st : ''}" data-id="${B.esc(l.id)}">
+  return `<div class="lin ${l.travado ? 'travada' : ''} ${l.origem === 'manual' ? 'manual' : ''} ${sep ? 'com-sep sep-' + st : ''} ${pode ? 'com-alca' : ''}" data-id="${B.esc(l.id)}">
+    ${pode ? B.alcaHtml('Arraste para mudar de lugar — ou para outra categoria (↑ ↓ no teclado)') : ''}
     ${sep ? `<button class="sep-btn" aria-label="${st === 'ok' ? 'Desmarcar separado' : 'Marcar como separado'}" ${sep.pode ? '' : 'disabled'}>${B.ico('check')}</button>` : ''}
     <div class="nome">${B.esc(c ? c.nome : '(item removido do catálogo)')}<small>${sub.join(' · ')}</small></div>
     ${sep ? `<button class="sep-q num" title="Quantos foram separados" ${sep.pode ? '' : 'disabled'}>${l.sep_qtd != null ? B.num(l.sep_qtd) : '0'}<small>/${B.num(l.qtd)}</small></button>` : ''}
@@ -450,19 +449,140 @@ export function ligar(el, ctx, [id]) {
     const ob = row.querySelector('.obs-btn');
     if (ob) ob.onclick = () => editarObs(l);
   });
+  // o lápis do item: observação (todos que podem); quem monta a lista também muda a categoria (e o avulso, o nome)
   async function editarObs(l) {
     const dica = 'Sai na coluna <b>Obs.</b> da lista impressa e da lista no PDF do projeto. Ex.: "faltam 10, chegam amanhã".';
+    const C = M.categoriasDaLista(lista, ctx.ORDEM_CAT, ctx.CATEGORIAS, ctx.catIdx());
     if (M.ehAvulso(l.item) && ctx.pode('listas')) {
-      const r = await formAvulso(ctx, { nome: M.nomeAvulso(l.item), cat: l.cat, obs: l.obs }, { titulo: 'Item fora do catálogo', listaId: lista.id, linhaId: l.id });
+      const r = await formAvulso(ctx, { nome: M.nomeAvulso(l.item), cat: C.de(l), obs: l.obs }, { titulo: 'Item fora do catálogo', lista, linhaId: l.id });
       if (!r) return;
-      await ctx.D.salvar('linhas', Object.assign({}, l, { item: M.idAvulso(r.nome), cat: r.cat, obs: r.obs }), { silencioso: true });
+      const k = await gravarCategoria(ctx, lista, r);
+      await ctx.D.salvar('linhas', Object.assign({}, l, { item: M.idAvulso(r.nome), cat: k, obs: r.obs }), { silencioso: true });
       return ctx.atualizar();
     }
-    const t = await B.pedirTexto('Observação', { rotulo: ctx.nomeItem(l.item), valor: l.obs || '', multilinha: true, dica });
-    if (t == null || t === (l.obs || '')) return;
-    await ctx.D.salvar('linhas', Object.assign({}, l, { obs: t }), { silencioso: true });
+    if (!ctx.pode('listas')) {
+      const t = await B.pedirTexto('Observação', { rotulo: ctx.nomeItem(l.item), valor: l.obs || '', multilinha: true, dica });
+      if (t == null || t === (l.obs || '')) return;
+      await ctx.D.salvar('linhas', Object.assign({}, l, { obs: t }), { silencioso: true });
+      return ctx.atualizar();
+    }
+    const r = await B.modal({
+      titulo: ctx.nomeItem(l.item),
+      corpo: `<label class="campo"><span>Observação</span><textarea class="f-obs" rows="3" autofocus>${B.esc(l.obs || '')}</textarea></label>
+        <p class="dica">${dica}</p>
+        <div style="margin-top:8px">${campoCategoria(ctx, lista, C.de(l))}</div>
+        <p class="dica f-erro" hidden></p>`,
+      botoes: [{ txt: 'Cancelar', valor: null }, {
+        txt: 'Salvar', cls: 'pri',
+        validar: m => { const c = lerCategoria(m); return erroNoModal(m, c.nova && !c.nova.nome ? 'Escreva o nome da categoria nova.' : ''); },
+        valor: m => Object.assign({ obs: m.querySelector('.f-obs').value.trim() }, lerCategoria(m))
+      }],
+      aoAbrir: m => ligarCampoCategoria(m)
+    });
+    if (!r) return;
+    const k = await gravarCategoria(ctx, lista, r);
+    const nova = comCategoria(ctx, Object.assign({}, l, { obs: r.obs }), k);
+    if (JSON.stringify(nova) !== JSON.stringify(l)) await ctx.D.salvar('linhas', nova, { silencioso: true });
     ctx.atualizar();
   }
+
+  // ---- arrastar os itens: muda o lugar (lista.ordem_itens) e, solto em outra categoria, a categoria (linha.cat) ----
+  const caixaItens = el.querySelector('.itens-lista');
+  if (caixaItens && ctx.pode('listas') && editavel(lista)) B.arrastavel(caixaItens, {
+    caixa: '.grupo', item: '.lin[data-id]', alca: '.alca', entreCaixas: true, cabeca: 'h3',
+    aoSoltar: async ({ el: row, de, para, teclado }) => {
+      const porId = id => ctx.est.linhas.find(x => x.id === id);
+      const l = porId(row.dataset.id);
+      const ordem = [...new Set([...caixaItens.querySelectorAll('.lin[data-id]')].map(r => (porId(r.dataset.id) || {}).item).filter(Boolean))];
+      const antes = { ordem: lista.ordem_itens || null, linha: l && Object.assign({}, l) };
+      lista.ordem_itens = ordem;
+      await ctx.D.salvar('listas', lista, { silencioso: true });
+      if (l && de !== para && para.dataset.cat) {
+        const C = M.categoriasDaLista(lista, ctx.ORDEM_CAT, ctx.CATEGORIAS);
+        await ctx.D.salvar('linhas', comCategoria(ctx, l, para.dataset.cat), { silencioso: true });
+        B.toast(`${ctx.nomeItem(l.item)} foi para ${C.nome(para.dataset.cat)}.`, { acao: 'Desfazer', onAcao: async () => {
+          lista.ordem_itens = antes.ordem;
+          await ctx.D.salvar('listas', lista, { silencioso: true });
+          await ctx.D.salvar('linhas', antes.linha, { silencioso: true });
+          ctx.atualizar();
+        } });
+      }
+      ctx.atualizar();
+      // pelo teclado, a alça continua com o foco (no lugar novo) para seguir apertando ↑ ↓
+      if (teclado) requestAnimationFrame(() => {
+        const h = document.querySelector(`.itens-lista .lin[data-id="${CSS.escape(row.dataset.id)}"] .alca`);
+        if (h) h.focus({ preventScroll: true });
+      });
+    }
+  });
+  const galpao = el.querySelector('.ordem-galpao');
+  if (galpao) galpao.onclick = () => salvarLista({ ordem_itens: null });
+
+  // ---- categoria só desta lista: criar, editar (nome e lugar) ou desfazer ----
+  const addCat = el.querySelector('.add-cat');
+  if (addCat) addCat.onclick = async () => {
+    const r = await B.modal({
+      titulo: 'Categoria só desta lista',
+      corpo: `<p class="dica" style="margin:0">Ex.: <b>Backup</b>. Não mexe no Catálogo: vale só nesta lista (na separação, na impressão e no PDF). Depois, ponha itens nela pelo <b>+ Item</b> dela ou arrastando pela alça ⠿.</p>
+        ${camposNovaCategoria(ctx, lista)}<p class="dica f-erro" hidden></p>`,
+      botoes: [{ txt: 'Cancelar', valor: null }, { txt: 'Criar', cls: 'pri', validar: m => erroNoModal(m, lerNovaCategoria(m).nome ? '' : 'Escreva o nome da categoria.'), valor: lerNovaCategoria }],
+      aoAbrir: m => { const i = m.querySelector('.nc-nome'); i.focus(); i.addEventListener('keydown', e => { if (e.key === 'Enter') m.querySelector('.modal-pe .pri').click(); }); }
+    });
+    if (!r) return;
+    const C = M.categoriasDaLista(lista, ctx.ORDEM_CAT, ctx.CATEGORIAS);
+    if (C.ordem.some(k => norm(C.nome(k)) === norm(r.nome))) return B.toast(`A lista já tem a categoria ${r.nome}.`);
+    await gravarCategoria(ctx, lista, { nova: r });
+    ctx.atualizar();
+    B.toast(`Categoria ${r.nome} criada — ponha itens nela pelo + Item ou arrastando.`);
+  };
+  el.querySelectorAll('.cat-editar').forEach(b => {
+    b.onclick = async () => {
+      const k = b.dataset.cat, c0 = (lista.categorias || []).find(c => c.id === k);
+      if (!c0) return;
+      const r = await B.modal({
+        titulo: 'Categoria ' + c0.nome,
+        corpo: `${camposNovaCategoria(ctx, lista, { nome: c0.nome, depois: c0.depois, semId: k })}<p class="dica f-erro" hidden></p>
+          <p class="dica">Apagar a categoria não tira os itens da lista: cada um volta para a categoria dele no Catálogo (o item fora do catálogo vai para Outros).</p>`,
+        botoes: [{ txt: 'Cancelar', valor: null }, { txt: 'Apagar categoria', cls: 'danger', valor: 'apagar' },
+          { txt: 'Salvar', cls: 'pri', validar: m => erroNoModal(m, lerNovaCategoria(m).nome ? '' : 'Escreva o nome da categoria.'), valor: lerNovaCategoria }]
+      });
+      if (!r) return;
+      if (r === 'apagar') {
+        const doCat = ctx.linhasDa(lista.id).filter(x => x.cat === k);
+        if (doCat.length) await ctx.D.salvar('linhas', doCat.map(x => { const n = Object.assign({}, x); if (M.ehAvulso(n.item)) n.cat = 'outros'; else delete n.cat; return n; }), { silencioso: true });
+        return salvarLista({ categorias: (lista.categorias || []).filter(c => c.id !== k).map(c => (c.depois === k ? Object.assign({}, c, { depois: c0.depois || '' }) : c)) });
+      }
+      return salvarLista({ categorias: (lista.categorias || []).map(c => (c.id === k ? Object.assign({}, c, { nome: r.nome, depois: r.depois }) : c)) });
+    };
+  });
+  // "+ Item" dentro da categoria da lista: do catálogo (já na lista? vem para cá) ou fora do catálogo
+  el.querySelectorAll('.add-na-cat').forEach(b => {
+    b.onclick = async () => {
+      const k = b.dataset.cat, C = M.categoriasDaLista(lista, ctx.ORDEM_CAT, ctx.CATEGORIAS);
+      const item = await B.escolherItem(ctx.est.catalogo, { titulo: 'Item em ' + C.nome(k), categorias: ctx.CATEGORIAS, avulso: true });
+      if (!item) return;
+      if (typeof item === 'object') {
+        const r = await formAvulso(ctx, { nome: item.avulso, qtd: 1, cat: k }, { titulo: 'Item fora do catálogo', lista, comQtd: true });
+        if (!r) return;
+        const cat2 = await gravarCategoria(ctx, lista, r);
+        await ctx.D.salvar('linhas', novaLinhaManual(ctx, lista, M.idAvulso(r.nome), r.qtd, { cat: cat2, obs: r.obs }), { silencioso: true });
+        await ctx.D.registrar('item_avulso', `pôs ${B.num(r.qtd)} × ${r.nome} (fora do catálogo) na lista ${B.nomeLista(lista)}`, lista.id);
+        return ctx.atualizar();
+      }
+      const existe = ctx.linhasDa(lista.id).find(x => x.item === item && !x.recusado);
+      if (existe) {
+        await ctx.D.salvar('linhas', comCategoria(ctx, existe, k), { silencioso: true });
+        ctx.atualizar();
+        return B.toast(`${ctx.nomeItem(item)} já estava na lista: veio para ${C.nome(k)} (${B.num(existe.qtd)}).`);
+      }
+      const q = await B.pedirNumero(ctx.nomeItem(item), { rotulo: 'Quantidade' });
+      if (!q) return;
+      const tirada = ctx.linhasDa(lista.id).find(x => x.item === item);
+      if (tirada) await ctx.D.salvar('linhas', comCategoria(ctx, Object.assign({}, tirada, { recusado: false, qtd: q, travado: tirada.origem === 'regra' ? q !== tirada.sug : tirada.travado }), k), { silencioso: true });
+      else await ctx.D.salvar('linhas', comCategoria(ctx, novaLinhaManual(ctx, lista, item, q), k), { silencioso: true });
+      ctx.atualizar();
+    };
+  });
   async function tirar(l) {
     const antes = Object.assign({}, l);
     if (l.origem === 'manual') await ctx.D.excluir('linhas', l.id, { silencioso: true });
@@ -538,12 +658,10 @@ export function ligar(el, ctx, [id]) {
     const item = await B.escolherItem(ctx.est.catalogo, { titulo: 'Adicionar item', categorias: ctx.CATEGORIAS, avulso: true });
     if (!item) return;
     if (typeof item === 'object') {
-      const r = await formAvulso(ctx, { nome: item.avulso, qtd: 1 }, { titulo: 'Item fora do catálogo', listaId: lista.id, comQtd: true });
+      const r = await formAvulso(ctx, { nome: item.avulso, qtd: 1 }, { titulo: 'Item fora do catálogo', lista, comQtd: true });
       if (!r) return;
-      await ctx.D.salvar('linhas', {
-        id: ctx.novoId(), lista: lista.id, item: M.idAvulso(r.nome), cat: r.cat, qtd: r.qtd, sug: null, origem: 'manual', travado: false, recusado: false, origens: [], obs: r.obs,
-        sep_qtd: null, sep_marca: null, sep_por: null, sep_em: null, ret_ok: null, ret_avaria: null, ret_por: null, ret_em: null
-      }, { silencioso: true });
+      const cat2 = await gravarCategoria(ctx, lista, r);
+      await ctx.D.salvar('linhas', novaLinhaManual(ctx, lista, M.idAvulso(r.nome), r.qtd, { cat: cat2, obs: r.obs }), { silencioso: true });
       await ctx.D.registrar('item_avulso', `pôs ${B.num(r.qtd)} × ${r.nome} (fora do catálogo) na lista ${B.nomeLista(lista)}`, lista.id);
       ctx.atualizar();
       return B.toast(`${r.nome} entrou na lista.`);
@@ -586,48 +704,104 @@ export function ligar(el, ctx, [id]) {
   el.querySelector('.menu-lista').onclick = () => menuLista(ctx, lista);
 }
 
-/* Item fora do catálogo: nome, (quantidade), categoria e observação. Nome repetido na mesma lista não pode (o nome é a
- * chave do item). Devolve { nome, qtd, cat, obs } ou null. */
-function formAvulso(ctx, { nome = '', qtd = 1, cat = 'outros', obs = '' } = {}, { titulo, listaId, linhaId, comQtd } = {}) {
+/* ---------------- categorias só desta lista ----------------
+ * Pedido do Caio (08/12/2026): "criar uma categoria provisória só para essa lista, tipo Backup", sem ir no Catálogo.
+ * lista.categorias = [{ id: 'lc-…', nome, depois }] (depois = a categoria de antes; vazio = no fim, antes de Outros);
+ * o item vai para ela por linha.cat (arrastando, pelo lápis ou pelo "+ Item" da categoria). */
+const NOVA_CAT = '__nova';
+function opcoesDepois(ctx, lista, { depois = '', semId } = {}) {
   const { B, M } = ctx;
-  const cats = Object.entries(ctx.CATEGORIAS).filter(([k]) => k !== 'led').concat([['outros', 'Outros']]);
-  const ler = el => ({ nome: el.querySelector('.av-nome').value.replace(/\s+/g, ' ').trim(), qtd: comQtd ? B.lerNum(el.querySelector('.av-qtd').value) : null, cat: el.querySelector('.av-cat').value, obs: el.querySelector('.av-obs').value.trim() });
+  const C = M.categoriasDaLista(lista, ctx.ORDEM_CAT, ctx.CATEGORIAS);
+  const ks = C.ordem.filter(k => k !== 'outros' && k !== semId);
+  return `<option value="" ${!depois ? 'selected' : ''}>No fim (antes de Outros)</option>`
+    + ks.map(k => `<option value="${B.esc(k)}" ${k === depois ? 'selected' : ''}>Depois de ${B.esc(C.nome(k))}</option>`).join('');
+}
+function camposNovaCategoria(ctx, lista, { nome = '', depois = '', semId } = {}) {
+  const { B } = ctx;
+  return `<div class="grade g2 m1" style="margin-top:8px">
+      <label class="campo"><span>Nome da categoria</span><input type="text" class="nc-nome" value="${B.esc(nome)}" placeholder="Ex.: Backup, Reserva, Palco 2"></label>
+      <label class="campo"><span>Onde entra na lista</span><select class="nc-depois">${opcoesDepois(ctx, lista, { depois, semId })}</select></label>
+    </div>`;
+}
+// o seletor de categoria de um item: as do catálogo, as desta lista e "+ Nova categoria…"
+function campoCategoria(ctx, lista, atual, { rotulo = 'Categoria nesta lista' } = {}) {
+  const { B, M } = ctx;
+  const C = M.categoriasDaLista(lista, ctx.ORDEM_CAT, ctx.CATEGORIAS);
+  return `<label class="campo"><span>${B.esc(rotulo)}</span><select class="f-cat">${C.ordem.map(k => `<option value="${B.esc(k)}" ${k === atual ? 'selected' : ''}>${B.esc(C.nome(k))}${C.extra.has(k) ? ' (só nesta lista)' : ''}</option>`).join('')}<option value="${NOVA_CAT}">+ Nova categoria (só nesta lista)…</option></select></label>
+    <div class="f-nova-cat" hidden>${camposNovaCategoria(ctx, lista)}</div>`;
+}
+function ligarCampoCategoria(el) {
+  const s = el.querySelector('.f-cat'), box = el.querySelector('.f-nova-cat');
+  if (!s || !box) return;
+  s.addEventListener('change', () => { box.hidden = s.value !== NOVA_CAT; if (!box.hidden) box.querySelector('.nc-nome').focus(); });
+}
+const lerNovaCategoria = el => ({ nome: (el.querySelector('.nc-nome').value || '').replace(/\s+/g, ' ').trim(), depois: el.querySelector('.nc-depois').value || '' });
+// { cat, nova } — nova = { nome, depois } quando escolheu "+ Nova categoria"
+function lerCategoria(el) {
+  const s = el.querySelector('.f-cat');
+  if (!s) return { cat: null, nova: null };
+  return s.value === NOVA_CAT ? { cat: null, nova: lerNovaCategoria(el) } : { cat: s.value, nova: null };
+}
+// grava a categoria nova na lista (nome igual a uma que já existe: usa a que existe) e devolve a chave dela
+async function gravarCategoria(ctx, lista, { cat, nova }) {
+  if (!nova) return cat;
+  const { M } = ctx;
+  const C = M.categoriasDaLista(lista, ctx.ORDEM_CAT, ctx.CATEGORIAS);
+  const igual = C.ordem.find(k => norm(C.nome(k)) === norm(nova.nome));
+  if (igual) return igual;
+  const id = 'lc-' + ctx.novoId();
+  lista.categorias = (lista.categorias || []).concat([{ id, nome: nova.nome, depois: nova.depois || '' }]);
+  await ctx.D.salvar('listas', lista, { silencioso: true });
+  return id;
+}
+// a linha numa categoria: a do catálogo dela = sem marca (linha.cat sai); outra = linha.cat (o avulso sempre leva)
+function comCategoria(ctx, l, k) {
+  const c = ctx.catIdx().get(l.item), nova = Object.assign({}, l);
+  if (c && c.cat === k) delete nova.cat; else nova.cat = k;
+  return nova;
+}
+const erroNoModal = (el, msg) => { const e = el.querySelector('.f-erro'); if (e) { e.hidden = !msg; e.textContent = msg || ''; e.classList.toggle('vermelho', !!msg); } return !msg; };
+
+/* Item fora do catálogo: nome, (quantidade), categoria (as da lista e "+ Nova categoria") e observação. Nome repetido
+ * na mesma lista não pode (o nome é a chave do item). Devolve { nome, qtd, cat, nova, obs } ou null. */
+function formAvulso(ctx, { nome = '', qtd = 1, cat = 'outros', obs = '' } = {}, { titulo, lista, linhaId, comQtd } = {}) {
+  const { B, M } = ctx;
+  const ler = el => Object.assign({ nome: el.querySelector('.av-nome').value.replace(/\s+/g, ' ').trim(), qtd: comQtd ? B.lerNum(el.querySelector('.av-qtd').value) : null, obs: el.querySelector('.av-obs').value.trim() }, lerCategoria(el));
   return B.modal({
     titulo,
     corpo: `<label class="campo"><span>Nome do item</span><input type="text" class="av-nome" value="${B.esc(nome)}" placeholder="Ex.: Cabo HDMI 20 m, Extensão 10 m" autofocus></label>
-      <div class="grade g2 m1" style="margin-top:8px">
-        ${comQtd ? `<label class="campo"><span>Quantidade</span><input type="text" inputmode="decimal" class="av-qtd" value="${B.esc(String(qtd).replace('.', ','))}"></label>` : ''}
-        <label class="campo"><span>Categoria</span><select class="av-cat">${cats.map(([k, n]) => `<option value="${B.esc(k)}" ${k === (cat || 'outros') ? 'selected' : ''}>${B.esc(n)}</option>`).join('')}</select></label>
-      </div>
+      ${comQtd ? `<label class="campo" style="margin-top:8px"><span>Quantidade</span><input type="text" inputmode="decimal" class="av-qtd" value="${B.esc(String(qtd).replace('.', ','))}"></label>` : ''}
+      <div style="margin-top:8px">${campoCategoria(ctx, lista, cat || 'outros', { rotulo: 'Categoria' })}</div>
       <label class="campo" style="margin-top:8px"><span>Observação (opcional)</span><textarea class="av-obs" rows="2">${B.esc(obs || '')}</textarea></label>
-      <p class="dica av-erro" hidden></p>
+      <p class="dica f-erro" hidden></p>
       <p class="dica">Vale só para esta lista: sai na separação, na lista impressa e no PDF do projeto, mas não entra no estoque nem nas regras. Se for usar sempre, cadastre no <b>Catálogo</b>.</p>`,
     botoes: [{ txt: 'Cancelar', valor: null }, {
       txt: 'Salvar', cls: 'pri',
       validar: el => {
-        const v = ler(el), err = el.querySelector('.av-erro');
-        const msg = !v.nome ? 'Escreva o nome do item.'
+        const v = ler(el);
+        return erroNoModal(el, !v.nome ? 'Escreva o nome do item.'
           : comQtd && !(v.qtd > 0) ? 'Ponha a quantidade.'
-          : ctx.linhasDa(listaId).some(x => x.id !== linhaId && !x.recusado && x.item === M.idAvulso(v.nome)) ? 'Esse item já está na lista — mude a quantidade nele.'
-          : ctx.est.catalogo.some(c => c.ativo !== false && norm(c.nome) === norm(v.nome)) ? 'Esse item já existe no catálogo — escolha ele na lista de itens.' : '';
-        err.hidden = !msg; err.textContent = msg; if (msg) err.classList.add('vermelho');
-        return !msg;
+          : v.nova && !v.nova.nome ? 'Escreva o nome da categoria nova.'
+          : ctx.linhasDa(lista.id).some(x => x.id !== linhaId && !x.recusado && x.item === M.idAvulso(v.nome)) ? 'Esse item já está na lista — mude a quantidade nele.'
+          : ctx.est.catalogo.some(c => c.ativo !== false && norm(c.nome) === norm(v.nome)) ? 'Esse item já existe no catálogo — escolha ele na lista de itens.' : '');
       },
       valor: ler
     }],
-    aoAbrir: el => el.querySelector('.av-nome').addEventListener('keydown', e => { if (e.key === 'Enter') el.querySelector('.modal-pe .pri').click(); })
+    aoAbrir: el => { ligarCampoCategoria(el); el.querySelector('.av-nome').addEventListener('keydown', e => { if (e.key === 'Enter') el.querySelector('.modal-pe .pri').click(); }); }
   });
 }
+// uma linha posta à mão (extra: cat, obs)
+const novaLinhaManual = (ctx, lista, item, qtd, extra) => Object.assign({
+  id: ctx.novoId(), lista: lista.id, item, qtd, sug: null, origem: 'manual', travado: false, recusado: false, origens: [], obs: '',
+  sep_qtd: null, sep_marca: null, sep_por: null, sep_em: null, ret_ok: null, ret_avaria: null, ret_por: null, ret_em: null
+}, extra || {});
 const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 
 async function adicionarManual(ctx, lista, item, qtd, perguntarRegra) {
   const { B, M } = ctx;
   const existe = ctx.linhasDa(lista.id).find(x => x.item === item);
   if (existe) await ctx.D.salvar('linhas', Object.assign({}, existe, { recusado: false, qtd, travado: existe.origem === 'regra' ? qtd !== existe.sug : existe.travado }), { silencioso: true });
-  else await ctx.D.salvar('linhas', {
-    id: ctx.novoId(), lista: lista.id, item, qtd, sug: null, origem: 'manual', travado: false, recusado: false, origens: [], obs: '',
-    sep_qtd: null, sep_marca: null, sep_por: null, sep_em: null, ret_ok: null, ret_avaria: null, ret_por: null, ret_em: null
-  }, { silencioso: true });
+  else await ctx.D.salvar('linhas', novaLinhaManual(ctx, lista, item, qtd), { silencioso: true });
   ctx.atualizar();
   // lista sem painel (complemento) não ensina regra: o que vai nela não vale para as outras listas
   if (!perguntarRegra || existe || !ctx.pode('regras') || !(lista.telas || []).length) return;
