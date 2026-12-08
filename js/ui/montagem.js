@@ -257,11 +257,14 @@ function rotasProc(its, ps, u) {
   const daTela = new Map(its.map(o => [o.it, o]));
   const bkpDe = new Map((ps.processamento.bkps || []).map(b => [b.de, b]));
   const lista = ps.processamento.ctrls.flatMap(c => (bkpDe.has(c) ? [c, bkpDe.get(c)] : [c]));
-  const bola = (c, pt) => (c.bkp ? pt.caminho[pt.caminho.length - 1] : pt.caminho[0]);
-  const chaveB = (c, p) => (c.bkp ? 'b:' : 'p:') + p.ti + ':' + p.n;
+  // os cabos de cada aparelho: principais e reservas (as da gêmea BKP ou, na mesma CVT, as das saídas que sobram)
+  const cabos = c => c.saidas.map(p => (p ? { p, bk: !!c.bkp } : null)).filter(Boolean)
+    .concat((c.reservas || []).map(r => ({ p: r.p, bk: true })));
+  const bola = (bk, pt) => (bk ? pt.caminho[pt.caminho.length - 1] : pt.caminho[0]);
+  const chaveB = (bk, p) => (bk ? 'b:' : 'p:') + p.ti + ':' + p.n;
   const bolas = [], telaO = new Map(), donoDe = new Map();
-  for (const c of lista) for (const p of c.saidas) {
-    const o = p && daTela.get(ps.telas[p.ti]), pt = o && o.pl.dados.portas[p.n - 1];
+  for (const c of lista) for (const { p, bk } of cabos(c)) {
+    const o = daTela.get(ps.telas[p.ti]), pt = o && o.pl.dados.portas[p.n - 1];
     if (!pt) continue;
     if (!telaO.has(o)) {
       const cw = o.w / o.pl.colunas, ch = o.h / o.pl.linhas, y0 = -(o.base + o.h);
@@ -270,9 +273,9 @@ function rotasProc(its, ps, u) {
       telaO.set(o, { cx: k => o.x + (k + 0.5) * cw, cy: (k, c) => y0 + meio(k, c) * ch, r: Math.min(cw, ch) * 0.27, x0: o.x, w: o.w, cw,
         linhas: o.pl.linhas, colunas: o.pl.colunas, passo: Math.max(u * 0.6, Math.min(cw * 0.08, u * 1.6)) });
     }
-    const [col, lin] = bola(c, pt);
-    bolas.push({ chave: chaveB(c, p), tela: telaO.get(o), col, lin, bk: !!c.bkp });
-    donoDe.set(chaveB(c, p), o);
+    const [col, lin] = bola(bk, pt);
+    bolas.push({ chave: chaveB(bk, p), tela: telaO.get(o), col, lin, bk });
+    donoDe.set(chaveB(bk, p), o);
   }
   const rotas = Cab.rotasAteBolinhas(bolas), folgaEsq = new Map(), folgaDir = new Map();
   for (const [ch, rt] of rotas) {
@@ -280,11 +283,11 @@ function rotasProc(its, ps, u) {
     if (rt.x < o.x) folgaEsq.set(o, Math.max(folgaEsq.get(o) || 0, o.x - rt.x));
     if (rt.x > o.x + o.w) folgaDir.set(o, Math.max(folgaDir.get(o) || 0, rt.x - o.x - o.w));
   }
-  return { daTela, lista, bola, chaveB, rotas, folgaEsq, folgaDir };
+  return { daTela, lista, cabos, bola, chaveB, rotas, folgaEsq, folgaDir };
 }
 function processamentoSvg(its, ps, L, rp) {
   const u = L.u, out = [];
-  const { daTela, lista, bola, chaveB, rotas } = rp || rotasProc(its, ps, u);
+  const { daTela, lista, cabos, bola, chaveB, rotas } = rp || rotasProc(its, ps, u);
   const yP = u * 21, hP = u * 6.4, wP = u * 20;
   // a caixa cabe o nome ("Sending card 1 BKP") e a linha de baixo, para uma não encostar na outra; muitas
   // controladoras (as de reserva dobram a conta): a fileira inteira encolhe por igual e cabe na largura
@@ -294,13 +297,13 @@ function processamentoSvg(its, ps, L, rp) {
   const f = n ? Math.min(1, larg / (n * w0 * 1.15 - w0 * 0.15)) : 1;
   const wC = w0 * f, hC = u * 4.6 * f, yC = u * 9.5 + (u * 4.6 - hC) / 2, d = wC * 1.15;
   const pos = lista.map(c => {
-    const sa = c.saidas.map(p => {
-      const o = p && daTela.get(ps.telas[p.ti]), pt = o && o.pl.dados.portas[p.n - 1];
+    const sa = cabos(c).map(({ p, bk }) => {
+      const o = daTela.get(ps.telas[p.ti]), pt = o && o.pl.dados.portas[p.n - 1];
       if (!pt) return null;
-      const rt = rotas.get(chaveB(c, p));
-      if (rt) return { x: rt.x, pts: rt.pts.concat([[rt.x, -o.base]]) };
-      const x = o.x + (bola(c, pt)[0] + 0.5) * (o.w / o.pl.colunas);   // bolinha na fileira de baixo: sai da borda
-      return { x, pts: [[x, -o.base]] };
+      const rt = rotas.get(chaveB(bk, p));
+      if (rt) return { x: rt.x, pts: rt.pts.concat([[rt.x, -o.base]]), bk };
+      const x = o.x + (bola(bk, pt)[0] + 0.5) * (o.w / o.pl.colunas);   // bolinha na fileira de baixo: sai da borda
+      return { x, pts: [[x, -o.base]], bk };
     }).filter(Boolean);
     return { c, sa, x: sa.length ? (Math.min(...sa.map(q => q.x)) + Math.max(...sa.map(q => q.x))) / 2 : (L.x0 + L.x1) / 2 };
   }).sort((a, b) => a.x - b.x);
@@ -320,8 +323,9 @@ function processamentoSvg(its, ps, L, rp) {
     // tocar na reserva escolhe a principal: ela segue o tipo e as saídas dela
     const idSel = c.bkp && c.de ? c.de.id : c.id;
     const C = Cab.CONTROLADORAS[c.tipo], marcada = est.selP && est.selP.tipo === 'ctrl' && est.selP.id === idSel;
-    const passa = c.px > C.px || c.usadas > C.portas, cor = c.bkp ? '#f87171' : '#93a0c7';
-    for (const { pts } of sa) out.push(`<polyline points="${pts.map(q => q.join(',')).join(' ')} ${x},${yC}" fill="none" stroke="${marcada ? '#0ea5e9' : cor}" stroke-width="${u * (marcada ? 0.45 : 0.22)}" stroke-linejoin="round"/>`);
+    const passa = c.px > C.px || c.usadas > C.portas;
+    // vermelho = reserva (a gêmea BKP inteira, ou as reservas na mesma CVT)
+    for (const { pts, bk } of sa) out.push(`<polyline points="${pts.map(q => q.join(',')).join(' ')} ${x},${yC}" fill="none" stroke="${marcada ? '#0ea5e9' : bk ? '#f87171' : '#93a0c7'}" stroke-width="${u * (marcada ? 0.45 : 0.22)}" stroke-linejoin="round"/>`);
     if (!ps.sem_proc) out.push(`<line x1="${x}" y1="${yC + hC}" x2="${xP}" y2="${yP}" stroke="#93a0c7" stroke-width="${u * 0.3}"/>`);
     out.push(`<g data-ctrl="${esc(idSel)}" style="cursor:pointer"><rect x="${x - wC / 2}" y="${yC}" width="${wC}" height="${hC}" rx="${u * 0.6}" fill="${c.bkp ? '#2a1f24' : '#1f2937'}" stroke="${marcada ? '#0ea5e9' : passa ? '#dc2626' : c.bkp ? '#f87171' : '#7c88b0'}" stroke-width="${u * (marcada || passa ? 0.7 : c.bkp ? 0.35 : 0.25)}"/>`
       + `<text x="${x}" y="${yC + hC * 0.48}" font-size="${u * 2.1 * f}" font-weight="700" text-anchor="middle" fill="#ffffff">${esc(Cab.nomeCtrl(c))}</text>`
@@ -416,7 +420,7 @@ function processamentoHtml(ctx, ps, pode) {
     const p = ps.processamento.portas.find(q => q.chave === sel.chave);
     if (p) {
       const cap = c ? Cab.CONTROLADORAS[c.tipo].portas : 0;
-      const opS = c ? Array.from({ length: cap }, (_, i) => { const q = c.saidas[i]; return `<option value="${i + 1}" ${i === k ? 'selected' : ''}>Saída ${i + 1}${q && q.chave !== sel.chave ? ' — ocupada: ' + B.esc(nomeTela(q.ti)) : ''}</option>`; }).join('') : '';
+      const opS = c ? Array.from({ length: cap }, (_, i) => { const q = c.saidas[i], r = Cab.reservaNaSaida(c, i); return `<option value="${i + 1}" ${i === k ? 'selected' : ''}>Saída ${i + 1}${q && q.chave !== sel.chave ? ' — ocupada: ' + B.esc(nomeTela(q.ti)) : r ? ' — reserva ' + r + ' (vai para outra saída livre)' : ''}</option>`; }).join('') : '';
       corpo = `<div class="grade g3 m1"><div><b>${c ? 'P' + (k + 1) + ' · ' + B.esc(Cab.nomeCtrl(c)) : 'Cabo ' + p.n + ' (sem ligação)'}</b> — ${B.esc(nomeTela(p.ti))}<div class="peq mut2">${fmt(p.px)} px</div></div>
         <label class="campo"><span>Controladora</span><select data-pp="ctrl" ${ro}>${opCtrls(c && c.id)}</select></label>
         ${c ? `<label class="campo"><span>Saída</span><select data-pp="saida" ${ro}>${opS}</select></label>` : ''}</div>`;
@@ -427,6 +431,7 @@ function processamentoHtml(ctx, ps, pode) {
       const C = Cab.CONTROLADORAS[c.tipo], pct = Math.round(c.px / C.px * 100), passa = c.px > C.px || c.usadas > C.portas;
       corpo = `<div class="grade g2 m1"><div><b>${Cab.nomeCtrl(c)}</b> <span class="${passa ? 'vermelho' : 'mut2'}">· ${C.nome} · ${c.usadas} de ${C.portas} saídas · ${fmt(c.px)} de ${fmt(C.px)} px (${pct}%)${passa ? ' — passa da capacidade' : ''}</span>
           <div class="peq mut2">${c.saidas.map((p, i) => p ? `Saída ${i + 1}: ${B.esc(nomeTela(p.ti))}` : null).filter(Boolean).join(' · ') || 'sem porta ainda'}</div>
+          ${(c.reservas || []).length ? `<div class="peq" style="margin-top:4px;color:#f87171"><b>Reserva nesta ${C.nome}</b> · ${c.reservas.map(r => `saída ${r.k + 1}: ${Cab.reservaNaSaida(c, r.k)}`).join(' · ')} — o cabo vermelho sai do fim de cada corrente.</div>` : ''}
           ${bk ? `<div class="peq" style="margin-top:4px;color:#f87171"><b>${B.esc(Cab.nomeCtrl(bk))}</b> · reserva com ${bk.usadas} saída${bk.usadas === 1 ? '' : 's'}: o cabo vermelho sai do fim de cada corrente (1B, 2B…). Ela segue o tipo e as saídas desta.</div>` : ''}</div>
         <label class="campo"><span>Tipo</span><select data-pp="tipo" ${ro}>${Object.entries(Cab.CONTROLADORAS).map(([t, X]) => `<option value="${t}" ${t === c.tipo ? 'selected' : ''}>${X.nome} (${X.portas} saídas)</option>`).join('')}</select></label></div>
         ${pode ? '<button class="btn sm mt-p-tirar" style="margin-top:8px">Tirar a controladora</button>' : ''}`;

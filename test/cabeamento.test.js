@@ -480,6 +480,49 @@ test('redundância: 16 cabos principais num CVT e 16 reservas no CVT BKP, que en
   assert.equal((r.itens.get('send-660') || { qtd: 0 }).qtd, 9);   // 4 principais + 4 de reserva + 1 sobressalente da lista
 });
 
+test('redundância na mesma CVT (pouca CVT): a Piscina P3.9 8 × 4 m (4 portas) fica numa CVT10 só — saídas 1–4 e as reservas 1B–4B nas 5–8', () => {
+  const cat = catalogoInicial();
+  const T = (pj, l = 8) => ({ id: 'p', nome: 'Piscina', painel: 'led-p39-l1', modo: 'medida', largura_m: l, altura_m: 4, projeto: pj });
+  const textos = ps => Cab.folhasTecnicas(ps, { sala: 'Piscina' }, { folhas: 'separadas' }).find(f => f.tipo === 'sinal').prims.filter(p => p.t === 'text').map(p => p.txt);
+  // o padrão continua a CVT BKP
+  const pad = M.planoSala([T({ backup: true })], cat, { processadora: 'H2' });
+  assert.deepEqual(pad.controladoras, { cvt10: 2 });
+  assert.equal(pad.processamento.bkps.length, 1);
+  // na mesma: 1 CVT10 com 8 saídas; a carga em pixels é a mesma (a reserva repete a corrente)
+  const ps = M.planoSala([T({ backup: true, bkp_mesma: true })], cat, { processadora: 'H2' });
+  assert.deepEqual(ps.controladoras, { cvt10: 1 });
+  assert.equal(ps.processamento.bkps.length, 0);
+  const [c] = ps.processamento.ctrls;
+  assert.equal(c.usadas, 8);
+  assert.equal(c.px, pad.processamento.ctrls[0].px);
+  assert.deepEqual(c.reservas.map(r => r.k), [4, 5, 6, 7]);
+  assert.deepEqual([3, 4, 5, 6, 7, 8].map(i => Cab.reservaNaSaida(c, i)), ['', '1B', '2B', '3B', '4B', '']);
+  assert.equal(ps.telas[0].cabos_dados, 8);   // os cabos continuam 2 por porta: a lista não muda
+  assert.ok(!ps.telas[0].bkp_nao_coube);
+  const tx = textos(ps);
+  for (const t of ['CVT 1 · 8 portas', 'P1–P4: Piscina', 'P5–P8: reserva 1B–4B', '2 por porta (mesma CVT)', '1 × CVT10']) assert.ok(tx.includes(t), t);
+  assert.ok(!tx.some(t => /BKP/.test(t)));
+  // 5 portas = 10 cabos: passa dos 8 da CVT10, vira CVT4K-S (o automático conta os dois cabos de cada porta)
+  const ps5 = M.planoSala([T({ backup: true, bkp_mesma: true }, 10)], cat, { processadora: 'H2' });
+  assert.equal(ps5.portas, 5);
+  assert.deepEqual(ps5.controladoras, { 'cvt4k-s': 1 });
+  assert.ok(textos(ps5).includes('P6–P10: reserva 1B–5B'));
+  // CVT10 escolhida com 6 portas: 3 + 3 reservas em cada uma das 2
+  const ps6 = M.planoSala([T({ backup: true, bkp_mesma: true, controladora: 'cvt10' }, 12)], cat, { processadora: 'H2' });
+  assert.equal(ps6.portas, 6);
+  assert.deepEqual(ps6.processamento.ctrls.map(x => x.usadas), [6, 6]);
+  // ligada à mão numa CVT sem saída livre para todas as reservas: elas vão para a CVT BKP, com aviso na tela
+  const lig = {};
+  for (let n = 1; n <= 6; n++) lig['p:' + n] = { ctrl: 'k1', saida: n };
+  const cheia = M.planoSala([T({ backup: true, bkp_mesma: true, controladora: 'cvt10' }, 12)], cat, { processadora: 'H2', processamento: { ctrls: [{ id: 'k1', tipo: 'cvt10' }], ligacoes: lig } });
+  assert.deepEqual(cheia.processamento.ctrls[0].reservas, []);
+  assert.equal(cheia.processamento.bkps[0].usadas, 6);
+  assert.ok(cheia.telas[0].bkp_nao_coube);
+  assert.ok(textos(cheia).includes('2 por porta'));
+  // sem redundância a opção não faz nada
+  assert.deepEqual(M.planoSala([T({ backup: false, bkp_mesma: true })], cat, { processadora: 'H2' }).processamento.ctrls[0].reservas, []);
+});
+
 test('portas repartidas por igual entre as controladoras (EDIDs iguais): 45 portas em 3 CVT4K-S = 15 + 15 + 15', () => {
   const cat = catalogoInicial();
   const T = (l, a, ctrl, backup) => ({ id: 'p', nome: 'Painel', painel: 'led-v10', modo: 'medida', largura_m: l, altura_m: a, projeto: { controladora: ctrl, backup } });
@@ -562,7 +605,9 @@ test('todo cabo vai até a bolinha dele, sem passar por outra bolinha nem pelas 
     // 5 × 3: faixas deitadas, todas as bolinhas empilhadas na coluna da esquerda
     faixas: [T('Painel', 'led-v10', 5, 3, { backup: true })],
     // uma coluna por porta: a 1 embaixo e a 1B em cima, na mesma coluna
-    colunas: [T('Painel', 'led-v10', 4, 3, { backup: true, px_porta: 170000 })]
+    colunas: [T('Painel', 'led-v10', 4, 3, { backup: true, px_porta: 170000 })],
+    // a reserva na mesma controladora: o preto e o vermelho chegam no mesmo aparelho
+    mesma: [T('Painel', 'led-v10', 6, 3, { backup: true, bkp_mesma: true })]
   };
   const PT = 25.4 / 72, CABO = ['#111827', '#dc2626'];
   for (const [nome, telas] of Object.entries(casos)) {
@@ -572,7 +617,8 @@ test('todo cabo vai até a bolinha dele, sem passar por outra bolinha nem pelas 
     // as bolinhas que recebem cabo: verdes (1, 2…) e vermelhas com número (1B…)
     const bolas = sinal.prims.filter(p => p.t === 'circle' && (p.fill === '#16a34a' || p.fill === '#dc2626'))
       .filter(b => textos.some(t => Math.abs(t.x - b.x) < 1e-6 && Math.abs(t.y - b.y) < b.r && /^\d+B?$/.test(t.txt)));
-    assert.ok(bolas.length >= 2 * ps.processamento.bkps.reduce((a, b) => a + b.usadas, 0), nome);
+    const reservas = ps.processamento.bkps.reduce((a, b) => a + b.usadas, 0) + ps.processamento.ctrls.reduce((a, c) => a + c.reservas.length, 0);
+    assert.ok(reservas > 0 && bolas.length >= 2 * reservas, nome);
     const segs = [];
     for (const p of sinal.prims) {
       if (!CABO.includes(p.stroke)) continue;
@@ -616,6 +662,12 @@ test('todo cabo vai até a bolinha dele, sem passar por outra bolinha nem pelas 
       assert.ok(tx.includes('650.000 / 520.000 px'), 'limite por porta de cada painel');
       assert.ok(tx.includes('2 por porta: Central'), 'cabo de dados: só o Central tem reserva');
       assert.deepEqual(ps.controladoras, { 'send-660': 3 });
+    }
+    if (nome === 'mesma') {
+      // sem gêmea BKP: cada sending card leva as principais e as reservas delas (os dois cabos chegam nela)
+      assert.equal(ps.processamento.bkps.length, 0);
+      assert.ok(ps.processamento.ctrls.every(c => c.reservas.length === c.saidas.filter(Boolean).length));
+      assert.ok(textos.some(t => /^P\d+(–P\d+)?: reserva \d+B/.test(t.txt) && t.color === '#dc2626'));
     }
   }
 });

@@ -25,10 +25,11 @@ const num = v => {
 
 /* Por tela. inicio: canto onde o cabo começa · sentido: auto | vertical | horizontal · serpentina ·
  * portas: 'colunas' (linhas inteiras, padrão) | 'cheia' (enche a porta, quebra a linha) · px_porta ·
- * max_gab_porta · kw_circuito · kw_regua · reguas_rack (0 = até encher as saídas do rack) · rack · controladora */
+ * max_gab_porta · kw_circuito · kw_regua · reguas_rack (0 = até encher as saídas do rack) · rack · controladora ·
+ * backup (2 cabos por porta) · bkp_mesma (a reserva nas saídas que sobram da mesma CVT/controladora, em vez da BKP) */
 export const PROJETO_PADRAO = {
   inicio: 'inf-esq', sentido: 'auto', serpentina: true, portas: 'colunas', px_porta: 0, max_gab_porta: 0,
-  backup: false, kw_circuito: 3.5, kw_regua: 7.5, reguas_rack: 0, rack: 'rack-9', processadora: '', controladora: 'auto'
+  backup: false, bkp_mesma: false, kw_circuito: 3.5, kw_regua: 7.5, reguas_rack: 0, rack: 'rack-9', processadora: '', controladora: 'auto'
 };
 export const RACKS = { 'rack-5': 5, 'rack-9': 9, 'rack-12': 12 };
 /* Quantas réguas cabem num rack: todas as saídas dele — a 10ª régua abre o 2º rack de 9 (pedido do Caio,
@@ -50,6 +51,11 @@ export const CONTROLADORAS = {
  * Taurus 1, 2…; CVT 1, 2…. As saídas de cada um são sempre 1 a 4 (1 a 10 na CVT10…). */
 export const FAMILIA_CTRL = { 'send-660': 'Sending card', 'taurus-tb60': 'Taurus', 'taurus-tb1': 'Taurus', 'cvt10': 'CVT', 'cvt4k-s': 'CVT' };
 export const nomeCtrl = c => (FAMILIA_CTRL[c.tipo] || 'Controladora') + ' ' + (c.nf || c.n) + (c.bkp ? ' BKP' : '');
+/* Reserva na mesma CVT: a saída i (0…) da controladora c leva a reserva de qual principal ("1B") — ou '' */
+export function reservaNaSaida(c, i) {
+  const r = ((c && c.reservas) || []).find(x => x.k === i);
+  return r ? (c.saidas.indexOf(r.p) + 1) + 'B' : '';
+}
 /* Cada porta de painel da sala → a sending card e a saída dela: "chave da porta" → { c, p } (p = 1…4) */
 export function saidasDaSala(ps) {
   const m = new Map();
@@ -684,7 +690,9 @@ export function planoSala(telas, sala) {
       portas = num(e.portas); circuitos = num(e.circuitos);
       reguas = g.potencia_max_w ? Math.ceil(g.potencia_max_w / ((num(cfg.kw_regua) || 7.5) * 1000)) : 0;
     }
-    if (comH && !CONTROLADORAS[cfg.controladora] && cfg.controladora !== 'nenhuma') cfg.controladora = portas <= 8 ? 'cvt10' : 'cvt4k-s';
+    // reserva na mesma CVT: cada CVT leva os 2 cabos de cada porta (o "até 8 cabos" conta os dois)
+    const cabosCvt = portas * (cfg.backup && cfg.bkp_mesma ? 2 : 1);
+    if (comH && !CONTROLADORAS[cfg.controladora] && cfg.controladora !== 'nenhuma') cfg.controladora = cabosCvt <= 8 ? 'cvt10' : 'cvt4k-s';
     out.push({ tela: t.tela || t, nome: t.nome || '', painel: p, modelos, cfg, pl, g, portas, cabos_dados: portas * (cfg.backup ? 2 : 1), circuitos, reguas, ctrl: controladorasDaTela(cfg, portas, g.pixels) });
   }
   // ---- energia da sala: réguas (uma régua pode pegar circuitos de mais de uma tela) e racks ----
@@ -800,10 +808,13 @@ export function planoSala(telas, sala) {
     const tipoC = it.cfg.controladora === 'nenhuma' ? null : CONTROLADORAS[it.cfg.controladora] ? it.cfg.controladora : 'send-660';
     if (!resto.length || !tipoC) return;
     const C = CONTROLADORAS[tipoC], pxDe = g => g.reduce((s, p) => s + p.px, 0);
+    // reserva na mesma controladora: cada porta ocupa 2 saídas (a principal e a reserva). Os pixels não dobram: a
+    // reserva liga no fim da mesma corrente (as mesmas receiving cards), a carga da controladora é a mesma
+    const x = it.cfg.backup && it.cfg.bkp_mesma ? 2 : 1;
     const cheias = [];   // enchendo uma por uma: é o mínimo de controladoras
     for (const p of resto) {
       const cur = cheias[cheias.length - 1];
-      if (!cur || cur.length >= C.portas || (cur.length && pxDe(cur) + p.px > C.px)) cheias.push([p]);
+      if (!cur || (cur.length + 1) * x > C.portas || (cur.length && pxDe(cur) + p.px > C.px)) cheias.push([p]);
       else cur.push(p);
     }
     let a = 0;
@@ -823,12 +834,29 @@ export function planoSala(telas, sala) {
     c.tela = ps_.length ? ps_[0].ti : (out.length ? 0 : null);   // a lista conta a controladora na tela da 1ª porta dela
   });
   // redundância (tela com "2 por porta"): cada controladora ganha a gêmea de reserva — o mesmo aparelho, as
-  // mesmas saídas (16 principais num CVT → 16 reservas no CVT BKP); o cabo dela entra pelo fim da corrente (1B…)
+  // mesmas saídas (16 principais num CVT → 16 reservas no CVT BKP); o cabo dela entra pelo fim da corrente (1B…).
+  // "Reserva na mesma CVT" (pouca CVT no galpão): as reservas vão nas saídas que sobram da própria controladora,
+  // depois das principais (CVT10 com 4 portas: saídas 1–4 principais, 5–8 as reservas 1B–4B) — c.reservas =
+  // [{ k: saída (0…), p: a porta }]; os pixels não mudam (a reserva repete a corrente). Sem saídas livres para
+  // todas, vão para a gêmea, como no padrão.
   const bkps = [];
   for (const c of ctrls) {
-    const saidas = c.saidas.map(p => (p && out[p.ti] && out[p.ti].cfg.backup ? p : null));
+    const C = CONTROLADORAS[c.tipo];
+    c.reservas = [];
+    const mesmas = c.saidas.filter(p => p && out[p.ti] && out[p.ti].cfg.backup && out[p.ti].cfg.bkp_mesma);
+    if (mesmas.length) {
+      const livres = [];
+      for (let j = 0; j < C.portas; j++) if (!c.saidas[j]) livres.push(j);
+      if (livres.length >= mesmas.length) {
+        c.reservas = mesmas.map((p, i) => ({ k: livres[i], p }));
+        c.usadas += mesmas.length;
+      }
+    }
+    const naMesma = new Set(c.reservas.map(r => r.p));
+    const saidas = c.saidas.map(p => (p && out[p.ti] && out[p.ti].cfg.backup && !naMesma.has(p) ? p : null));
     const usadas = saidas.filter(Boolean);
     if (!usadas.length) continue;
+    for (const p of usadas) if (out[p.ti].cfg.bkp_mesma) out[p.ti].bkp_nao_coube = true;   // o aviso na tela
     bkps.push({ id: c.id + ':bkp', tipo: c.tipo, saidas, bkp: true, de: c, n: c.n, nf: c.nf, usadas: usadas.length,
       px: usadas.reduce((s_, p) => s_ + p.px, 0), tela: c.tela, manual: c.manual });
   }
@@ -1621,42 +1649,53 @@ function salaTecnica(P, ps, area, modo, k, alvos = []) {
     const yC = juntas ? yRack : yBase + hBaixo * 0.3;
     // cada controladora: as portas ligadas nela descem até um barramento e dele até a controladora
     const geoDe = new Map(geo.map(g => [g.ti, g])), repetida = new Map();
-    const bolaDe = (c, pt) => (c.bkp ? pt.caminho[pt.caminho.length - 1] : pt.caminho[0]);
+    // os cabos de cada aparelho: os principais (da bolinha verde) e os de reserva (da vermelha, 1B…) — os da gêmea
+    // BKP ou, com a reserva na mesma CVT, os das saídas que sobram dela
+    const cabosDe = c => c.saidas.map(p => (p ? { p, bk: !!c.bkp } : null)).filter(Boolean)
+      .concat((c.reservas || []).map(r => ({ p: r.p, bk: true })));
+    const bolaDe = (bk, pt) => (bk ? pt.caminho[pt.caminho.length - 1] : pt.caminho[0]);
     // todo cabo vai até a bolinha dele (verde = principal, vermelha = reserva): rotasAteBolinhas diz por onde
     const bolas = [], telaG = new Map();
-    for (const c of lista) for (const p of c.saidas) {
-      const g = p && geoDe.get(p.ti), pt = g && g.pl.dados.portas[p.n - 1];
+    for (const c of lista) for (const { p, bk } of cabosDe(c)) {
+      const g = geoDe.get(p.ti), pt = g && g.pl.dados.portas[p.n - 1];
       if (!pt || !g.cy) continue;
       if (!telaG.has(g)) {
         const cw = g.w / g.pl.colunas;
         telaG.set(g, { cx: g.cx, cy: g.cy, r: g.rr || 0, x0: g.x0, w: g.w, cw, linhas: g.pl.linhas, colunas: g.pl.colunas, passo: Math.max(0.6 * k, Math.min(cw * 0.07, 1.8 * k)) });
       }
-      const [col, lin] = bolaDe(c, pt);
-      bolas.push({ chave: (c.bkp ? 'b:' : 'p:') + p.ti + ':' + p.n, tela: telaG.get(g), col, lin, bk: !!c.bkp });
+      const [col, lin] = bolaDe(bk, pt);
+      bolas.push({ chave: (bk ? 'b:' : 'p:') + p.ti + ':' + p.n, tela: telaG.get(g), col, lin, bk });
     }
     const subida = rotasAteBolinhas(bolas);
+    // cada cor desce até o barramento dela (preto: principais; vermelho, um pouco abaixo: reservas) e dele vai até o
+    // aparelho — a CVT com a reserva na mesma recebe os dois
     const ctrls = lista.map(c => {
-      const xs = [], pes = [], bk = !!c.bkp, yb = bk ? yBusB : yBusS, cor = bk ? vermelho : '#111827';
-      for (const p of c.saidas) {
-        const g = p && geoDe.get(p.ti), pt = g && g.pl.dados.portas[p.n - 1];
-        if (!pt) continue;
-        const sb = subida.get((bk ? 'b:' : 'p:') + p.ti + ':' + p.n);
-        if (sb) {
-          if (sb.pts) P.push({ t: 'poly', pts: sb.pts, stroke: cor, sw: 0.25 * k });
-          xs.push(sb.x); pes.push(sb.y - 0.4);
-          continue;
+      const vias = [];
+      for (const bk of [false, true]) {
+        const xs = [], pes = [], yb = bk ? yBusB : yBusS, cor = bk ? vermelho : '#111827';
+        for (const { p } of cabosDe(c).filter(q => q.bk === bk)) {
+          const g = geoDe.get(p.ti), pt = g && g.pl.dados.portas[p.n - 1];
+          if (!pt) continue;
+          const sb = subida.get((bk ? 'b:' : 'p:') + p.ti + ':' + p.n);
+          if (sb) {
+            if (sb.pts) P.push({ t: 'poly', pts: sb.pts, stroke: cor, sw: 0.25 * k });
+            xs.push(sb.x); pes.push(sb.y - 0.4);
+            continue;
+          }
+          // bolinha na fileira de baixo: o cabo sai da borda, embaixo dela
+          const col = bolaDe(bk, pt)[0], cw = g.w / g.pl.colunas, chave = p.ti + ':' + col, q = repetida.get(chave) || 0;
+          repetida.set(chave, q + 1);
+          xs.push((g.cx ? g.cx(col) : g.x0 + (col + 0.5) * cw) - q * Math.min(cw * 0.22, 1.6)); pes.push(g.y0 + g.h);
         }
-        // bolinha na fileira de baixo: o cabo sai da borda, embaixo dela
-        const col = bolaDe(c, pt)[0], cw = g.w / g.pl.colunas, chave = p.ti + ':' + col, q = repetida.get(chave) || 0;
-        repetida.set(chave, q + 1);
-        xs.push((g.cx ? g.cx(col) : g.x0 + (col + 0.5) * cw) - q * Math.min(cw * 0.22, 1.6)); pes.push(g.y0 + g.h);
+        if (!xs.length) continue;
+        xs.forEach((xx, i) => P.push({ t: 'line', x1: xx, y1: pes[i] + 0.4, x2: xx, y2: yb, stroke: cor, sw: 0.25 * k }));
+        const a = Math.min(...xs), b = Math.max(...xs);
+        if (xs.length > 1) P.push({ t: 'line', x1: a, y1: yb, x2: b, y2: yb, stroke: cor, sw: 0.25 * k });
+        vias.push({ a, b, xb: (a + b) / 2, yb, cor });
       }
       const g0 = c.tela != null ? geoDe.get(c.tela) : null;
-      if (!xs.length) return { c, x: g0 && !juntas ? g0.xm : (siMin + siMax) / 2, xb: null };
-      xs.forEach((xx, i) => P.push({ t: 'line', x1: xx, y1: pes[i] + 0.4, x2: xx, y2: yb, stroke: cor, sw: 0.25 * k }));
-      const a = Math.min(...xs), b = Math.max(...xs);
-      if (xs.length > 1) P.push({ t: 'line', x1: a, y1: yb, x2: b, y2: yb, stroke: cor, sw: 0.25 * k });
-      return { c, x: (a + b) / 2, xb: (a + b) / 2, yb, cor };
+      if (!vias.length) return { c, x: g0 && !juntas ? g0.xm : (siMin + siMax) / 2, vias };
+      return { c, x: (Math.min(...vias.map(v => v.a)) + Math.max(...vias.map(v => v.b))) / 2, vias };
     });
     espalhar(ctrls, cW, siMin, siMax);
     for (const c of ctrls) {
@@ -1681,7 +1720,19 @@ function salaTecnica(P, ps, area, modo, k, alvos = []) {
         nomes.push((j > i ? `P${i + 1}${B_}–P${j + 1}${B_}` : `P${i + 1}${B_}`) + ': ' + nomeT(p.ti));
         i = j;
       }
-      if (c.xb != null) P.push({ t: 'poly', pts: [[c.xb, c.yb], [c.xb, (c.yb + c.y) / 2], [c.x, (c.yb + c.y) / 2], [c.x, c.y]], stroke: c.cor, sw: 0.3 * k });
+      // reserva na mesma CVT: em vermelho, embaixo — a saída → a bolinha vermelha da principal ("P5–P8: reserva 1B–4B")
+      const rs = (ct.reservas || []).map(r => ({ k: r.k, m: ct.saidas.indexOf(r.p) + 1 })).sort((a, b) => a.k - b.k), nomesR = [];
+      for (let i = 0; i < rs.length; i++) {
+        let j = i;
+        while (rs[j + 1] && rs[j + 1].k === rs[j].k + 1 && rs[j + 1].m === rs[j].m + 1) j++;
+        nomesR.push(j > i ? `P${rs[i].k + 1}–P${rs[j].k + 1}: reserva ${rs[i].m}B–${rs[j].m}B` : `P${rs[i].k + 1}: reserva ${rs[i].m}B`);
+        i = j;
+      }
+      // um cabo por cor até o aparelho; com as duas cores, o preto entra um pouco à esquerda e o vermelho à direita
+      c.vias.forEach((v, i) => {
+        const dx = c.vias.length > 1 ? (i ? 1 : -1) * Math.min(1.5 * k, cW * 0.08) : 0, ym = (v.yb + c.y) / 2;
+        P.push({ t: 'poly', pts: [[v.xb, v.yb], [v.xb, ym], [c.x + dx, ym], [c.x + dx, c.y]], stroke: v.cor, sw: 0.3 * k });
+      });
       // o aparelho (MCTRL660, Taurus, CVT…) desenhado pela frente real dele
       const d = desenhaControladora(P, ct.tipo, c.x, c.y, cW);
       c.w = d.w; c.h = d.h;
@@ -1690,7 +1741,8 @@ function salaTecnica(P, ps, area, modo, k, alvos = []) {
       P.push({ t: 'text', id: 'txt:rotulo:' + c.chave, x: c.x, y: c.y + d.h + 3.2 * k, txt: corta(textoDe(ps, 'rotulo:' + c.chave, padC), cW * 0.95, 5.5 * k), size: 5.5 * k, align: 'center', color: '#111827' });
       alvoTexto(alvos, ps, 'rotulo:' + c.chave, 'Nome da controladora', padC, c.x, c.y + d.h + 3.2 * k, 5.5 * k, false, 'center');
       if (nomes.length) P.push({ t: 'text', x: c.x, y: c.y + d.h + 6 * k, txt: corta(nomes.join(' · '), cW * 0.95, 4.4 * k), size: 4.4 * k, align: 'center', color: '#475569' });
-      baixoC = Math.max(baixoC, c.y + d.h + (nomes.length ? 7 : 4.4) * k);
+      if (nomesR.length) P.push({ t: 'text', x: c.x, y: c.y + d.h + (nomes.length ? 8.6 : 6) * k, txt: corta(nomesR.join(' · '), cW * 0.95, 4.4 * k), size: 4.4 * k, align: 'center', color: vermelho });
+      baixoC = Math.max(baixoC, c.y + d.h + ((nomes.length ? 7 : 4.4) + (nomesR.length ? 2.6 : 0)) * k);
       const la = Math.max(d.w, cW * 0.95);
       // a reserva só muda de lugar (o tipo e as ligações são os da principal)
       alvos.push({ tipo: ct.bkp ? 'ctrlbkp' : 'ctrl', id: ct.bkp ? '' : ct.id, chave: c.chave, nome: nomeCtrl(ct) + ' · ' + nome + (ct.bkp ? ' (reserva: segue a principal)' : ''), x: c.x - la / 2, y: c.y, w: la, h: d.h });
@@ -1893,7 +1945,10 @@ function carimboDaSala(P, Q, ps, meta, modo, esc, alvos, { numero, total, razaoL
   // um valor por painel: iguais viram um só; diferentes ficam lado a lado (como o pitch: 650.000 / 520.000 px)
   const cada = (f, fmt) => { const v = [...new Set(its.map(it => fmt(f(it.cfg || PROJETO_PADRAO, it))))]; return v.length ? v.join(' / ') : fmt(f(PROJETO_PADRAO)); };
   const comBkp = its.filter(it => it.cfg && it.cfg.backup);
-  const caboDados = !comBkp.length ? '1 por porta' : comBkp.length === its.length ? '2 por porta' : '2 por porta: ' + comBkp.map(it => it.nome || 'Painel').join(', ');
+  // reserva na mesma CVT: o carimbo avisa (quem separa o material não leva a CVT BKP)
+  const naMesma = comBkp.length && comBkp.every(it => it.cfg.bkp_mesma && !it.bkp_nao_coube);
+  const dois = '2 por porta' + (naMesma ? ` (mesma ${comBkp.every(it => /^cvt/.test(it.cfg.controladora)) ? 'CVT' : 'controladora'})` : '');
+  const caboDados = !comBkp.length ? '1 por porta' : comBkp.length === its.length ? dois : dois + ': ' + comBkp.map(it => it.nome || 'Painel').join(', ');
   const racksTxt = ps.racks.length ? ps.racks.length + ' × ' + (RACKS[ps.racks[0].tipo] || 9) + ' saídas' : '—';
   // com 2+ painéis: o total lado a lado (cada painel leva a dele em cima do desenho)
   const sinal = [[its.length > 1 ? 'Resolução total' : 'Resolução', `${fmtNum(pxW)} × ${fmtNum(pxH)} px`], ['Pixel pitch', pitches.length ? pitches.join(' / ') + ' mm' : pitch ? fmtNum(pitch, 2) + ' mm' : '—'], ['Portas', fmtNum(ps.portas)], ['Dimensão', dimensao], ['Escala', escala]];

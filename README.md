@@ -222,7 +222,14 @@ projeto, local, tipo de projeto, engenheiro(a) responsável, data, escala, OS, c
   (`rotasAteBolinhas`). No editor de montagem (4 · Processamento) é igual: a BKP aparece ao lado da principal,
   tocar nela escolhe a principal, e com muitas controladoras a fileira encolhe por igual para caber; a
   reserva fica ao lado da principal (dá para arrastar) e segue o tipo e as ligações dela. A lista conta as de
-  reserva (sending cards em dobro). No AC, a verde leva
+  reserva (sending cards em dobro).
+  **Reserva na mesma CVT** (Cabo de dados: "2 por porta · mesma CVT", para quando falta CVT no galpão): em vez da
+  BKP, os cabos reserva vão nas **saídas que sobram da própria CVT/controladora**, depois das principais — a
+  Piscina de 4 portas fica numa CVT10 só, saídas 1–4 principais e 5–8 as reservas 1B–4B. A legenda ganha a linha
+  vermelha "P5–P8: reserva 1B–4B", o carimbo diz "2 por porta (mesma CVT)" e o automático conta os dois cabos
+  na regra dos 8 (5 portas = 10 cabos → CVT4K-S). Cada porta passa a ocupar 2 saídas, mas os pixels não dobram
+  (a reserva repete a mesma corrente). Ligada à mão numa CVT sem saída livre para todas as reservas, elas voltam
+  para a CVT BKP e a tela avisa. O padrão continua a CVT BKP. No AC, a verde leva
   o número do circuito. A etiqueta fica em cima à esquerda do gabinete e o cabo corre no canto de baixo à direita
   (nada passa por cima das letras). O que cada letra quer dizer:
   **C** = qual sending card da sala · **P** = a saída dessa sending card onde o cabo liga ·
@@ -421,4 +428,4 @@ banco de verdade — exclusão vira marcação, para todos os aparelhos ficarem 
 | `js/ui/*.js` | as telas |
 | `js/permissoes.js` | quem pode o quê (módulos, níveis, modelos prontos) — o banco usa a mesma tabela |
 | `supabase-led.sql` | banco, permissões por pessoa (RLS), tempo real e o administrador |
-| `test/` | `node --test` dentro de `led/` — 108 testes (perdas, cabeamento, portas à mão, energia, processamento e projeto técnico, critérios de aceite, Honda 6 × 3,5 m, Syngenta, Borges e Costa, sincronização offline) |
+| `test/` | `node --test` dentro de `led/` — 109 testes (perdas, cabeamento, portas à mão, energia, processamento e projeto técnico, critérios de aceite, Honda 6 × 3,5 m, Syngenta, Borges e Costa, sincronização offline) |

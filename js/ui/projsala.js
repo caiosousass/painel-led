@@ -54,6 +54,8 @@ function telaHtml(ctx, lista, t, i, n, it, pode, leds) {
   const cfg = ctx.M.configProjeto(t);
   const modo = t.modo || 'medida';
   const sel = (campo, ops, atual) => `<select data-pc="${campo}" ${ro}>${ops.map(([val, txt]) => `<option value="${val}" ${String(val) === String(atual) ? 'selected' : ''}>${txt}</option>`).join('')}</select>`;
+  // o aparelho na opção da redundância: "CVT" (com a série H na sala) ou "controladora"
+  const famCtrl = /^cvt/.test(String((it && it.cfg && it.cfg.controladora) || cfg.controladora)) ? 'CVT' : 'controladora';
   const medida = modo === 'medida'
     ? `<label class="campo"><span>Largura (m)</span><input inputmode="decimal" data-tc="largura_m" data-k="${k('l')}" value="${v(t.largura_m)}" ${ro}></label>
        <label class="campo"><span>Altura (m)</span><input inputmode="decimal" data-tc="altura_m" data-k="${k('a')}" value="${v(t.altura_m)}" ${ro}></label>`
@@ -71,7 +73,8 @@ function telaHtml(ctx, lista, t, i, n, it, pode, leds) {
       <span>${it.ctrl.item ? (it.ctrl.qtd > 1 ? it.ctrl.qtd + ' × ' : '') + NOME_CTRL[it.ctrl.item] : 'sem controladora'}</span>
       <span>${B.num(it.g.potencia_max_w / 1000, 1)} kW</span>
       ${d.coluna_excede ? '<span class="amarelo">uma coluna sozinha passa do limite da porta</span>' : ''}
-      ${d.sentido_trocado ? '<span class="amarelo">na horizontal não cabe: ficou vertical</span>' : ''}`;
+      ${d.sentido_trocado ? '<span class="amarelo">na horizontal não cabe: ficou vertical</span>' : ''}
+      ${it.bkp_nao_coube ? `<span class="amarelo">a reserva não coube nas saídas livres: foi para a ${Object.keys(it.ctrls || {}).every(tp => /^cvt/.test(tp)) ? 'CVT' : 'controladora'} BKP</span>` : ''}`;
   } else if (it) res = `<span><b>${it.g.gabinetes} gab</b></span><span>${pl1(it.portas, 'porta', 'portas')} (estimado)</span>`;
   const pal = t.palco || {};
   const chao = (t.montagem || 'chao') === 'chao';
@@ -98,7 +101,7 @@ function telaHtml(ctx, lista, t, i, n, it, pode, leds) {
       <label class="campo"><span>Começa</span>${sel('inicio', [['inf-esq', 'Embaixo, esq.'], ['inf-dir', 'Embaixo, dir.'], ['sup-esq', 'Em cima, esq.'], ['sup-dir', 'Em cima, dir.']], cfg.inicio)}</label>
       <label class="campo"><span>Cada porta</span>${sel('portas', [['colunas', 'Linhas inteiras'], ['cheia', 'Enche a porta']], cfg.portas)}</label>
       <label class="campo"><span>Controladora</span>${sel('controladora', [['auto', 'Automático (MCTRL660; com H na sala: CVT10 até 8 cabos, CVT4K-S acima)'], ['send-660', 'MCTRL660'], ['taurus-tb60', 'Taurus TB60'], ['taurus-tb1', 'Taurus TB1'], ['cvt10', 'CVT10 (fibra da H)'], ['cvt4k-s', 'CVT4K-S (fibra da H)'], ['nenhuma', 'Nenhuma']], cfg.controladora)}</label>
-      <label class="campo"><span>Cabo de dados</span>${sel('backup', [['0', '1 por porta'], ['1', '2 por porta (redundância)']], cfg.backup ? '1' : '0')}</label>
+      <label class="campo"><span>Cabo de dados</span>${sel('backup', [['0', '1 por porta'], ['1', `2 por porta (redundância) · outra ${famCtrl}`], ['2', `2 por porta (redundância) · mesma ${famCtrl}`]], cfg.backup ? (cfg.bkp_mesma ? '2' : '1') : '0')}</label>
     </div>
     <div class="res">${res}</div>
   </div>`;
@@ -199,7 +202,7 @@ function selecaoHtml(ctx, ps, sel) {
       + `<option value="__solta" ${solta ? 'selected' : ''}>— solta (sem ligação) —</option>`
       + Object.entries(C).map(([t, X]) => `<option value="__nova:${t}">+ Nova ${X.nome}</option>`).join('');
     const cap = c ? C[c.tipo].portas : 0;
-    const opS = c ? Array.from({ length: cap }, (_, i) => { const q = c.saidas[i]; return `<option value="${i + 1}" ${i === k ? 'selected' : ''}>Saída ${i + 1}${q && q.chave !== sel.chave ? ' — ocupada: ' + B.esc(nomeTela(q.ti)) : ''}</option>`; }).join('') : '';
+    const opS = c ? Array.from({ length: cap }, (_, i) => { const q = c.saidas[i], r = Cab.reservaNaSaida(c, i); return `<option value="${i + 1}" ${i === k ? 'selected' : ''}>Saída ${i + 1}${q && q.chave !== sel.chave ? ' — ocupada: ' + B.esc(nomeTela(q.ti)) : r ? ' — reserva ' + r + ' (vai para outra saída livre)' : ''}</option>`; }).join('') : '';
     return `<div class="pj-sel"><div class="pj-sel-t"><b>${c ? 'P' + (k + 1) + ' · ' + B.esc(nomeTela(p.ti)) : 'Cabo ' + p.n + ' · ' + B.esc(nomeTela(p.ti))}</b> <span class="mut2">${solta ? 'solto, sem ligação' : c ? 'ligado na ' + M.nomeCtrl(c) + ' (' + C[c.tipo].nome + '), saída ' + (k + 1) : ''}</span>${fechar}</div>
       <div class="grade g3 m1"><label class="campo"><span>Ligado em</span><select data-ps="ctrl">${opC}</select></label>
       ${c ? `<label class="campo"><span>Saída</span><select data-ps="saida">${opS}</select></label>` : '<div></div>'}
@@ -980,7 +983,8 @@ export function ligar(el, ctx, [id]) {
     }));
     box.querySelectorAll('[data-pc]').forEach(inp => inp.addEventListener('change', () => {
       const campo = inp.dataset.pc;
-      t.projeto = Object.assign({}, t.projeto || {}, { [campo]: campo === 'backup' ? inp.value === '1' : inp.value });
+      // cabo de dados: 0 = 1 por porta · 1 = redundância com a reserva em outra CVT (padrão) · 2 = na mesma CVT
+      t.projeto = Object.assign({}, t.projeto || {}, campo === 'backup' ? { backup: inp.value !== '0', bkp_mesma: inp.value === '2' } : { [campo]: inp.value });
       salvar({ telas: lista.telas });
     }));
     box.querySelectorAll('[data-pal]').forEach(inp => inp.addEventListener('change', () => {
