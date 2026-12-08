@@ -894,7 +894,7 @@ export function render(ctx, [id]) {
     <div class="grade g3 m1" style="margin-top:12px">
       <label class="campo"><span>Racks</span>${sel('racks', [['sala', 'Divididos na sala inteira'], ['tela', 'Um (ou mais) por painel']], sc.racks)}</label>
       <label class="campo"><span>Rack</span>${sel('rack', Object.entries(M.RACKS).map(([r, s]) => [r, s + ' saídas']), sc.rack || cfg0.rack)}</label>
-      <label class="campo"><span>Réguas por rack</span><input inputmode="numeric" data-sc="reguas_rack" data-k="pj-rr" value="${v(sc.reguas_rack || cfg0.reguas_rack)}" ${pode ? '' : 'disabled'}></label>
+      <label class="campo"><span>Réguas por rack</span><input inputmode="numeric" data-sc="reguas_rack" data-k="pj-rr" value="${v(sc.reguas_rack || cfg0.reguas_rack || null)}" placeholder="Até ${M.RACKS[sc.rack || cfg0.rack] || 9} (enche o rack)" title="Vazio: cada rack enche até as saídas dele e as réguas se repartem por igual (15 réguas → 8 + 7)" ${pode ? '' : 'disabled'}></label>
       <label class="campo"><span>Limite por régua (kW)</span><input inputmode="decimal" data-todas="kw_regua" data-k="pj-kr" value="${v(cfg0.kw_regua)}" ${pode ? '' : 'disabled'}></label>
       <label class="campo"><span>Limite por circuito (kW)</span><input inputmode="decimal" data-todas="kw_circuito" data-k="pj-kc" value="${v(cfg0.kw_circuito)}" ${pode ? '' : 'disabled'}></label>
       <label class="campo"><span>Processadora</span><select data-sc="processadora" ${pode ? '' : 'disabled'}>${Cab.opcoesProcessadora(sc.processadora)
@@ -957,7 +957,8 @@ export function ligar(el, ctx, [id]) {
   el.querySelectorAll('[data-sc]').forEach(inp => inp.addEventListener('change', () => {
     const campo = inp.dataset.sc;
     let val = inp.value;
-    if (campo === 'reguas_rack') { val = B.lerNum(val); if (!(val >= 1)) { inp.classList.add('erro'); return; } }
+    // réguas por rack: vazio = até encher as saídas do rack (o padrão)
+    if (campo === 'reguas_rack') { val = String(val).trim() === '' ? null : B.lerNum(val); if (val !== null && !(val >= 1)) { inp.classList.add('erro'); return; } }
     salvar({ projeto: Object.assign({}, lista.projeto || {}, { [campo]: campo === 'processadora' ? val.trim() : val }) }, { recalc: !['processadora', 'folhas', 'folha', 'capa', 'listas_pdf'].includes(campo) });
   }));
   el.querySelectorAll('[data-todas]').forEach(inp => inp.addEventListener('change', () => {

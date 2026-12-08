@@ -195,7 +195,7 @@ export function regrasIniciais() {
     R({ item: 'pc-10m', base: 'circuitos_projeto', adicional: 1, obs: 'Do projeto: 1 cabo de 10 m por circuito (da régua até o 1º gabinete) + 1 reserva. Cada bloco de porta é um circuito, dividido se passar de 3,5 kW — como no projeto da Syngenta; nas listas conferidas o powercon 10 m quase sempre bate com o RJ45 20 m.' }),
     R({ item: 'rj-20m', base: 'cabos_dados', adicional: 1, obs: 'Do projeto: 1 cabo de 20 m por porta de dados (2 com backup ligado na tela) + 1 reserva.' }),
     R({ item: 'regua-pc', base: 'reguas', obs: 'Do projeto: 1 régua Steck/Powercon por descida de energia (fecha colunas até 7,5 kW de consumo máximo — ajustável na tela).' }),
-    R({ escopo: 'lista', item: 'rack-9', base: 'racks_9', obs: 'Do projeto da sala: as réguas de todas as telas repartidas em racks de 9 saídas, até 4 réguas por rack (Syngenta, Plenária: 8 réguas → 2 racks). Ajustável no projeto.' }),
+    R({ escopo: 'lista', item: 'rack-9', base: 'racks_9', obs: 'Do projeto da sala: as réguas de todas as telas em racks de 9 saídas, cheios até as 9 — a 10ª régua abre o 2º rack — e repartidas por igual (15 réguas → 2 racks, 8 + 7; 24 → 3 racks de 8). Ajustável no projeto (Réguas por rack).' }),
     R({ escopo: 'lista', item: 'rack-12', base: 'racks_12', obs: 'Do projeto da sala, quando ela usa rack de 12 saídas.' }),
     R({ escopo: 'lista', item: 'rack-5', base: 'racks_5', obs: 'Do projeto da sala, quando ela usa rack de 5 saídas.' }),
     R({ escopo: 'lista', item: 'camlock-150', base: 'itens:rack-9,rack-12', fator: 5, obs: '5 camlocks por rack trifásico (R, S, T, N e terra).' }),

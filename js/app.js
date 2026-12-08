@@ -120,6 +120,12 @@ async function iniciar() {
 
 /* Regras padrão novas: troca sozinho se ninguém editou regra à mão; se editou, só avisa (Ajustes). */
 async function atualizarRegrasPadrao() {
+  // v73: os racks enchem até as saídas (pedido do Caio) — o "por quê?" da regra do rack de 9 acompanha (só o texto)
+  if (ctx.admin()) {
+    const nova = regrasIniciais().find(r => r.id === 'r-rack-9-racks-9');
+    const velhas = D.estado.regras.filter(r => r.id === 'r-rack-9-racks-9' && /até 4 réguas por rack/.test(r.obs || ''));
+    if (nova && velhas.length) await D.salvar('regras', velhas.map(r => Object.assign({}, r, { obs: nova.obs })), { silencioso: true });
+  }
   if (!D.estado.regras.length || (D.meta('regras_versao') || 1) >= VERSAO_REGRAS) return;
   const novas = regrasIniciais();
   // pedidos do Caio que valem mesmo com outras regras editadas: v9 — os CVTs saem da lista (outro setor separa);

@@ -10,7 +10,7 @@
  *  - Datas sempre 'YYYY-MM-DD' (string). Nada de new Date('2026-09-12') — em UTC-3 vira dia 11.
  */
 
-import { PROJETO_PADRAO, RACKS, CONTROLADORAS, FAMILIA_CTRL, nomeCtrl, SALA_PADRAO, configTela, escolherSentido, planoTela, controladorasDaTela, planoSala as planoSalaCab, misturaDeModelos, colunasDaMistura, LETRAS } from './cabeamento.js';
+import { PROJETO_PADRAO, RACKS, CONTROLADORAS, FAMILIA_CTRL, nomeCtrl, SALA_PADRAO, configTela, escolherSentido, planoTela, controladorasDaTela, planoSala as planoSalaCab, misturaDeModelos, colunasDaMistura, LETRAS, reguasPorRack } from './cabeamento.js';
 
 const EPS = 1e-9;
 
@@ -396,8 +396,8 @@ export function distribuicaoPorTela(telas, linhas) {
  * na lista, os racks vêm da sala inteira (totais). */
 function basesDoProjeto(it) {
   const cfg = it.cfg;
-  const racks = it.pl ? it.pl.energia.racks.length : (it.reguas ? Math.ceil(it.reguas / (num(cfg.reguas_rack) || 4)) : 0);
   const tipo = RACKS[cfg.rack] ? cfg.rack : 'rack-9';
+  const racks = it.pl ? it.pl.energia.racks.length : (it.reguas ? Math.ceil(it.reguas / reguasPorRack(cfg.reguas_rack, tipo)) : 0);
   const ctrl = id => (it.ctrls ? it.ctrls[id] || 0 : it.ctrl.item === id ? it.ctrl.qtd : 0);   // as controladoras contadas nesta tela
   return {
     portas: it.portas, cabos_dados: it.cabos_dados, circuitos_projeto: it.circuitos, reguas: it.reguas, racks,

@@ -25,12 +25,19 @@ const num = v => {
 
 /* Por tela. inicio: canto onde o cabo começa · sentido: auto | vertical | horizontal · serpentina ·
  * portas: 'colunas' (linhas inteiras, padrão) | 'cheia' (enche a porta, quebra a linha) · px_porta ·
- * max_gab_porta · kw_circuito · kw_regua · reguas_rack · rack · controladora */
+ * max_gab_porta · kw_circuito · kw_regua · reguas_rack (0 = até encher as saídas do rack) · rack · controladora */
 export const PROJETO_PADRAO = {
   inicio: 'inf-esq', sentido: 'auto', serpentina: true, portas: 'colunas', px_porta: 0, max_gab_porta: 0,
-  backup: false, kw_circuito: 3.5, kw_regua: 7.5, reguas_rack: 4, rack: 'rack-9', processadora: '', controladora: 'auto'
+  backup: false, kw_circuito: 3.5, kw_regua: 7.5, reguas_rack: 0, rack: 'rack-9', processadora: '', controladora: 'auto'
 };
 export const RACKS = { 'rack-5': 5, 'rack-9': 9, 'rack-12': 12 };
+/* Quantas réguas cabem num rack: todas as saídas dele — a 10ª régua abre o 2º rack de 9 (pedido do Caio,
+ * 07/12/2026: "pode forçar até as 9 saídas do rack"); quem divide é dividir(), por igual (15 réguas → 8 + 7,
+ * 24 → 8 + 8 + 8). Um número escrito no projeto ("Réguas por rack") vale, até as saídas do rack. */
+export function reguasPorRack(valor, tipo) {
+  const saidas = RACKS[tipo] || 9, v = Math.round(num(valor));
+  return v >= 1 ? Math.min(v, saidas) : saidas;
+}
 export const CONTROLADORAS = {
   'send-660': { nome: 'MCTRL660', portas: 4, px: 2300000 },
   'taurus-tb60': { nome: 'Taurus TB60', portas: 4, px: 2300000 },
@@ -295,7 +302,7 @@ function reguasERacks(circuitos, cfg) {
     c0 += qtd;
   }
   // racks da tela sozinha (na sala, planoSala reparte as réguas de todas as telas)
-  const porRack = Math.max(1, Math.round(num(cfg.reguas_rack) || 4));
+  const porRack = reguasPorRack(cfg.reguas_rack, RACKS[cfg.rack] ? cfg.rack : 'rack-9');
   const racks = [];
   let r0 = 0;
   for (const qtd of dividir(nReguas, Math.ceil(nReguas / porRack))) {
@@ -685,7 +692,7 @@ export function planoSala(telas, sala) {
   // O que o editor não diz (circuito sem régua, régua sem rack) o sistema completa sozinho.
   const t0 = out[0];
   const tipo = RACKS[sc.rack] ? sc.rack : t0 && RACKS[t0.cfg.rack] ? t0.cfg.rack : 'rack-9';
-  const porRack = Math.max(1, Math.round(num(sc.reguas_rack) || (t0 ? num(t0.cfg.reguas_rack) : 0) || 4));
+  const porRack = reguasPorRack(num(sc.reguas_rack) || (t0 ? num(t0.cfg.reguas_rack) : 0), tipo);
   const circs = new Map();
   out.forEach((it, ti) => { if (it.pl) for (const c of it.pl.energia.circuitos) circs.set(chaveCircuito(it, c.n), { ti, n: c.n, w: c.w, gabinetes: c.gabinetes }); });
   const man = sc.energia && Array.isArray(sc.energia.reguas) ? sc.energia : null;
@@ -740,7 +747,7 @@ export function planoSala(telas, sala) {
   if (sc.racks === 'tela') {
     out.forEach((it, ti) => {
       const rs = livres.filter(r => r.tela === ti);
-      const pr = Math.max(1, Math.round(num(it.cfg.reguas_rack) || 4)), tp = RACKS[it.cfg.rack] ? it.cfg.rack : 'rack-9';
+      const tp = RACKS[it.cfg.rack] ? it.cfg.rack : 'rack-9', pr = reguasPorRack(it.cfg.reguas_rack, tp);
       let a = 0;
       if (rs.length) for (const q of dividir(rs.length, Math.ceil(rs.length / pr))) {
         racks.push({ id: `auto-k${racks.length + 1}`, tipo: tp, reguas: rs.slice(a, a + q).map(ref), auto: true });
@@ -1892,7 +1899,7 @@ function carimboDaSala(P, Q, ps, meta, modo, esc, alvos, { numero, total, razaoL
   const sinal = [[its.length > 1 ? 'Resolução total' : 'Resolução', `${fmtNum(pxW)} × ${fmtNum(pxH)} px`], ['Pixel pitch', pitches.length ? pitches.join(' / ') + ' mm' : pitch ? fmtNum(pitch, 2) + ' mm' : '—'], ['Portas', fmtNum(ps.portas)], ['Dimensão', dimensao], ['Escala', escala]];
   const grupos = modo === 'ac'
     ? [fisico, [['Circuitos', fmtNum(ps.circuitos)], ['Réguas', fmtNum(ps.reguas)], ['Racks', racksTxt], ['Dimensão', dimensao], ['Escala', escala]],
-      [['Modelo', modelos.join(' + ') || '—'], ['Limite por circuito', cada(c => c.kw_circuito, v => fmtNum(v, 1)) + ' kW'], ['Limite por régua', cada(c => c.kw_regua, v => fmtNum(v, 1)) + ' kW'], ['Réguas por rack', cada(c => c.reguas_rack, String)], ['Processadora', ps.cfg.processadora || '—']]]
+      [['Modelo', modelos.join(' + ') || '—'], ['Limite por circuito', cada(c => c.kw_circuito, v => fmtNum(v, 1)) + ' kW'], ['Limite por régua', cada(c => c.kw_regua, v => fmtNum(v, 1)) + ' kW'], ['Réguas por rack', ps.racks.length ? ps.racks.map(k => k.reguas.length).join(' + ') : '—'], ['Processadora', ps.cfg.processadora || '—']]]
     : modo === 'sinal'
       ? [fisico, sinal, [['Modelo', modelos.join(' + ') || '—'], ['Controladora', ctrls || '—'], ['Processadora', ps.cfg.processadora || '—'], ['Limite por porta', g0 ? cada((c, it) => it.pl.dados.px_porta, fmtNum) + ' px' : '—'], ['Cabo de dados', caboDados]]]
       : [fisico, sinal, [['Modelo', modelos.join(' + ') || '—'], ['Controladora', ctrls || '—'], ['Circuitos', fmtNum(ps.circuitos)], ['Réguas', fmtNum(ps.reguas)], ['Racks', racksTxt]]];

@@ -298,7 +298,10 @@ map do Calculator reparte igual). Linha que não cabe numa porta: a tela vira fa
 de 40 com limite 23 → 2 de 20). *Encher a porta* (o "Livre" do Calculator) = uma corrente só. O canto, o sentido e
 a serpentina vêm do Calculator; aqui, o automático escolhe o sentido que usa menos portas (empate: o que reparte
 por igual). Cada bloco de porta é um **circuito** (dividido se passar de 3,5 kW ou do máximo de gabinetes do
-painel — o NT 50×100 usa 3); a régua junta circuitos até **7,5 kW**; até 4 réguas por rack.
+painel — o NT 50×100 usa 3); a régua junta circuitos até **7,5 kW**. Os **racks** enchem até as saídas: 9 réguas
+num rack de 9 — a 10ª abre o 2º — e as réguas se repartem **por igual** (15 → 8 + 7; 24 → 8 + 8 + 8; pedido do Caio,
+07/12/2026: a Plenária de 45 m saía com 4 racks de 4). *Réguas por rack*, na sala, ainda aceita um número (até as
+saídas do rack); vazio é o padrão.
 
 **O que o projeto põe na lista**: RJ45 20 m (1 por porta, 2 com backup, + 1), powercon 10 m (1 por circuito, + 1),
 réguas Steck/Powercon, racks da sala, camlocks (5 por rack trifásico, 3 por rack de 5), controladoras (+ 1 de
@@ -414,4 +417,4 @@ banco de verdade — exclusão vira marcação, para todos os aparelhos ficarem 
 | `js/ui/*.js` | as telas |
 | `js/permissoes.js` | quem pode o quê (módulos, níveis, modelos prontos) — o banco usa a mesma tabela |
 | `supabase-led.sql` | banco, permissões por pessoa (RLS), tempo real e o administrador |
-| `test/` | `node --test` dentro de `led/` — 106 testes (perdas, cabeamento, portas à mão, energia, processamento e projeto técnico, critérios de aceite, Honda 6 × 3,5 m, Syngenta, Borges e Costa, sincronização offline) |
+| `test/` | `node --test` dentro de `led/` — 107 testes (perdas, cabeamento, portas à mão, energia, processamento e projeto técnico, critérios de aceite, Honda 6 × 3,5 m, Syngenta, Borges e Costa, sincronização offline) |

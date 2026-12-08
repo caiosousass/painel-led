@@ -49,7 +49,8 @@ test('projeto técnico: desenho da Syngenta (AC com rack, Sinal com processadora
   const textos = f => f.prims.filter(p => p.t === 'text').map(p => p.txt);
   assert.ok(textos(fs[0]).includes('Cabeamento de AC · Plenária'));
   assert.ok(textos(fs[0]).includes('2 Painéis de Led (Lateral esq. e dir.) – 4,5 x 2,5 m + Painel de Led (Central) – 18 x 3,5 m'));
-  assert.equal(textos(fs[0]).filter(t => /^Rack [12] · 9 saídas · 4 réguas$/.test(t)).length, 2);   // 2 racks de 4 réguas
+  // 8 réguas → 1 rack de 9 cheio (até as saídas — pedido do Caio, 07/12/2026; o PDF original tinha 2 racks de 4)
+  assert.deepEqual(textos(fs[0]).filter(t => /^Rack [0-9]+ · /.test(t)), ['Rack 1 · 9 saídas · 8 réguas']);
   assert.ok(textos(fs[0]).includes('Plenária'));                                  // Ambiente/Sala no carimbo
   assert.ok(textos(fs[1]).includes('VX1000'));                                           // a processadora
   assert.ok(textos(fs[1]).includes('Cabeamento de Sinal · Plenária'));
@@ -697,4 +698,29 @@ test('3 lotes na mesma tela (NT Flexível + NT Reto + NT Quina, 45 × 4 m): cada
   assert.deepEqual(Cab.tirarModelo(['abbc'], 'b', { a: 1, b: 2, c: 1 }), ['aaaaab']);          // a grande vira 2 pequenas
   assert.deepEqual(Cab.tirarModelo(['ab', 'abb'], 'b', { a: 2, b: 1 }), ['', 'aa']);           // não fecha: a coluna volta inteira
   assert.deepEqual(Cab.tirarModelo(['ab'], 'a', K), ['ab']);                                   // o da tela não sai
+});
+
+test('racks cheios até as saídas e repartidos por igual: 15 réguas → 8 + 7, 24 → 8 + 8 + 8 (a 10ª régua abre o 2º rack)', () => {
+  // a regra: um rack de 9 leva até 9 réguas; passou, abre outro e as réguas se repartem por igual
+  const racks = (n, tipo = 'rack-9', escrito) => Cab.dividir(n, Math.ceil(n / Cab.reguasPorRack(escrito, tipo)));
+  assert.deepEqual(racks(9), [9]);
+  assert.deepEqual(racks(10), [5, 5]);
+  assert.deepEqual(racks(15), [8, 7]);
+  assert.deepEqual(racks(24), [8, 8, 8]);
+  assert.deepEqual(racks(13, 'rack-12'), [7, 6]);
+  assert.deepEqual(racks(6, 'rack-5'), [3, 3]);
+  assert.deepEqual(racks(8, 'rack-9', 4), [4, 4]);          // "Réguas por rack" escrito no projeto vale…
+  assert.deepEqual(racks(20, 'rack-9', 12), [7, 7, 6]);     // …até as saídas do rack
+  // a Plenária de 45 × 4 m (NT): 15 réguas → 2 racks (antes 4: 4 + 4 + 4 + 3)
+  const cat = catalogoInicial();
+  const ps = M.planoSala([{ id: 'p', nome: 'Plenária', painel: 'led-nt-flex', modo: 'medida', largura_m: 45, altura_m: 4 }], cat);
+  assert.equal(ps.reguas, 15);
+  assert.deepEqual(ps.racks.map(k => k.reguas.length), [8, 7]);
+  const ac = Cab.folhasTecnicas(ps, { sala: 'Plenária' }, {}).find(f => f.tipo === 'ac');
+  const tx = ac.prims.filter(p => p.t === 'text').map(p => p.txt);
+  assert.deepEqual(tx.filter(t => /^Rack \d+ · /.test(t)), ['Rack 1 · 9 saídas · 8 réguas', 'Rack 2 · 9 saídas · 7 réguas']);
+  assert.ok(tx.includes('8 + 7'));                            // "Réguas por rack" no carimbo
+  // a lista: 2 racks de 9 (antes 4) e o rack de 5 do processamento → 2 × 5 + 3 = 13 camlocks
+  const r = M.calcularSugestoes([{ id: 'p', nome: 'Plenária', painel: 'led-nt-flex', modo: 'medida', largura_m: 45, altura_m: 4, montagem: 'chao' }], cat, regrasIniciais());
+  assert.deepEqual([r.itens.get('rack-9').qtd, r.itens.get('rack-5').qtd, r.itens.get('camlock-150').qtd], [2, 1, 13]);
 });

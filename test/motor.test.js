@@ -434,7 +434,7 @@ test('projeto: Girassol 6 × 3,5 m e Ipês 35 × 4,5 m como no PDF da Abbvie (OS
   assert.equal(ipes.dados.cols_por_porta, 2);
   assert.equal(ipes.dados.portas.length, 35);
   assert.equal(ipes.energia.reguas.length, 12);
-  assert.deepEqual(ipes.energia.racks.map(r => r.reguas.length), [4, 4, 4]);
+  assert.deepEqual(ipes.energia.racks.map(r => r.reguas.length), [6, 6]);   // 12 réguas: 2 racks de 9, por igual
   // começando pela direita, de cima
   const dir = M.planoProjeto({ painel: 'led-v10', modo: 'medida', largura_m: 6, altura_m: 3.5, projeto: { inicio: 'sup-dir' } }, V10);
   assert.deepEqual(dir.dados.portas[0].caminho[0], [11, 0]);
@@ -605,19 +605,21 @@ test('projeto da sala: Plenária da Syngenta (laterais 4,5 × 2,5 m + central 18
   assert.equal(le.pl.energia.circuitos.length, 3);
   assert.deepEqual(le.pl.energia.reguas.map(r => r.circuitos.length), [3]);
   assert.deepEqual(c.pl.energia.reguas.map(r => r.circuitos.length), [2, 2, 2, 2, 2, 2]);
-  // racks da sala: 8 réguas → 2 racks de 4 (lateral esq. + metade da central | metade + lateral dir.)
-  assert.deepEqual(ps.racks.map(r => r.reguas.map(x => x.tela + '.' + x.n).join(' ')), ['0.1 1.1 1.2 1.3', '1.4 1.5 1.6 2.1']);
-  // a lista sai do projeto: 2 racks (não 4); 18 circuitos e 18 portas, + 1 de reserva por tela
+  // racks da sala: 8 réguas cabem num rack de 9 (cheio até as saídas; o PDF original tinha 2 racks de 4)
+  assert.deepEqual(ps.racks.map(r => r.reguas.map(x => x.tela + '.' + x.n).join(' ')), ['0.1 1.1 1.2 1.3 1.4 1.5 1.6 2.1']);
+  // a lista sai do projeto: 1 rack (não 3, um por tela); 18 circuitos e 18 portas, + 1 de reserva por tela
   const r = M.calcularSugestoes(telas, cat, regrasIniciais());
   const q = id => (r.itens.get(id) || { qtd: 0 }).qtd;
-  assert.equal(q('rack-9'), 2);
+  assert.equal(q('rack-9'), 1);
   assert.equal(q('regua-pc'), 8);
   assert.equal(q('pc-10m'), 21);
   assert.equal(q('rj-20m'), 21);
   assert.equal(q('send-660'), 4 + 1 + 1 + 1); // central: 12 portas, mas 7,1 milhões de px → 4 (2,3 mi cada); laterais 1 cada; + 1 reserva
-  // um rack por tela, se a sala pedir
+  // um rack por tela, se a sala pedir (a central, com 6 réguas, cabe num só)
   const r2 = M.calcularSugestoes(telas, cat, regrasIniciais(), { sala: { racks: 'tela' } });
-  assert.equal((r2.itens.get('rack-9') || {}).qtd, 4);
+  assert.equal((r2.itens.get('rack-9') || {}).qtd, 3);
+  // "Réguas por rack" escrito na sala continua valendo: 4 → 2 racks de 4, como no PDF da Syngenta
+  assert.deepEqual(M.planoSala(telas, cat, { reguas_rack: 4 }).racks.map(k => k.reguas.length), [4, 4]);
 });
 
 test('projeto: Foyer 4 × 3 m sai na horizontal (3 portas de 2 fileiras), como no desenho da Syngenta', () => {
