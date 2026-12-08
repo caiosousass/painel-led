@@ -738,6 +738,22 @@ export function editarQuantidade(linha, qtd) {
 
 export function linhaAtiva(l) { return !l.recusado && num(l.qtd) > 0; }
 
+/* Item avulso (fora do catálogo) — pedido do Caio, 08/12/2026: "incluir um item aleatório na lista, algo que não
+ * seja padrão do catálogo". A linha guarda item = 'avulso:<nome>' (o nome é a chave: o mesmo avulso em duas salas
+ * soma no total do evento) e a categoria em linha.cat. Não entra no estoque nem em regra. */
+export const AVULSO = 'avulso:';
+export const ehAvulso = id => typeof id === 'string' && id.startsWith(AVULSO);
+export const nomeAvulso = id => String(id).slice(AVULSO.length);
+export const idAvulso = nome => AVULSO + String(nome || '').replace(/\s+/g, ' ').trim();
+/* o item da linha: o do catálogo ou, no avulso, um "de mentira" com o nome e a categoria da linha (vai no fim da
+ * categoria); item que saiu do catálogo: null */
+export function itemDaLinha(l, cat) {
+  const c = l && cat.get(l.item);
+  if (c) return c;
+  if (l && ehAvulso(l.item)) return { id: l.item, nome: nomeAvulso(l.item), cat: l.cat || 'outros', un: 'un', ordem: 1e9, avulso: true };
+  return null;
+}
+
 /* Linhas travadas cuja regra hoje sugere outra coisa — a tela avisa "a regra sugere 80, você fixou 60". */
 export function divergencias(linhas) {
   return (linhas || []).filter(l => l.origem === 'regra' && l.travado && !l.recusado && l.sug != null && num(l.sug) !== num(l.qtd))
@@ -831,7 +847,7 @@ export function ordenarParaSeparar(linhas, catalogo, ordemCat) {
   const pos = new Map((ordemCat || []).map((c, i) => [c, i]));
   const pc = c => (pos.size ? (c && pos.has(c.cat) ? pos.get(c.cat) : pos.size) : 0);
   return (linhas || []).slice().sort((a, b) => {
-    const ca = cat.get(a.item), cb = cat.get(b.item);
+    const ca = itemDaLinha(a, cat), cb = itemDaLinha(b, cat);
     return (pc(ca) - pc(cb)) || (num(ca && ca.ordem) - num(cb && cb.ordem)) || String(ca ? ca.nome : '').localeCompare(String(cb ? cb.nome : ''));
   });
 }
@@ -1528,7 +1544,7 @@ export function totaisEvento(salas, linhas) {
   const porItem = new Map();
   for (const l of linhas || []) {
     if (!ids.has(l.lista) || !linhaAtiva(l)) continue;
-    if (!porItem.has(l.item)) porItem.set(l.item, { item: l.item, total: 0, porSala: new Map() });
+    if (!porItem.has(l.item)) porItem.set(l.item, { item: l.item, cat: l.cat, total: 0, porSala: new Map() });
     const t = porItem.get(l.item);
     t.total += +l.qtd || 0;
     t.porSala.set(l.lista, (t.porSala.get(l.lista) || 0) + (+l.qtd || 0));

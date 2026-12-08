@@ -21,7 +21,7 @@ export function render(ctx, [id]) {
   const vis = linhas.filter(l => filtro === 'todos' || !M.linhaRetorno(l).respondido);
   let grupo = null;
   const rows = vis.map(l => {
-    const c = cat.get(l.item);
+    const c = M.itemDaLinha(l, cat);
     const r = M.linhaRetorno(l);
     let cab = '';
     const g = c ? c.cat : 'outros';

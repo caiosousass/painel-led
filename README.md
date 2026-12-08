@@ -34,6 +34,17 @@ equipe usar junto — e o administrador ver de qualquer lugar — ligue o modo o
      vai só um complemento (rack de energia, cabos…). Os itens entram por **Adicionar item à mão**; sem painel, as
      regras "1 por lista" (rack 5, ferramentas…) não entram, o *Costuma ir* não cobra cases e jumpers, e o item
      posto à mão não vira regra para as outras listas.
+   - **Item fora do catálogo** (pedido do Caio, 08/12/2026): em **Adicionar item à mão → Item fora do catálogo**,
+     você escreve o nome (o que foi digitado na busca já vem preenchido), a quantidade, a categoria e uma
+     observação. O item vale só para aquela lista: aparece na separação, no retorno, na lista impressa, no PDF do
+     projeto e no total do evento (o mesmo nome em duas salas soma), mas **não entra no estoque nem nas regras**.
+     Nome igual a um item do catálogo não pode: escolha o do catálogo. O lápis do item muda o nome, a categoria e
+     a observação. Para usar sempre, cadastre no *Catálogo*.
+   - **Observação em cada item** (o lápis ✎ ao lado da quantidade; também no **rascunho**, antes da separação —
+     ex.: "faltam 6, chegam amanhã"): quem monta a lista ou quem separa escreve, e o lápis fica amarelo. Sai na
+     coluna **Obs.** da lista impressa e da lista no PDF do projeto. No PDF, quando algum item tem observação, a
+     coluna Obs. fica mais larga (Equipamento encolhe até o nome mais comprido); se o texto não cabe numa linha,
+     vai em duas, de letra menor, e o que não couber termina em "…" (a lista impressa mostra tudo).
    - **Importar OS** (.xlsx ou o PDF da proposta — o PDF é lido no próprio navegador, sem biblioteca): só entram as linhas de painel de LED (iluminação, áudio, estrutura e acessórios ficam de
      fora). A **ida** fica **1 dia antes** da montagem e a **volta 1 dia depois** do último dia do evento — o
      material sai na véspera e chega no dia seguinte, e o estoque fica reservado com folga. O horário da OS
@@ -464,4 +475,4 @@ banco de verdade — exclusão vira marcação, para todos os aparelhos ficarem 
 | `js/ui/*.js` | as telas |
 | `js/permissoes.js` | quem pode o quê (módulos, níveis, modelos prontos) — o banco usa a mesma tabela |
 | `supabase-led.sql` | banco, permissões por pessoa (RLS), tempo real e o administrador |
-| `test/` | `node --test` dentro de `led/` — 114 testes (perdas, cabeamento, portas à mão, energia, processamento e projeto técnico, critérios de aceite, Honda 6 × 3,5 m, Syngenta, Borges e Costa, sincronização offline) |
+| `test/` | `node --test` dentro de `led/` — 116 testes (perdas, cabeamento, portas à mão, energia, processamento e projeto técnico, critérios de aceite, Honda 6 × 3,5 m, Syngenta, Borges e Costa, sincronização offline) |

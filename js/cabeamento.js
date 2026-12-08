@@ -2313,6 +2313,28 @@ export function folhasListaMaterial(ps, meta, dados, { inicio = 0, total, format
   const campo = (rot, chave, padrao) => [rot, textoDe(ps, chave, padrao || ''), chave, padrao || ''];
   const tag = ((ps.telas.map(it => it.painel && it.painel.modelo).find(Boolean) || '').match(/P\d+(?:[.,]\d+)?/i) || [''])[0].toUpperCase().replace(',', '.');
   const col = { q: 0.09, eq: 0.55, sep: 0.12, ret: 0.12 };
+  // com observação em algum item, a coluna Obs. ganha o que sobra: Equipamento do tamanho do nome mais comprido
+  // (entre 38% e 55%) e Separado/Retorno do tamanho do título delas
+  const itensL = linhas.filter(l => !l.cat);
+  if (itensL.some(l => String(l.obs || '').trim())) {
+    const wNome = Math.max(0, ...itensL.map(l => larguraTexto(l.nome || '', fsz))) + 2.8 * U;
+    col.eq = Math.min(0.55, Math.max(0.38, wNome / bw));
+    col.sep = col.ret = Math.min(0.12, Math.max(0.08, (larguraTexto('Separado', fsz * 0.86, true) + 2.4 * U) / bw));
+  }
+  // a observação: uma linha se couber; senão duas linhas de letra menor (a 2ª fecha com "…" se ainda sobrar texto —
+  // a lista impressa mostra tudo)
+  const wObs = bw * (1 - col.q - col.eq - col.sep - col.ret) - 2.4 * U, s1 = fsz * 0.78, s2 = fsz * 0.66;
+  const obsEmLinhas = txt => {
+    const t = String(txt).replace(/\s+/g, ' ').trim();
+    if (larguraTexto(t, s1) <= wObs) return { size: s1, ls: [t] };
+    const ps = t.split(' ');
+    let l1 = '';
+    while (ps.length && larguraTexto(l1 ? l1 + ' ' + ps[0] : ps[0], s2) <= wObs) l1 = l1 ? l1 + ' ' + ps.shift() : ps.shift();
+    if (!l1) l1 = corta(ps.shift(), wObs, s2);                     // uma palavra maior que a coluna
+    let l2 = ps.join(' ');
+    if (larguraTexto(l2, s2) > wObs) l2 = corta(l2, wObs - larguraTexto('…', s2), s2).replace(/\s+$/, '') + '…';
+    return { size: s2, ls: l2 ? [l1, l2] : [l1] };
+  };
   return paginas.map((blocos, ip) => {
     const P = [];
     P.push({ t: 'rect', x: MG, y: MG, w: PW - 2 * MG, h: F.h - 2 * MG, stroke: '#1e1e1e', sw: 0.4 * U });
@@ -2337,7 +2359,10 @@ export function folhasListaMaterial(ps, meta, dados, { inicio = 0, total, format
           P.push({ t: 'text', x: xs.eq + 1.4 * U, y: yb, txt: corta(l.nome || '', bw * col.eq - 2.6 * U, fsz), size: fsz, color: '#111827' });
           const qd = mmF * 0.95;
           for (const cx of [xs.sep + bw * col.sep / 2, xs.ret + bw * col.ret / 2]) P.push({ t: 'rect', x: cx - qd / 2, y: y + (rh - qd) / 2, w: qd, h: qd, stroke: '#6b7280', sw: 0.18 * U });
-          if (l.obs) P.push({ t: 'text', x: xs.obs + 1.4 * U, y: yb, txt: corta(l.obs, bw * (1 - col.q - col.eq - col.sep - col.ret) - 2.4 * U, fsz * 0.78), size: fsz * 0.78, color: '#4b5563' });
+          if (String(l.obs || '').trim()) {
+            const o = obsEmLinhas(l.obs), dy = o.size * MM_PT * 1.12;
+            o.ls.forEach((t, k) => P.push({ t: 'text', x: xs.obs + 1.4 * U, y: o.ls.length > 1 ? y + rh * 0.45 + k * dy : yb, txt: t, size: o.size, color: '#4b5563' }));
+          }
         }
         P.push({ t: 'line', x1: x0, y1: y + rh, x2: x0 + bw, y2: y + rh, stroke: '#d1d5db', sw: 0.15 * U });
       });

@@ -143,6 +143,7 @@ const I = {
   ajustes: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
   mais: '<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>',
   add: '<path d="M12 5v14M5 12h14"/>',
+  nota: '<path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/>',
   check: '<path d="M5 12l5 5L20 7"/>',
   x: '<path d="M6 6l12 12M18 6L6 18"/>',
   lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
@@ -273,22 +274,28 @@ export function pedirNumero(titulo, { valor = '', rotulo = '', max, dica } = {})
 }
 
 /* Busca de item do catálogo (lista rolável filtrada enquanto digita). */
-export function escolherItem(catalogo, { titulo = 'Escolher item', excluir, soAtivos = true, categorias } = {}) {
+/* avulso: mostra "Item fora do catálogo" no fim (devolve { avulso: '<o que foi digitado na busca>' }) */
+export function escolherItem(catalogo, { titulo = 'Escolher item', excluir, soAtivos = true, categorias, avulso } = {}) {
   const itens = catalogo.filter(c => (!soAtivos || c.ativo !== false) && (!excluir || !excluir.has(c.id)))
     .sort((a, b) => (a.ordem || 0) - (b.ordem || 0));
   return modal({
     titulo,
     corpo: `<input type="search" class="busca-item" placeholder="Digite parte do nome…" autofocus>
-      <div class="lista-escolha">${itens.map(c => `<button class="escolha" data-id="${esc(c.id)}"><b>${esc(c.nome)}</b><small>${esc((categorias && categorias[c.cat]) || c.cat)}${c.qtd != null ? ' · estoque ' + num(c.qtd) : ''}</small></button>`).join('')}</div>`,
+      <div class="lista-escolha">${itens.map(c => `<button class="escolha" data-id="${esc(c.id)}"><b>${esc(c.nome)}</b><small>${esc((categorias && categorias[c.cat]) || c.cat)}${c.qtd != null ? ' · estoque ' + num(c.qtd) : ''}</small></button>`).join('')}</div>
+      ${avulso ? `<button class="escolha escolha-avulso"><b>${ico('add')} Item fora do catálogo</b><small>Escreva o nome — vale só para esta lista (não entra no estoque nem nas regras)</small></button>` : ''}`,
     botoes: [{ txt: 'Cancelar', valor: null }],
     aoAbrir: (el, fechar) => {
       const q = el.querySelector('.busca-item');
       const norm = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
       q.addEventListener('input', () => {
         const t = norm(q.value).split(/\s+/).filter(Boolean);
-        el.querySelectorAll('.escolha').forEach(b => { const n = norm(b.textContent); b.hidden = !t.every(p => n.includes(p)); });
+        el.querySelectorAll('.escolha[data-id]').forEach(b => { const n = norm(b.textContent); b.hidden = !t.every(p => n.includes(p)); });
+        const av = el.querySelector('.escolha-avulso b');
+        if (av) av.innerHTML = ico('add') + ' Item fora do catálogo' + (q.value.trim() ? ': “' + esc(q.value.trim()) + '”' : '');
       });
-      el.querySelectorAll('.escolha').forEach(b => { b.onclick = () => fechar(b.dataset.id); });
+      el.querySelectorAll('.escolha[data-id]').forEach(b => { b.onclick = () => fechar(b.dataset.id); });
+      const av = el.querySelector('.escolha-avulso');
+      if (av) av.onclick = () => fechar({ avulso: q.value.trim() });
     }
   });
 }

@@ -920,3 +920,26 @@ test('3 lotes na lista: case e chapinha de cada lote; o jumper que serve aos tr�
   const tot = M.totaisLista({ telas: [t] }, [], cat);
   assert.equal(tot.peso_painel_kg, +(328 * 7.7 + 200 * 7.8 + 192 * 7.7).toFixed(1));
 });
+
+test('item fora do catálogo (avulso): nome e categoria da linha, recalcular não tira, fica fora do estoque', () => {
+  assert.equal(M.idAvulso('  Cabo  HDMI 20 m '), 'avulso:Cabo HDMI 20 m');
+  assert.ok(M.ehAvulso('avulso:Cabo HDMI 20 m') && !M.ehAvulso('pc'));
+  const cat = M.indexar(CAT);
+  const av = { id: 'a1', lista: 'L', item: M.idAvulso('Cabo HDMI 20 m'), cat: 'dados', qtd: 2, origem: 'manual', obs: 'levar 1 de reserva' };
+  assert.deepEqual([M.itemDaLinha(av, cat).nome, M.itemDaLinha(av, cat).cat, M.itemDaLinha(av, cat).avulso], ['Cabo HDMI 20 m', 'dados', true]);
+  assert.equal(M.itemDaLinha({ item: M.idAvulso('Extensão') }, cat).cat, 'outros');    // sem categoria: Outros
+  assert.equal(M.itemDaLinha({ item: 'sumiu' }, cat), null);                            // saiu do catálogo
+  // recalcular mantém o avulso (com a observação)
+  const s = M.calcularSugestoes([tela({ modo: 'm2', m2: 20 })], CAT, REGRAS);
+  const { linhas } = M.aplicarSugestoes([av], s.itens, { novoId, listaId: 'L' });
+  assert.deepEqual(linhas.find(l => l.id === 'a1'), av);
+  // separação: na categoria dele (Dados), depois dos itens do catálogo dessa categoria
+  const ord = M.ordenarParaSeparar(linhas, CAT, ['led', 'energia', 'dados', 'processamento']).map(l => l.item);
+  assert.ok(ord.indexOf(av.item) > ord.indexOf('dados') && ord.indexOf(av.item) < ord.indexOf('proc'));
+  // estoque: não conta (nem falta)
+  const estado = { catalogo: CAT, listas: [{ id: 'L', status: 'pronta', ida: '2026-12-10', volta: '2026-12-12' }], linhas: [av], movimentos: [], manutencoes: [] };
+  assert.deepEqual(M.faltasDeEstoque(estado.listas[0], [av], estado, { hoje: '2026-12-08' }), []);
+  // total do evento: soma por nome e leva a categoria
+  const t = M.totaisEvento([{ id: 'L' }, { id: 'L2' }], [av, Object.assign({}, av, { id: 'a2', lista: 'L2', qtd: 3 })]);
+  assert.deepEqual([t.get(av.item).total, t.get(av.item).cat], [5, 'dados']);
+});

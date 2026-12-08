@@ -43,7 +43,7 @@ function htmlRomaneio(ctx, lista, { retorno } = {}) {
   }).join(' · ');
   let grupoAtual = null;
   const corpo = linhas.map(l => {
-    const c = cat.get(l.item);
+    const c = M.itemDaLinha(l, cat);
     const g = c ? c.cat : 'outros';
     let cab = '';
     if (g !== grupoAtual) { grupoAtual = g; cab = `<tr class="cat"><td colspan="${retorno ? 6 : 5}">${B.esc(ctx.CATEGORIAS[g] || 'Outros')}</td></tr>`; }

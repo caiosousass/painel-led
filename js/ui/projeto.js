@@ -33,7 +33,7 @@ function dadosDaListaMaterial(ctx, lista) {
   const tot = M.totaisLista(lista, linhas, ctx.est.catalogo);
   const grupos = [];
   for (const l of linhas) {
-    const c = cat.get(l.item), g = c ? c.cat : 'outros', nome = ctx.CATEGORIAS[g] || 'Outros';
+    const c = M.itemDaLinha(l, cat), g = c ? c.cat : 'outros', nome = ctx.CATEGORIAS[g] || 'Outros';
     if (!grupos.length || grupos[grupos.length - 1].chave !== g) grupos.push({ chave: g, nome, itens: [] });
     grupos[grupos.length - 1].itens.push({ qtd: l.qtd, nome: c ? c.nome : l.item, obs: l.obs || '' });
   }

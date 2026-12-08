@@ -865,3 +865,27 @@ test('ordem das folhas: a escolhida manda; folha nova entra depois da que vinha 
   // sem projeto.ordem: título, lotes, AC (+ a acrescentada depois dela), Sinal e a lista no fim
   assert.deepEqual(Cab.ordemDasFolhas(M.planoSala(telas, cat, Object.assign({}, cfg, { ordem: undefined })), { capa: true, lista: true }), ['titulo', 'lotes', 'ac', 'x:b', 'sinal', 'lista']);
 });
+
+test('lista no PDF do projeto: observação curta numa linha; comprida em duas linhas menores (e "…" se ainda sobrar)', () => {
+  const cat = catalogoInicial();
+  const ps = M.planoSala([{ id: 'c', nome: 'Central', painel: 'led-v10', modo: 'medida', largura_m: 6, altura_m: 3 }], cat, {});
+  const linhasObs = (o, formato) => {
+    const dados = { telasTxt: '', info: [], grupos: [{ nome: 'Estrutura', itens: [{ qtd: 1, nome: 'Item', obs: o }] }], carimbo: [[['Itens', '1']], [['Ida', '—']], [['Volta', '—']]], ass: ['', '', ''] };
+    const [fl] = Cab.folhasListaMaterial(ps, {}, dados, { formato });
+    const x0 = fl.prims.find(p => p.t === 'text' && p.txt === 'Obs.').x, fim = fl.area.x + fl.area.w / 2;  // a 1ª coluna de itens termina antes do meio
+    const ls = fl.prims.filter(p => p.t === 'text' && p.color === '#4b5563' && !/ por$/.test(p.txt));   // (sem as assinaturas)
+    assert.ok(ls.every(p => p.x >= x0 && p.x + Cab.larguraTexto(p.txt, p.size) <= fim));            // não passa da coluna
+    return ls.map(p => p.txt);
+  };
+  for (const formato of ['a3', 'a4']) {
+    assert.deepEqual(linhasObs('ok', formato), ['ok']);
+    assert.equal(linhasObs('faltam 6,  chegam amanhã', formato).join(' '), 'faltam 6, chegam amanhã');  // inteira
+    const media = 'faltam 10 cases, chegam amanhã de manhã com o caminhão';
+    assert.deepEqual(linhasObs(media, formato).join(' '), media);                                 // 2 linhas, inteira
+    assert.equal(linhasObs(media, formato).length, 2);
+    const longa = media + ' da locadora, junto com os racks, as réguas e as prolongas que faltaram';
+    const ls = linhasObs(longa, formato);
+    assert.equal(ls.length, 2);
+    assert.ok(ls[1].endsWith('…') && longa.startsWith(ls[0] + ' ' + ls[1].slice(0, -1)));
+  }
+});

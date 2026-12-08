@@ -70,7 +70,7 @@ const ctx = {
   quem: () => (D.usuario ? D.usuario.nome : '—'),
   catIdx: () => M.indexar(D.estado.catalogo),
   item: id => D.estado.catalogo.find(c => c.id === id) || null,
-  nomeItem: id => { const c = D.estado.catalogo.find(x => x.id === id); return c ? c.nome : '(item removido)'; },
+  nomeItem: id => { const c = D.estado.catalogo.find(x => x.id === id); return c ? c.nome : M.ehAvulso(id) ? M.nomeAvulso(id) : '(item removido)'; },
   lista: id => D.estado.listas.find(l => l.id === id) || null,
   linhasDa: id => D.estado.linhas.filter(l => l.lista === id),
   estadoEstoque: () => ({ catalogo: D.estado.catalogo, listas: D.estado.listas, linhas: D.estado.linhas, movimentos: D.estado.movimentos, manutencoes: D.estado.manutencoes, manutlog: D.estado.manutlog }),

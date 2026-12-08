@@ -21,7 +21,7 @@ export function render(ctx, [grupo]) {
   const cat = ctx.catIdx();
   const ordemGrupo = [...ctx.ORDEM_CAT, 'outros'];
   const itens = [...tot.values()].sort((a, b) => {
-    const ca = cat.get(a.item) || {}, cb = cat.get(b.item) || {};
+    const ca = M.itemDaLinha(a, cat) || {}, cb = M.itemDaLinha(b, cat) || {};
     return ordemGrupo.indexOf(ca.cat || 'outros') - ordemGrupo.indexOf(cb.cat || 'outros') || (ca.ordem || 0) - (cb.ordem || 0);
   });
   const colunas = vivas.length <= 5;

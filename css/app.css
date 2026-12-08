@@ -253,6 +253,9 @@ input[type=search]{background:var(--campo);border:1px solid var(--line);border-r
 .lin.travada .qtd{border-color:rgba(245,158,11,.6)}
 .lin.manual{border-style:dashed}
 .lin .acoes-lin{display:flex;gap:4px}
+.lin .obs-lin{color:var(--t-amarelo);font-weight:600;white-space:pre-line}
+.lin .obs-btn{color:var(--mut2)}
+.lin .obs-btn.on{color:var(--t-amarelo);border-color:rgba(245,158,11,.55)}
 /* coluna "Separado" na lista */
 .lin.com-sep{grid-template-columns:auto 1fr auto auto auto}
 .lin .sep-btn{width:40px;height:40px;border-radius:10px;border:2px solid var(--line2);background:var(--campo);display:grid;place-items:center;cursor:pointer;color:transparent;padding:0}

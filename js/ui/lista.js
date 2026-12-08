@@ -116,6 +116,7 @@ export function render(ctx, [id]) {
   const prog = M.progressoSeparacao(linhas);
   const pode = editavel(lista) && ctx.pode('listas');
   const pSep = ctx.pode('separacao'), vSep = ctx.ve('separacao'), pRet = ctx.pode('retorno'), vRet = ctx.ve('retorno');
+  const podeObs = podeObsDa(ctx, lista);
   const { freq } = ctx.frequencias(lista);
   const esquec = lista.telas && lista.telas.length ? M.esquecidos(linhas, freq, { limiar: 0.6, catalogo: ctx.est.catalogo }).slice(0, 8) : [];
   const faltas = lista.status === 'retornada' || lista.status === 'cancelada' ? [] : M.faltasDeEstoque(lista, linhas, ctx.estadoEstoque(), { hoje: ctx.hoje() });
@@ -214,7 +215,7 @@ export function render(ctx, [id]) {
   /* ---- itens ---- */
   const grupos = new Map();
   for (const l of ativas) {
-    const c = cat.get(l.item);
+    const c = M.itemDaLinha(l, cat);
     const g = c ? c.cat : 'outros';
     if (!grupos.has(g)) grupos.set(g, []);
     grupos.get(g).push(l);
@@ -225,8 +226,9 @@ export function render(ctx, [id]) {
   const sepOn = verSep && colunaSepLigada(ctx, lista, linhas);
   const sep = sepOn ? { pode: pSep && ['rascunho', 'pronta', 'separando'].includes(s) } : null;
   const itensHtml = [...grupos.entries()].sort((a, b) => ordemGrupo.indexOf(a[0]) - ordemGrupo.indexOf(b[0])).map(([g, ls]) => {
-    ls.sort((a, b) => ((cat.get(a.item) || {}).ordem || 0) - ((cat.get(b.item) || {}).ordem || 0));
-    return `<div class="grupo"><h3>${B.esc(ctx.CATEGORIAS[g] || 'Outros')}</h3>${ls.map(l => linhaHtml(ctx, l, cat, regraIdx, pode, sep)).join('')}</div>`;
+    const ord = l => (M.itemDaLinha(l, cat) || {}).ordem || 0;
+    ls.sort((a, b) => ord(a) - ord(b) || ctx.nomeItem(a.item).localeCompare(ctx.nomeItem(b.item)));
+    return `<div class="grupo"><h3>${B.esc(ctx.CATEGORIAS[g] || 'Outros')}</h3>${ls.map(l => linhaHtml(ctx, l, cat, regraIdx, pode, sep, podeObs)).join('')}</div>`;
   }).join('');
 
   const irmas = lista.grupo ? M.salasDoEvento(ctx.est.listas, lista.grupo) : [];
@@ -271,6 +273,7 @@ export function render(ctx, [id]) {
       ${sep && sep.pode && ativas.some(l => M.statusSeparacao(l) === 'pendente') ? `<button class="btn ok sm sep-todos" style="margin:0 0 10px">${B.ico('check')} Marcar todos como separados (${ativas.filter(l => M.statusSeparacao(l) === 'pendente').length})</button>` : ''}` : ''}
     ${itensHtml || `<p class="muted">${(lista.telas || []).length ? 'Os itens aparecem aqui assim que houver um painel com medida.' : 'Lista sem painel: use <b>Adicionar item à mão</b> abaixo.'}</p>`}
     ${pode ? `<button class="btn add-item" style="margin-top:8px">${B.ico('add')} Adicionar item à mão</button>` : ''}
+    ${podeObs && ativas.length ? `<p class="dica" style="margin:8px 0 0">${B.ico('nota')} em cada item: observação (sai na coluna <b>Obs.</b> da lista impressa e da lista no PDF do projeto).</p>` : ''}
     ${removidas.length ? `<div style="margin-top:12px"><button class="link ver-removidos">${mostrarRemovidos ? 'Esconder' : 'Ver'} itens tirados da lista (${removidas.length})</button>
       ${mostrarRemovidos ? removidas.map(l => `<div class="linha-flex peq" style="margin:6px 0"><span class="cresce mut2"><s>${B.esc(ctx.nomeItem(l.item))}</s> — a regra sugere ${B.num(l.sug)}</span>${pode ? `<button class="btn sm devolver" data-id="${B.esc(l.id)}">Devolver</button>` : ''}</div>`).join('') : ''}</div>` : ''}
   </div>
@@ -291,9 +294,12 @@ function diffHtml(ctx, diff) {
   }).join('')}</div>`;
 }
 
-function linhaHtml(ctx, l, cat, regraIdx, pode, sep) {
+/* observação do item: quem monta a lista ou quem separa, enquanto a lista não saiu (também no rascunho) */
+const podeObsDa = (ctx, lista) => editavel(lista) && (ctx.pode('listas') || ctx.pode('separacao'));
+
+function linhaHtml(ctx, l, cat, regraIdx, pode, sep, podeObs) {
   const { B, M } = ctx;
-  const c = cat.get(l.item);
+  const c = M.itemDaLinha(l, cat);
   const aberto = abertos.has(l.id);
   const sub = [];
   const st = sep ? M.statusSeparacao(l) : null;
@@ -309,21 +315,22 @@ function linhaHtml(ctx, l, cat, regraIdx, pode, sep) {
     const txt = ps.length ? `<b class="pat-txt">${textoPatrimonio(B, l)}</b>${ps.length !== +l.qtd ? ` <span class="amarelo">(${ps.length} de ${B.num(l.qtd)})</span>` : ''}` : '<span class="mut2">sem patrimônio marcado</span>';
     sub.push(txt + (podePat ? ` <button class="link pat-btn" data-id="${B.esc(l.id)}">${ps.length ? 'trocar' : 'escolher'}</button>` : ''));
   }
-  if (l.origem === 'manual') sub.push('adicionado à mão');
+  if (String(l.obs || '').trim()) sub.push(`<span class="obs-lin">Obs.: ${B.esc(l.obs)}</span>`);
+  if (l.origem === 'manual') sub.push(c && c.avulso ? '<span class="tag">fora do catálogo</span>' : 'adicionado à mão');
   if (l.travado && l.origem === 'regra') sub.push(`<span class="tag">${B.ico('lock')} fixo</span> regra: ${B.num(l.sug)}`);
   const temPq = (l.origens && l.origens.length) || l.origem === 'manual';
   if (temPq) sub.push(`<button class="link pq" data-id="${B.esc(l.id)}">${aberto ? 'fechar' : 'por quê?'}</button>`);
   const porque = aberto ? `<div class="porque">${(l.origens || []).map(o => {
     const r = regraIdx.get(o.regra);
     return `<div>• ${B.esc(B.fraseOrigem(o, cat))}${r && r.obs ? `<br><span class="mut2">${B.esc(r.obs)}</span>` : ''}</div>`;
-  }).join('') || '<div>Adicionado à mão — nenhuma regra sugere este item.</div>'}
+  }).join('') || (c && c.avulso ? '<div>Item fora do catálogo, posto à mão — não entra no estoque nem nas regras.</div>' : '<div>Adicionado à mão — nenhuma regra sugere este item.</div>')}
     ${l.travado ? `<div class="amarelo">Você fixou ${B.num(l.qtd)}. Recalcular não mexe nesta quantidade.</div>` : ''}</div>` : '';
   return `<div class="lin ${l.travado ? 'travada' : ''} ${l.origem === 'manual' ? 'manual' : ''} ${sep ? 'com-sep sep-' + st : ''}" data-id="${B.esc(l.id)}">
     ${sep ? `<button class="sep-btn" aria-label="${st === 'ok' ? 'Desmarcar separado' : 'Marcar como separado'}" ${sep.pode ? '' : 'disabled'}>${B.ico('check')}</button>` : ''}
     <div class="nome">${B.esc(c ? c.nome : '(item removido do catálogo)')}<small>${sub.join(' · ')}</small></div>
     ${sep ? `<button class="sep-q num" title="Quantos foram separados" ${sep.pode ? '' : 'disabled'}>${l.sep_qtd != null ? B.num(l.sep_qtd) : '0'}<small>/${B.num(l.qtd)}</small></button>` : ''}
     <input class="qtd num" inputmode="decimal" data-k="q-${B.esc(l.id)}" value="${String(l.qtd).replace('.', ',')}" ${pode ? '' : 'disabled'} aria-label="Quantidade">
-    <div class="acoes-lin">${pode ? `<button class="icon-btn sm rm" title="Tirar da lista">${B.ico('x')}</button>` : ''}</div>
+    <div class="acoes-lin">${podeObs ? `<button class="icon-btn sm obs-btn ${String(l.obs || '').trim() ? 'on' : ''}" title="${c && c.avulso && pode ? 'Nome, categoria e observação' : 'Observação'}" aria-label="Observação">${B.ico('nota')}</button>` : ''}${pode ? `<button class="icon-btn sm rm" title="Tirar da lista">${B.ico('x')}</button>` : ''}</div>
     ${porque}
   </div>`;
 }
@@ -440,7 +447,22 @@ export function ligar(el, ctx, [id]) {
     q.addEventListener('keydown', e => { if (e.key === 'Enter') q.blur(); });
     const rm = row.querySelector('.rm');
     if (rm) rm.onclick = () => tirar(l);
+    const ob = row.querySelector('.obs-btn');
+    if (ob) ob.onclick = () => editarObs(l);
   });
+  async function editarObs(l) {
+    const dica = 'Sai na coluna <b>Obs.</b> da lista impressa e da lista no PDF do projeto. Ex.: "faltam 10, chegam amanhã".';
+    if (M.ehAvulso(l.item) && ctx.pode('listas')) {
+      const r = await formAvulso(ctx, { nome: M.nomeAvulso(l.item), cat: l.cat, obs: l.obs }, { titulo: 'Item fora do catálogo', listaId: lista.id, linhaId: l.id });
+      if (!r) return;
+      await ctx.D.salvar('linhas', Object.assign({}, l, { item: M.idAvulso(r.nome), cat: r.cat, obs: r.obs }), { silencioso: true });
+      return ctx.atualizar();
+    }
+    const t = await B.pedirTexto('Observação', { rotulo: ctx.nomeItem(l.item), valor: l.obs || '', multilinha: true, dica });
+    if (t == null || t === (l.obs || '')) return;
+    await ctx.D.salvar('linhas', Object.assign({}, l, { obs: t }), { silencioso: true });
+    ctx.atualizar();
+  }
   async function tirar(l) {
     const antes = Object.assign({}, l);
     if (l.origem === 'manual') await ctx.D.excluir('linhas', l.id, { silencioso: true });
@@ -513,8 +535,19 @@ export function ligar(el, ctx, [id]) {
   el.querySelectorAll('.add-esq').forEach(b => { b.onclick = () => adicionarManual(ctx, lista, b.dataset.item, qtdTipica(b.dataset.item)); });
   const addItem = el.querySelector('.add-item');
   if (addItem) addItem.onclick = async () => {
-    const item = await B.escolherItem(ctx.est.catalogo, { titulo: 'Adicionar item', categorias: ctx.CATEGORIAS });
+    const item = await B.escolherItem(ctx.est.catalogo, { titulo: 'Adicionar item', categorias: ctx.CATEGORIAS, avulso: true });
     if (!item) return;
+    if (typeof item === 'object') {
+      const r = await formAvulso(ctx, { nome: item.avulso, qtd: 1 }, { titulo: 'Item fora do catálogo', listaId: lista.id, comQtd: true });
+      if (!r) return;
+      await ctx.D.salvar('linhas', {
+        id: ctx.novoId(), lista: lista.id, item: M.idAvulso(r.nome), cat: r.cat, qtd: r.qtd, sug: null, origem: 'manual', travado: false, recusado: false, origens: [], obs: r.obs,
+        sep_qtd: null, sep_marca: null, sep_por: null, sep_em: null, ret_ok: null, ret_avaria: null, ret_por: null, ret_em: null
+      }, { silencioso: true });
+      await ctx.D.registrar('item_avulso', `pôs ${B.num(r.qtd)} × ${r.nome} (fora do catálogo) na lista ${B.nomeLista(lista)}`, lista.id);
+      ctx.atualizar();
+      return B.toast(`${r.nome} entrou na lista.`);
+    }
     const existe = ctx.linhasDa(lista.id).find(x => x.item === item);
     if (existe && !existe.recusado) { B.toast('Esse item já está na lista — mude a quantidade nele.'); const i = el.querySelector(`[data-k="q-${CSS.escape(existe.id)}"]`); if (i) i.focus(); return; }
     const q = await B.pedirNumero(ctx.nomeItem(item), { rotulo: 'Quantidade', valor: existe ? existe.sug || '' : '' });
@@ -552,6 +585,40 @@ export function ligar(el, ctx, [id]) {
   el.querySelectorAll('.ir-projeto').forEach(b => { b.onclick = () => ctx.ir('projeto/' + lista.id); });
   el.querySelector('.menu-lista').onclick = () => menuLista(ctx, lista);
 }
+
+/* Item fora do catálogo: nome, (quantidade), categoria e observação. Nome repetido na mesma lista não pode (o nome é a
+ * chave do item). Devolve { nome, qtd, cat, obs } ou null. */
+function formAvulso(ctx, { nome = '', qtd = 1, cat = 'outros', obs = '' } = {}, { titulo, listaId, linhaId, comQtd } = {}) {
+  const { B, M } = ctx;
+  const cats = Object.entries(ctx.CATEGORIAS).filter(([k]) => k !== 'led').concat([['outros', 'Outros']]);
+  const ler = el => ({ nome: el.querySelector('.av-nome').value.replace(/\s+/g, ' ').trim(), qtd: comQtd ? B.lerNum(el.querySelector('.av-qtd').value) : null, cat: el.querySelector('.av-cat').value, obs: el.querySelector('.av-obs').value.trim() });
+  return B.modal({
+    titulo,
+    corpo: `<label class="campo"><span>Nome do item</span><input type="text" class="av-nome" value="${B.esc(nome)}" placeholder="Ex.: Cabo HDMI 20 m, Extensão 10 m" autofocus></label>
+      <div class="grade g2 m1" style="margin-top:8px">
+        ${comQtd ? `<label class="campo"><span>Quantidade</span><input type="text" inputmode="decimal" class="av-qtd" value="${B.esc(String(qtd).replace('.', ','))}"></label>` : ''}
+        <label class="campo"><span>Categoria</span><select class="av-cat">${cats.map(([k, n]) => `<option value="${B.esc(k)}" ${k === (cat || 'outros') ? 'selected' : ''}>${B.esc(n)}</option>`).join('')}</select></label>
+      </div>
+      <label class="campo" style="margin-top:8px"><span>Observação (opcional)</span><textarea class="av-obs" rows="2">${B.esc(obs || '')}</textarea></label>
+      <p class="dica av-erro" hidden></p>
+      <p class="dica">Vale só para esta lista: sai na separação, na lista impressa e no PDF do projeto, mas não entra no estoque nem nas regras. Se for usar sempre, cadastre no <b>Catálogo</b>.</p>`,
+    botoes: [{ txt: 'Cancelar', valor: null }, {
+      txt: 'Salvar', cls: 'pri',
+      validar: el => {
+        const v = ler(el), err = el.querySelector('.av-erro');
+        const msg = !v.nome ? 'Escreva o nome do item.'
+          : comQtd && !(v.qtd > 0) ? 'Ponha a quantidade.'
+          : ctx.linhasDa(listaId).some(x => x.id !== linhaId && !x.recusado && x.item === M.idAvulso(v.nome)) ? 'Esse item já está na lista — mude a quantidade nele.'
+          : ctx.est.catalogo.some(c => c.ativo !== false && norm(c.nome) === norm(v.nome)) ? 'Esse item já existe no catálogo — escolha ele na lista de itens.' : '';
+        err.hidden = !msg; err.textContent = msg; if (msg) err.classList.add('vermelho');
+        return !msg;
+      },
+      valor: ler
+    }],
+    aoAbrir: el => el.querySelector('.av-nome').addEventListener('keydown', e => { if (e.key === 'Enter') el.querySelector('.modal-pe .pri').click(); })
+  });
+}
+const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 
 async function adicionarManual(ctx, lista, item, qtd, perguntarRegra) {
   const { B, M } = ctx;

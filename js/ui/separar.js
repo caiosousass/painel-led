@@ -25,7 +25,7 @@ export function render(ctx, [id]) {
   const aMarcar = visiveis.filter(l => M.statusSeparacao(l) === 'pendente').length;
   let grupo = null;
   const rows = visiveis.map(l => {
-    const c = cat.get(l.item);
+    const c = M.itemDaLinha(l, cat);
     const s = M.statusSeparacao(l);
     let cab = '';
     const g = c ? c.cat : 'outros';

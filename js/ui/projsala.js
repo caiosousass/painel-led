@@ -898,7 +898,7 @@ export function render(ctx, [id]) {
   // o que o projeto põe na lista (e o resto da lista desta sala)
   const cat = ctx.catIdx();
   const ativas = ctx.linhasDa(id).filter(M.linhaAtiva)
-    .sort((a, b) => ctx.ORDEM_CAT.indexOf((cat.get(a.item) || {}).cat) - ctx.ORDEM_CAT.indexOf((cat.get(b.item) || {}).cat) || ((cat.get(a.item) || {}).ordem || 0) - ((cat.get(b.item) || {}).ordem || 0));
+    .sort((a, b) => { const ca = M.itemDaLinha(a, cat) || {}, cb = M.itemDaLinha(b, cat) || {}; return ctx.ORDEM_CAT.indexOf(ca.cat) - ctx.ORDEM_CAT.indexOf(cb.cat) || (ca.ordem || 0) - (cb.ordem || 0); });
   const doProjeto = new Set(['pc-10m', 'rj-20m', 'regua-pc', 'rack-9', 'rack-12', 'rack-5', 'camlock-150', 'send-660', 'taurus-tb1', 'taurus-tb60', 'cvt10', 'cvt4k-s', 'usb-ab', 'prol-media', 'prol-longa', 'mf-192', 'mf-144', 'mf-096', 'peso']);
   const ctrls = Object.entries(ps.controladoras).map(([c, q]) => q + ' × ' + NOME_CTRL[c]).join(' + ');
   const racksTxt = ps.racks.length ? pl1(ps.racks.length, 'rack', 'racks') + ' de ' + [...new Set(ps.racks.map(r => M.RACKS[r.tipo]))].join('/') + ' saídas' : 'sem rack';
