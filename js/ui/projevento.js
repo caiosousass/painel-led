@@ -3,7 +3,7 @@
  * sala; cada folha abre na sala dela para editar, ou sai do projeto (Excluir). "+ Folha" de cada sala abre a sala
  * já com a janela de acrescentar. */
 import { folhasDoEvento, folhasDaLista, svgDaFolha, NOME_FOLHA } from './projeto.js';
-import { abrirNaFolha, tirarFolha } from './projsala.js';
+import { abrirNaFolha, tirarFolha, ordenarFolhas } from './projsala.js';
 import { editavel } from './lista.js';
 import { pdfDoEvento } from './evento.js';
 
@@ -28,12 +28,12 @@ export function render(ctx, [grupo]) {
   // por sala (as técnicas) e, no fim, as listas — como no PDF
   const blocos = [];
   vivas.forEach(l => {
-    const fs = ev.folhas.map((o, k) => [o, k]).filter(([o]) => o.lista === l && o.folha.tipo !== 'lista');
+    const fs = ev.folhas.map((o, k) => [o, k]).filter(([o]) => o.lista === l && !o.fim);
     blocos.push(`<div class="card"><h2><span class="sala-tag">SALA</span>${B.esc(l.sala || 'Sem sala')} <span class="conta">${fs.length}</span>
-      <span class="dir">${pode(l) ? `<button class="btn sm pe-nova" data-id="${B.esc(l.id)}" title="Acrescentar uma folha nesta sala (em branco, com imagem ou cópia) — ou pôr de volta uma excluída">+ Folha</button>` : ''}<button class="btn sm" data-ir="projeto/${B.esc(l.id)}">Abrir o projeto da sala</button></span></h2>
+      <span class="dir">${pode(l) && fs.length > 1 ? `<button class="btn sm pe-ordem" data-id="${B.esc(l.id)}" title="Mudar a ordem das folhas desta sala">⇅ Ordem</button>` : ''}${pode(l) ? `<button class="btn sm pe-nova" data-id="${B.esc(l.id)}" title="Acrescentar uma folha nesta sala (em branco, com imagem ou cópia) — ou pôr de volta uma excluída">+ Folha</button>` : ''}<button class="btn sm" data-ir="projeto/${B.esc(l.id)}">Abrir o projeto da sala</button></span></h2>
       ${fs.length ? `<div class="pe-grade pe-${tam}">${fs.map(([o, k]) => cartao(o, k)).join('')}</div>` : '<p class="muted">Sem folhas de desenho: ponha um painel com modelo e medida (L × A).</p>'}</div>`);
   });
-  const listas = ev.folhas.map((o, k) => [o, k]).filter(([o]) => o.folha.tipo === 'lista');
+  const listas = ev.folhas.map((o, k) => [o, k]).filter(([o]) => o.fim);
   if (listas.length) blocos.push(`<div class="card"><h2>Listas de material <span class="conta">${listas.length}</span><span class="dir peq mut2">no fim do PDF</span></h2>
     <div class="pe-grade pe-${tam}">${listas.map(([o, k]) => cartao(o, k)).join('')}</div></div>`);
   const canceladas = salas.length - vivas.length;
@@ -72,6 +72,12 @@ export function ligar(el, ctx, [grupo]) {
         await ctx.D.salvar('listas', lista, { silencioso: true });
         ctx.atualizar();
       }, { desfaz: false });
+    };
+  });
+  el.querySelectorAll('.pe-ordem').forEach(b => {
+    b.onclick = () => {
+      const l = ctx.lista(b.dataset.id);
+      if (l) ordenarFolhas(ctx, l, async pj => { l.projeto = pj; await ctx.D.salvar('listas', l, { silencioso: true }); ctx.atualizar(); });
     };
   });
   el.querySelectorAll('.pe-nova').forEach(b => {

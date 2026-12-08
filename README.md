@@ -174,7 +174,8 @@ sala), depois as folhas técnicas dela; a numeração é corrida e as listas de 
 de todas as salas numa tela só, na ordem do PDF e com a numeração dele — sem trocar de sala. Folhas pequenas (3 por
 linha), médias (2) ou grandes (1). Cada folha tem **Editar** (abre a sala já nessa folha; tocar na folha faz o mesmo)
 e **Excluir** (a mesma regra do *Excluir folha* da sala); cada sala tem **+ Folha** (abre a sala com a janela de
-acrescentar).
+acrescentar) e **⇅ Ordem** (a ordem das folhas dela). A lista de material de uma sala só vai para o bloco *Listas de
+material* no fim do PDF quando é a última folha da sala; posta no meio, ela fica no lugar dela, dentro da sala.
 
 **Nome dos arquivos** (o padrão da equipe, sempre o nome do evento — nunca o da sala, porque o PDF já traz as
 salas dentro): `Projeto Painel de LED - <OS> - <evento> - <local>` no projeto, `Lista Painel de LED - …` na lista
@@ -258,15 +259,32 @@ projeto, local, tipo de projeto, engenheiro(a) responsável, data, escala, OS, c
   mesma moldura e carimbo — letra de impressão (nunca menor que 9,5 pt, também no A4), duas colunas por folha,
   categorias como no romaneio, quadradinhos *Separado* / *Retorno*, e as assinaturas na última folha. Lista grande
   quebra em quantas folhas precisar. No PDF do evento, as salas vêm em sequência (título + folhas técnicas) e **todas
-  as listas no fim**, com a numeração corrida. Tira em *Energia e processamento → Lista no fim do PDF: Sem*.
+  as listas no fim**, com a numeração corrida (a não ser a que você pôs no meio da sala em ⇅ Ordem). Tira em *Energia e processamento → Lista de material no PDF: Sem*.
+- **Folha de lotes** (pedido do Caio, 08/12/2026): logo depois do título, mostra **onde, quantos e quais são os lotes**
+  da sala. Lote é cada modelo de placa (NT Flexível, NT Reto, NT Quina…), e o mesmo modelo em duas telas conta como um
+  lote só. A folha traz:
+  - o desenho do editor, com cada placa na cor do lote dela e o nome curto no trecho;
+  - as cotas *45 m — 15.120 px* e *4 m — 1.344 px* e a corrente dos trechos embaixo (2 m · 3,5 m · …);
+  - uma tabela com Placas, Cases, m² e *Onde* ("0–2 m (col. 1–4) e 43–45 m (col. 87–90)"; "a tela inteira").
+  O carimbo mostra placas e cases por lote. A escala é **a mesma da folha de AC**: segue o zoom dela; sem a de AC,
+  usa a de Sinal. Os painéis e a tabela podem ser arrastados.
+  Quando entra:
+  - sozinha, quando a sala tem 2 ou mais lotes;
+  - nas salas com um lote só, por **+ Folha → Lotes**;
+  - em *Energia e processamento → Folha de lotes* (Automático / Com / Sem).
+- **Ordem das folhas** (botão **⇅ Ordem** nas *Folhas do PDF* e em cada sala do *Projeto inteiro*): ↑ e ↓ em todas
+  as folhas da sala (título, lotes, AC, Sinal, as acrescentadas e a lista, que anda inteira mesmo com várias páginas).
+  A numeração do carimbo segue a ordem, e *Ordem padrão* volta ao normal. Uma folha nova entra logo depois da folha
+  de onde foi criada, sem bagunçar a ordem escolhida.
 - **Folhas do projeto: excluir e acrescentar** (nas *Folhas do PDF*):
-  - **Excluir folha** (botão na barra da folha): Título, AC, Sinal ou Lista saem do PDF; a numeração se refaz.
+  - **Excluir folha** (botão na barra da folha): Título, Lotes, AC, Sinal ou Lista saem do PDF; a numeração se refaz.
     Para voltar: **+ Folha → Pôr de volta**. O projeto fica sempre com pelo menos uma folha de desenho.
   - **+ Folha** (ao lado das abas): a folha nova entra **depois da que está aberta**, com a moldura e o carimbo da sala:
     - **Com imagem**: implantação, render ou foto do palco (JPG ou PNG; a imagem é guardada com a sala, reduzida a
       2000 px). Ocupa a área do desenho sem deformar; *Trocar imagem* na barra;
     - **Em branco**: para observações e instruções de montagem (+ Texto, com seta);
-    - **Cópia desta folha** (AC ou Sinal): outra vista da mesma sala — zoom, lugares, título e textos só dela.
+    - **Cópia desta folha** (AC ou Sinal): outra vista da mesma sala — zoom, lugares, título e textos só dela;
+    - **Lotes**: a folha de lotes, nas salas em que ela não entra sozinha.
   - Título e textos de cada folha acrescentada são editáveis como nas outras; excluir uma acrescentada: Ctrl+Z desfaz.
 - **Prancha editável** (na prévia das *Folhas do PDF*; tudo vem no padrão e o que você muda fica gravado na sala
   e vale no PDF):
@@ -446,4 +464,4 @@ banco de verdade — exclusão vira marcação, para todos os aparelhos ficarem 
 | `js/ui/*.js` | as telas |
 | `js/permissoes.js` | quem pode o quê (módulos, níveis, modelos prontos) — o banco usa a mesma tabela |
 | `supabase-led.sql` | banco, permissões por pessoa (RLS), tempo real e o administrador |
-| `test/` | `node --test` dentro de `led/` — 112 testes (perdas, cabeamento, portas à mão, energia, processamento e projeto técnico, critérios de aceite, Honda 6 × 3,5 m, Syngenta, Borges e Costa, sincronização offline) |
+| `test/` | `node --test` dentro de `led/` — 114 testes (perdas, cabeamento, portas à mão, energia, processamento e projeto técnico, critérios de aceite, Honda 6 × 3,5 m, Syngenta, Borges e Costa, sincronização offline) |

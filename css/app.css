@@ -582,6 +582,12 @@ body.cheio-mt .mt-quadro{max-height:calc(100vh - 150px)}
 .cat-lin.saiu{display:flex;gap:10px;opacity:.8;padding:4px 2px}
 .cat-lin.saiu select{width:auto;display:inline-block;margin-left:4px;min-height:36px;padding:6px 10px}
 
+/* Projeto → Ordem das folhas */
+.fo-lin{display:grid;grid-template-columns:auto auto auto 1fr;gap:6px;align-items:center;margin:0 0 6px;padding:4px 6px;border:1px solid var(--line);border-radius:10px;background:var(--card2)}
+.fo-lin .icon-btn:disabled{opacity:.3;cursor:default}
+.fo-lin .fo-num{min-width:22px;text-align:center;font-weight:700;color:var(--acc)}
+.fo-lin .cresce{min-width:0;overflow-wrap:anywhere}
+
 /* Catálogo: última atualização e histórico do item; patrimônio */
 .lin .nome small .atualiz{display:block;font-size:11px;opacity:.75}
 .hist-item{background:var(--campo);border:1px solid var(--line);border-radius:11px;padding:8px 12px;margin:0 0 12px}

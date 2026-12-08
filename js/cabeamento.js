@@ -700,7 +700,7 @@ export function planoSala(telas, sala) {
     // reserva na mesma CVT: cada CVT leva os 2 cabos de cada porta (o "até 8 cabos" conta os dois)
     const cabosCvt = portas * (cfg.backup && cfg.bkp_mesma ? 2 : 1);
     if (comH && !CONTROLADORAS[cfg.controladora] && cfg.controladora !== 'nenhuma') cfg.controladora = cabosCvt <= 8 ? 'cvt10' : 'cvt4k-s';
-    out.push({ tela: t.tela || t, nome: t.nome || '', painel: p, modelos, cfg, pl, g, portas, cabos_dados: portas * (cfg.backup ? 2 : 1), circuitos, reguas, ctrl: controladorasDaTela(cfg, portas, g.pixels) });
+    out.push({ tela: t.tela || t, nome: t.nome || '', painel: p, modelos, cat: t.cat || null, cfg, pl, g, portas, cabos_dados: portas * (cfg.backup ? 2 : 1), circuitos, reguas, ctrl: controladorasDaTela(cfg, portas, g.pixels) });
   }
   // ---- energia da sala: réguas (uma régua pode pegar circuitos de mais de uma tela) e racks ----
   // sc.energia (do editor) = { reguas: [{ id, circuitos: ['<tela>:<n>', …], rack: '<id do rack>' }], racks: [{ id, tipo }] }
@@ -1514,15 +1514,14 @@ export function folhaTitulo(ps, meta, { formato, razaoLogo } = {}) {
   return { tipo: 'titulo', prims: P, formato: F, escala: 0, area: { x: MG, y: MG, w: W - 2 * MG, h: H - 2 * MG }, alvos };
 }
 
-/* desenha a sala na área; k = tamanho dos aparelhos e letras (o U da prancha). Devolve a escala (mm por m). */
-function salaTecnica(P, ps, area, modo, k, alvos = []) {
+/* A escala do desenho da sala na folha (mm por m) e as medidas que ela usa — a MESMA conta nas folhas de AC, de
+ * Sinal e na de lotes (pedido do Caio, 08/12/2026: "deixa na mesma escala da parte de AC e sinal").
+ * k = o U da prancha; modo = 'ac' | 'sinal' | 'ambos' (o zoom é o da folha desse modo). */
+function escalaDaSala(ps, area, modo, k) {
   const its = ps.telas.map((it, ti) => ({ it, ti })).filter(o => o.it.pl);
-  if (!its.length) return 0;
-  // folha única ("AC e Sinal", sala pequena): os dois desenhos embaixo do painel — o rack na metade da
-  // esquerda e a controladora → processadora na da direita
-  const comAC = modo !== 'sinal', comSinal = modo !== 'ac', juntas = modo === 'ambos';
+  if (!its.length) return null;
   // processadora alta (H9, H15) ganha mais espaço embaixo das telas (a H15 é da largura do CVT: precisa de mais)
-  const mProc = comSinal ? modeloProcessadora(ps.cfg.processadora) : null, aP = mProc ? PROCESSADORAS[mProc].alt : 0;
+  const mProc = modo !== 'ac' ? modeloProcessadora(ps.cfg.processadora) : null, aP = mProc ? PROCESSADORAS[mProc].alt : 0;
   const alta = aP > 1 ? 26 * k : aP > 0.6 ? 12 * k : 0;
   const hBaixo = Math.min(area.h * (aP > 1 ? 0.6 : alta ? 0.54 : 0.46), 58 * k + alta);
   const pos = posicoesDaSala(ps);
@@ -1534,6 +1533,17 @@ function salaTecnica(P, ps, area, modo, k, alvos = []) {
   // o tamanho do desenho na folha (projeto.layout[folha].zoom; 1 = o que cabe) — a escala do carimbo acompanha
   const zoom = Math.min(3, Math.max(0.3, +(((ps.cfg.layout || {})[modo]) || {}).zoom || 1));
   const s = Math.min(area.w / totW, (area.h - hBaixo - hNome) / maxH) * zoom;
+  return { its, pos, x0m, totW, maxH, hNome, hBaixo, s };
+}
+
+/* desenha a sala na área; k = tamanho dos aparelhos e letras (o U da prancha). Devolve a escala (mm por m). */
+function salaTecnica(P, ps, area, modo, k, alvos = []) {
+  const E = escalaDaSala(ps, area, modo, k);
+  if (!E) return 0;
+  const { its, pos, x0m, totW, maxH, hNome, hBaixo, s } = E;
+  // folha única ("AC e Sinal", sala pequena): os dois desenhos embaixo do painel — o rack na metade da
+  // esquerda e a controladora → processadora na da direita
+  const comAC = modo !== 'sinal', comSinal = modo !== 'ac', juntas = modo === 'ambos';
   const yTop = area.y + Math.max(0, (area.h - (hNome + maxH * s + hBaixo)) / 2);
   let yBase = yTop + hNome + maxH * s;
   const xIni = area.x + (area.w - totW * s) / 2;
@@ -1960,7 +1970,11 @@ function carimboDaSala(P, Q, ps, meta, modo, esc, alvos, { numero, total, razaoL
   const racksTxt = ps.racks.length ? ps.racks.length + ' × ' + (RACKS[ps.racks[0].tipo] || 9) + ' saídas' : '—';
   // com 2+ painéis: o total lado a lado (cada painel leva a dele em cima do desenho)
   const sinal = [[its.length > 1 ? 'Resolução total' : 'Resolução', `${fmtNum(pxW)} × ${fmtNum(pxH)} px`], ['Pixel pitch', pitches.length ? pitches.join(' / ') + ' mm' : pitch ? fmtNum(pitch, 2) + ' mm' : '—'], ['Portas', fmtNum(ps.portas)], ['Dimensão', dimensao], ['Escala', escala]];
-  const grupos = modo === 'ac'
+  const lotes = modo === 'lotes' ? lotesDaSala(ps) : [];
+  const grupos = modo === 'lotes'
+    ? [fisico, [['Lotes', fmtNum(lotes.length)], sinal[0], sinal[1], ['Dimensão', dimensao], ['Escala', escala]],
+      [['Modelo', modelos.join(' + ') || '—'], ['Placas por lote', lotes.map(l => fmtNum(l.placas)).join(' + ') || '—'], ['Cases por lote', lotes.map(l => fmtNum(l.cases)).join(' + ') || '—']]]
+    : modo === 'ac'
     ? [fisico, [['Circuitos', fmtNum(ps.circuitos)], ['Réguas', fmtNum(ps.reguas)], ['Racks', racksTxt], ['Dimensão', dimensao], ['Escala', escala]],
       [['Modelo', modelos.join(' + ') || '—'], ['Limite por cabo', cada(c => c.kw_circuito, fmtKw) + ' kW'], ['Limite por régua', cada(c => c.kw_regua, fmtKw) + ' kW'], ['Réguas por rack', ps.racks.length ? ps.racks.map(k => k.reguas.length).join(' + ') : '—'], ['Processadora', ps.cfg.processadora || '—']]]
     : modo === 'sinal'
@@ -1975,6 +1989,260 @@ function carimboDaSala(P, Q, ps, meta, modo, esc, alvos, { numero, total, razaoL
     dir: [campo('Data de montagem', 'montagem', dataCurta(meta.montagem)), campo('Data de emissão', 'emissao', dataCurta(meta.emissao)), campo('Cliente', 'cliente', meta.cliente), campo('Agência', 'agencia', meta.agencia)],
     com: campo('Nº O.S', 'os', meta.os), numero, total, razaoLogo
   });
+}
+
+/* ---------------- a folha de lotes ----------------
+ * Pedido do Caio (08/12/2026): "uma página no projeto pra mostrar onde, quantos e quais são os lotes" — o desenho
+ * do editor (cada placa na cor do modelo dela, cotas da largura e da altura), no layout do projeto, logo depois do
+ * título e na mesma escala das folhas de AC e Sinal. Lote = cada modelo de placa da sala (NT Flexível, NT Reto,
+ * NT Quina…: os misturados na mesma tela ou os de telas diferentes); o mesmo modelo em duas telas é um lote só. */
+export const CORES_LOTE = ['#93c5fd', '#fde047', '#86efac', '#f0abfc', '#fdba74', '#67e8f9', '#fca5a5', '#c4b5fd', '#d9f99d', '#cbd5e1'];
+
+/* as colunas da tela onde o modelo (letra; sem mistura, 'a') aparece, em faixas seguidas:
+ * [{ c0, c1, x0, x1, cheia }] — x em m da esquerda da tela; cheia = as colunas são inteiras desse modelo */
+export function faixasDoModelo(pl, l) {
+  const C = pl.colunas, cw = pl.largura_m / C, out = [];
+  for (let c = 0; c < C; c++) {
+    const bs = pl.mistura ? pl.mistura.colunas[c] : null;
+    const tem = bs ? bs.some(b => b.m === l) : l === 'a', cheia = bs ? bs.every(b => b.m === l) : l === 'a';
+    if (!tem) continue;
+    const u = out[out.length - 1];
+    if (u && u.c1 === c - 1) { u.c1 = c; u.cheia = u.cheia && cheia; } else out.push({ c0: c, c1: c, cheia });
+  }
+  for (const f of out) { f.x0 = +(f.c0 * cw).toFixed(3); f.x1 = +((f.c1 + 1) * cw).toFixed(3); }
+  return out;
+}
+
+// a chave do lote de uma placa: o item do catálogo (o mesmo modelo em telas diferentes é o mesmo lote)
+const dadosDoModelo = (it, l) => (it.pl && it.pl.mistura ? it.pl.mistura.modelos[l] : it.painel) || {};
+const chaveDoLote = (it, l) => { const c = it.cat && it.cat[l]; return (c && c.id) || dadosDoModelo(it, l).modelo || 'painel'; };
+
+/* Os lotes da sala, na ordem em que aparecem (telas da esquerda para a direita; na tela, a, b, c, d):
+ * [{ chave, nome, cor, placas, cases, m2, onde: [{ ti, nome, letra, faixas }] }] */
+export function lotesDaSala(ps) {
+  const lotes = [], porChave = new Map();
+  ps.telas.forEach((it, ti) => {
+    const pl = it.pl;
+    if (!pl) return;
+    const mx = pl.mistura;
+    for (const l of mx ? Object.keys(mx.modelos) : ['a']) {
+      const n = mx ? mx.n[l] || 0 : pl.gabinetes;
+      if (!n) continue;
+      const d = dadosDoModelo(it, l), cat = it.cat && it.cat[l], chave = chaveDoLote(it, l);
+      let lote = porChave.get(chave);
+      if (!lote) {
+        lote = { chave, nome: (cat && cat.nome) || d.modelo || 'Painel', cor: CORES_LOTE[lotes.length % CORES_LOTE.length], placas: 0, cases: 0, m2: 0, onde: [] };
+        porChave.set(chave, lote);
+        lotes.push(lote);
+      }
+      lote.placas += n;
+      lote.cases += num(d.por_case) ? Math.ceil(n / num(d.por_case)) : 0;
+      lote.m2 = +(lote.m2 + n * (num(d.larg_m) || 0.5) * (num(d.alt_m) || 0.5)).toFixed(3);
+      lote.onde.push({ ti, nome: it.nome || '', letra: l, faixas: faixasDoModelo(pl, l) });
+    }
+  });
+  return lotes;
+}
+
+// "a, b e c"
+const juntarE = xs => (xs.length > 1 ? xs.slice(0, -1).join(', ') + ' e ' + xs[xs.length - 1] : xs[0] || '');
+/* Onde vai o lote, em texto: "0–2 m (col. 1–4) e 43–45 m (col. 87–90)"; "a tela inteira"; com 2+ painéis na sala,
+ * o nome do painel na frente ("Central: …; Lateral esq.: a tela inteira") */
+export function ondeDoLote(lote, ps) {
+  const multi = ps.telas.filter(it => it.pl).length > 1;
+  return lote.onde.map(o => {
+    const pl = ps.telas[o.ti].pl, fs = o.faixas, f0 = fs[0];
+    const inteira = fs.length === 1 && f0.c0 === 0 && f0.c1 === pl.colunas - 1 && f0.cheia;
+    let txt = inteira ? 'a tela inteira'
+      : juntarE(fs.slice(0, 4).map(f => `${n2t(f.x0)}–${n2t(f.x1)} m (col. ${f.c0 + 1}${f.c1 > f.c0 ? '–' + (f.c1 + 1) : ''})`))
+        + (fs.length > 4 ? ` e mais ${fs.length - 4} faixa${fs.length - 4 === 1 ? '' : 's'}` : '');
+    if (!inteira && fs.some(f => !f.cheia)) txt += ', parte da altura';
+    return multi ? (o.nome || 'Painel') + ': ' + txt : txt;
+  }).join('; ');
+}
+
+/* a sala tem folha de lotes? projeto.lotes: '1' = sempre, '0' = nunca; sem nada, só com 2+ lotes (modelos) */
+export function temFolhaDeLotes(ps) {
+  const v = ps.cfg && ps.cfg.lotes;
+  return v === '1' || (v !== '0' && lotesDaSala(ps).length > 1);
+}
+
+// colunas seguidas com as mesmas placas (os trechos da tela, para a cota de "onde" embaixo dela)
+function trechosDaTela(pl) {
+  const out = [];
+  for (let c = 0; c < pl.colunas; c++) {
+    const t = pl.mistura ? textoDaColuna(pl.mistura.colunas[c]) : 'a';
+    const u = out[out.length - 1];
+    if (u && u.txt === t) u.c1 = c; else out.push({ c0: c, c1: c, txt: t });
+  }
+  return out;
+}
+// nomes sem o começo que todos têm iguais ("P2.9mm Absen NT Flexível / Reto" → "Flexível / Reto")
+function nomesCurtos(nomes) {
+  if (nomes.length < 2) return nomes.slice();
+  const pal = nomes.map(n => String(n).split(' '));
+  let k = 0;
+  while (pal.every(p => p.length > k + 1 && p[k] === pal[0][k])) k++;
+  return pal.map(p => p.slice(k).join(' '));
+}
+// o texto que cabe na largura (encolhe até 60%; depois corta com "…"); null se nem assim
+function caberTexto(txt, maxW, pt, bold, { cortar = true } = {}) {
+  const w = larguraTexto(txt, pt, bold);
+  if (w <= maxW) return { txt, size: pt };
+  const sz = Math.max(pt * 0.6, pt * maxW / w);
+  if (larguraTexto(txt, sz, bold) <= maxW) return { txt, size: sz };
+  if (!cortar) return null;
+  const c = corta(txt, maxW - larguraTexto('…', sz, bold), sz, bold).replace(/\s+$/, '');
+  return c.length > 1 ? { txt: c + '…', size: sz } : null;
+}
+
+/* cota: linha com os risquinhos nas pontas e o texto (horizontal: em cima da linha; vertical: à esquerda, de baixo
+ * para cima). textos = [o completo ("4 m — 1.344 px"), o curto ("4 m")]: vai o que couber */
+function cota(P, x1, y1, x2, y2, textos, k) {
+  const cor = '#475569', sw = 0.2 * k, t = 1.2 * k, size = 6.2 * k, hor = Math.abs(y2 - y1) < 1e-9;
+  P.push({ t: 'line', x1, y1, x2, y2, stroke: cor, sw });
+  if (hor) [x1, x2].forEach(x => P.push({ t: 'line', x1: x, y1: y1 - t, x2: x, y2: y1 + t, stroke: cor, sw }));
+  else [y1, y2].forEach(y => P.push({ t: 'line', x1: x1 - t, y1: y, x2: x1 + t, y2: y, stroke: cor, sw }));
+  const maxW = hor ? Math.max(Math.abs(x2 - x1), 30 * k) : Math.abs(y2 - y1);
+  let c = null;
+  for (const tx of textos) if (tx && !c) c = caberTexto(tx, maxW, size, false, { cortar: false });
+  if (!c) return;
+  if (hor) P.push({ t: 'text', x: (x1 + x2) / 2, y: y1 - 1.1 * k, txt: c.txt, size: c.size, color: '#334155', align: 'center' });
+  // girado 90° (lê de baixo para cima): o texto começa embaixo, centrado na cota
+  else P.push({ t: 'text', x: x1 - 1.1 * k, y: (y1 + y2) / 2 + larguraTexto(c.txt, c.size, false) / 2, txt: c.txt, size: c.size, color: '#334155', ang: 90 });
+}
+
+/* desenha os painéis com as placas na cor do lote, as cotas e a tabela dos lotes; devolve nada (a escala é a E.s) */
+function desenhaLotes(P, ps, area, E, lotes, k, alvos) {
+  const { its, pos, x0m, totW, maxH, s } = E;
+  const corDe = new Map(lotes.map(l => [l.chave, l.cor]));
+  const curtos = new Map(nomesCurtos(lotes.map(l => l.nome)).map((n, i) => [lotes[i].chave, n]));
+  const multi = its.length > 1;
+  const trechos = new Map(its.map(o => [o.ti, trechosDaTela(o.it.pl)]));
+  // de cima para baixo: o nome de cada painel (2+), a cota da largura, os painéis, a cota de onde muda o lote e a tabela
+  const hNomeL = multi ? 5 * k : 0, hTopo = 7 * k, hFaixas = [...trechos.values()].some(t => t.length > 1) ? 8 * k : 0, gap = 6 * k;
+  const nLin = lotes.length + 2;   // cabeçalho, os lotes e o total
+  const fixo = hNomeL + hTopo + maxH * s + hFaixas + gap;
+  let rh = 5.4 * k;
+  if (fixo + nLin * rh > area.h) rh = Math.max(3.8 * k, (area.h - fixo) / nLin);
+  const yTop = area.y + Math.max(0, (area.h - fixo - nLin * rh) / 2);
+  const yBase = yTop + hNomeL + hTopo + maxH * s;
+  const xIni = area.x + (area.w - totW * s) / 2;
+  const lay = (ps.cfg.layout && ps.cfg.layout.lotes) || {};
+  const geo = its.map(({ it, ti }) => {
+    const w = it.pl.largura_m * s, h = it.pl.altura_m * s, g = { it, ti, pl: it.pl, x0: xIni + (pos.get(it) - x0m) * s, y0: yBase - h, w, h };
+    const p = lay['tela:' + (it.tela && it.tela.id)];
+    if (p && Number.isFinite(+p.fx) && Number.isFinite(+p.fy)) {   // arrastado na folha (só nesta)
+      const xc = Math.min(area.x + area.w - w / 2, Math.max(area.x + w / 2, area.x + +p.fx * area.w));
+      g.x0 = xc - w / 2;
+      g.y0 = Math.min(area.y + area.h - h, Math.max(area.y + hNomeL + hTopo, area.y + +p.fy * area.h));
+    }
+    return g;
+  });
+  for (const g of geo) {
+    const { pl, it } = g, idT = it.tela && it.tela.id, cw = g.w / pl.colunas, ch = g.h / pl.linhas, m = Math.min(cw, ch);
+    alvos.push({ tipo: 'tela', chave: 'tela:' + idT, nome: it.nome || 'Painel', x: g.x0, y: g.y0, w: g.w, h: g.h });
+    // as placas, cada uma na cor do lote dela (a grande inteira)
+    const sw = Math.max(0.05, m * 0.018);
+    for (let c = 0; c < pl.colunas; c++) {
+      const placas = (pl.mistura && pl.mistura.colunas[c]) || Array.from({ length: pl.linhas }, (_, r) => ({ r0: r, k: 1, m: 'a' }));
+      for (const b of placas) P.push({ t: 'rect', x: g.x0 + c * cw, y: g.y0 + b.r0 * ch, w: cw, h: b.k * ch, fill: corDe.get(chaveDoLote(it, b.m || 'a')) || '#d1d5db', stroke: '#ffffff', sw });
+    }
+    P.push({ t: 'rect', x: g.x0, y: g.y0, w: g.w, h: g.h, stroke: '#64748b', sw: 0.2 });
+    // o nome do lote no meio de cada trecho de um modelo só (se couber)
+    const tr = trechos.get(g.ti);
+    for (const q of tr) {
+      if (!/^(.)\1*$/.test(q.txt)) continue;
+      const nm = curtos.get(chaveDoLote(it, q.txt[0])), wq = (q.c1 - q.c0 + 1) * cw;
+      const c = nm && g.h >= 4.5 * k && caberTexto(nm, wq - 1.2 * k, Math.min(8 * k, g.h * 0.35 / MM_PT), true, { cortar: false });
+      if (c) P.push({ t: 'text', x: g.x0 + (q.c0 + q.c1 + 1) / 2 * cw, y: g.y0 + g.h / 2 + c.size * MM_PT * 0.35, txt: c.txt, size: c.size, bold: true, align: 'center', color: '#1f2937' });
+    }
+    // cotas: a largura em cima, a altura do lado (só se não bater no painel vizinho) e, embaixo, onde muda o lote
+    const pxL = pl.colunas * pl.px_l, pxA = pl.linhas * pl.px_a;
+    cota(P, g.x0, g.y0 - 3 * k, g.x0 + g.w, g.y0 - 3 * k, [pxL ? `${n2t(pl.largura_m)} m — ${fmtNum(pxL)} px` : '', `${n2t(pl.largura_m)} m`], k);
+    const vizEsq = Math.max(-Infinity, ...geo.filter(o => o !== g && o.x0 + o.w <= g.x0 + 1e-6 && o.y0 < g.y0 + g.h && o.y0 + o.h > g.y0).map(o => o.x0 + o.w));
+    if (g.x0 - vizEsq >= 6.5 * k) cota(P, g.x0 - 2.6 * k, g.y0 + g.h, g.x0 - 2.6 * k, g.y0, [pxA ? `${n2t(pl.altura_m)} m — ${fmtNum(pxA)} px` : '', `${n2t(pl.altura_m)} m`], k);
+    if (tr.length > 1) {
+      const yF = g.y0 + g.h + 3 * k, cor = '#475569';
+      P.push({ t: 'line', x1: g.x0, y1: yF, x2: g.x0 + g.w, y2: yF, stroke: cor, sw: 0.2 * k });
+      for (const x of [g.x0, ...tr.map(q => g.x0 + (q.c1 + 1) * cw)]) P.push({ t: 'line', x1: x, y1: yF - 1.2 * k, x2: x, y2: yF + 1.2 * k, stroke: cor, sw: 0.2 * k });
+      for (const q of tr) {
+        const wq = (q.c1 - q.c0 + 1) * cw, c = caberTexto(n2t((q.c1 - q.c0 + 1) * pl.largura_m / pl.colunas) + ' m', wq - 0.8 * k, 6 * k, false, { cortar: false });
+        if (c) P.push({ t: 'text', x: g.x0 + (q.c0 + q.c1 + 1) / 2 * cw, y: yF + 1.4 * k + c.size * MM_PT * 0.8, txt: c.txt, size: c.size, color: '#334155', align: 'center' });
+      }
+    }
+    if (multi) {
+      const pad = it.nome || 'Painel', t0 = textoDe(ps, 'tela:' + idT, pad), c = caberTexto(t0, Math.max(g.w * 1.2, 24 * k), 6.5 * k, true);
+      if (c) {
+        const yN = g.y0 - hTopo - 1.2 * k;
+        P.push({ t: 'text', id: 'txt:tela:' + idT, x: g.x0 + g.w / 2, y: yN, txt: c.txt, size: c.size, bold: true, align: 'center', color: '#111827' });
+        alvoTexto(alvos, ps, 'tela:' + idT, 'Nome do painel na folha', pad, g.x0 + g.w / 2, yN, c.size, true, 'center');
+      }
+    }
+  }
+  // a tabela: cor | lote | placas | cases | m² | onde (dá para arrastar); as colunas do lote e do onde do tamanho
+  // dos textos, e a tabela inteira cabendo na área
+  const fs = Math.min(6.6 * k, rh / MM_PT * 0.62), th = nLin * rh;
+  const ondes = lotes.map(l => ondeDoLote(l, ps)), titOnde = multi ? 'Onde (da esquerda de cada painel)' : 'Onde (da esquerda do painel)';
+  const larg = (t, b) => larguraTexto(t, fs, b) + 2.8 * k;
+  const cols = [8 * k, Math.min(90 * k, Math.max(40 * k, larg('Lote (modelo)', true), ...lotes.map(l => larg(l.nome, false)))), 17 * k, 15 * k, 15 * k];
+  const fixas = cols.reduce((a, b) => a + b, 0);
+  cols.push(Math.max(30 * k, Math.min(area.w - fixas, Math.max(larg(titOnde, true), ...ondes.map(t => larg(t, false))))));
+  const tw = cols.reduce((a, b) => a + b, 0);
+  const pt = lay.tabela;
+  let xT = area.x + (area.w - tw) / 2, yT = Math.max(...geo.map(g => g.y0 + g.h)) + hFaixas + gap;
+  if (pt && Number.isFinite(+pt.fx) && Number.isFinite(+pt.fy)) {
+    xT = Math.min(area.x + area.w - tw, Math.max(area.x, area.x + +pt.fx * area.w - tw / 2));
+    yT = Math.min(area.y + area.h - th, Math.max(area.y, area.y + +pt.fy * area.h));
+  }
+  const xs = cols.reduce((a, w) => a.concat(a[a.length - 1] + w), [xT]);
+  const linha = (i, vals, { fill, bold, cor } = {}) => {
+    const y = yT + i * rh, yb = y + rh / 2 + fs * MM_PT * 0.35;
+    if (fill) P.push({ t: 'rect', x: xT, y, w: tw, h: rh, fill });
+    vals.forEach((v, j) => {
+      if (v == null || v === '') return;
+      const dir = j >= 2 && j <= 4, wC = cols[j] - 2.4 * k, c = caberTexto(String(v), wC, fs * (i ? 1 : 0.9), bold || !i);
+      if (c) P.push({ t: 'text', x: dir ? xs[j + 1] - 1.2 * k : xs[j] + 1.2 * k, y: yb, txt: c.txt, size: c.size, bold: bold || !i, align: dir ? 'right' : undefined, color: cor || '#111827' });
+    });
+    if (i) P.push({ t: 'line', x1: xT, y1: y, x2: xT + tw, y2: y, stroke: '#d1d5db', sw: 0.15 * k });
+  };
+  linha(0, ['', 'Lote (modelo)', 'Placas', 'Cases', 'm²', titOnde], { fill: '#e5e7eb' });
+  lotes.forEach((l, i) => {
+    const y = yT + (i + 1) * rh, q = Math.min(cols[0] - 2.4 * k, rh * 0.62);
+    P.push({ t: 'rect', x: xT + (cols[0] - q) / 2, y: y + (rh - q) / 2, w: q, h: q, fill: l.cor, stroke: '#64748b', sw: 0.15 * k });
+    linha(i + 1, ['', l.nome, fmtNum(l.placas), l.cases ? fmtNum(l.cases) : '—', n2t(l.m2), ondes[i]]);
+  });
+  const soma = f => lotes.reduce((a, l) => a + f(l), 0);
+  linha(nLin - 1, ['', 'Total', fmtNum(soma(l => l.placas)), fmtNum(soma(l => l.cases)), n2t(+soma(l => l.m2).toFixed(3)), ''], { fill: '#f1f5f9', bold: true });
+  xs.slice(1, -1).forEach(x => P.push({ t: 'line', x1: x, y1: yT, x2: x, y2: yT + th, stroke: '#d1d5db', sw: 0.15 * k }));
+  P.push({ t: 'rect', x: xT, y: yT, w: tw, h: th, stroke: '#6b7280', sw: 0.25 * k });
+  alvos.push({ tipo: 'tabela', chave: 'tabela', nome: 'Tabela dos lotes', x: xT, y: yT, w: tw, h: th });
+}
+
+/* A folha de lotes da sala: a moldura, o título e o carimbo das outras; o desenho na escala da folha de referência
+ * (ref: a de AC; sem ela, a "AC e Sinal" ou a de Sinal — o zoom de lá vale aqui) */
+export function folhaLotes(ps, meta, { numero, total, razaoLogo, formato, ref } = {}) {
+  const F = FORMATOS[formato] || FORMATOS.a3, Q = quadro(F), { U, MG, PW } = Q, P = [], alvos = [];
+  P.push({ t: 'rect', x: MG, y: MG, w: PW - 2 * MG, h: F.h - 2 * MG, stroke: '#1e1e1e', sw: 0.4 * U });
+  const { sala, salaPad } = salaDaFolha(ps, meta);
+  const titPad = 'Lotes' + (sala ? ' · ' + sala : '');
+  P.push({ t: 'text', id: 'txt:titulo:lotes', x: MG + 4 * U, y: MG + 5.6 * U, txt: textoDe(ps, 'titulo:lotes', titPad), size: 9 * U, bold: true, color: '#464646' });
+  alvoTexto(alvos, ps, 'titulo:lotes', 'Título da folha', titPad, MG + 4 * U, MG + 5.6 * U, 9 * U, true);
+  const subPad = descricaoDasTelas(ps, sala), sub = textoDe(ps, 'subtitulo', subPad);
+  if (sub) {
+    P.push({ t: 'text', id: 'txt:subtitulo', x: MG + 4 * U, y: MG + 9.8 * U, txt: corta(sub, PW - 2 * MG - 8 * U, 7 * U), size: 7 * U, color: '#787878' });
+    alvoTexto(alvos, ps, 'subtitulo', 'Descrição dos painéis', subPad, MG + 4 * U, MG + 9.8 * U, 7 * U, false);
+  }
+  const area = { x: MG + 6 * U, y: MG + 13 * U, w: PW - 2 * MG - 12 * U, h: Q.drawBottom - (MG + 13 * U) };
+  const E = escalaDaSala(ps, area, TIPOS_TECNICO[ref] ? ref : 'ac', U);
+  if (E) desenhaLotes(P, ps, area, E, lotesDaSala(ps), U, alvos);
+  const sem = ps.telas.filter(it => !it.pl).map(it => it.nome || 'tela');
+  if (sem.length) P.push({ t: 'text', x: area.x, y: Q.drawBottom - 1 * U, txt: `Sem desenho (informadas em m² ou nº de gabinetes): ${sem.join(', ')}`, size: 6.5 * U, color: '#92400e' });
+  const esc = E ? E.s : 0;
+  carimboDaSala(P, Q, ps, meta, 'lotes', esc, alvos, { numero, total, razaoLogo, sala, salaPad });
+  notasDaFolha(P, alvos, ps, 'lotes', F, U);
+  moverTextos(P, alvos, (ps.cfg.layout || {}).lotes);
+  return { tipo: 'lotes', nome: 'Lotes', ref: E ? (TIPOS_TECNICO[ref] ? ref : 'ac') : null, prims: P, formato: F, escala: esc, area, alvos };
 }
 
 /* ---------------- folhas que a pessoa acrescenta ----------------
@@ -2097,26 +2365,68 @@ export function folhasListaMaterial(ps, meta, dados, { inicio = 0, total, format
   });
 }
 
-/* As folhas do projeto técnico de uma sala: AC e Sinal (ou uma só, "AC e Sinal", na sala pequena) */
-export function folhasTecnicas(ps, meta, { inicio, total, razaoLogo, folhas, formato, capa } = {}) {
-  const desenhaveis = ps.telas.filter(it => it.pl);
-  if (!desenhaveis.length) return [];
-  const f = folhas || ps.cfg.folhas;
-  const modos = f === 'juntas' ? ['ambos'] : f === 'separadas' ? ['ac', 'sinal'] : (desenhaveis.length === 1 && ps.reguas <= 1 ? ['ambos'] : ['ac', 'sinal']);
-  const n0 = inicio || 0, ocultas = new Set(Array.isArray(ps.cfg.ocultas) ? ps.cfg.ocultas : []);
-  const seq = modos.filter(m => !ocultas.has(m)).map(m => ({ key: m, m }));
-  for (const ex of Array.isArray(ps.cfg.extras) ? ps.cfg.extras : []) {
-    if (!ex || !ex.id || !['branco', 'imagem', 'copia'].includes(ex.tipo) || (ex.tipo === 'copia' && !TIPOS_TECNICO[ex.base])) continue;
-    let i = ex.depois === 'titulo' ? -1 : seq.findIndex(q => q.key === ex.depois);
-    if (ex.depois !== 'titulo' && i < 0) i = seq.length - 1;                  // a folha de referência saiu: vai pro fim
-    seq.splice(i + 1, 0, { key: 'x:' + ex.id, ex });
+/* AC e Sinal (ou uma só, "AC e Sinal", na sala pequena) */
+function modosDaSala(ps, folhas) {
+  const f = folhas || ps.cfg.folhas, n = ps.telas.filter(it => it.pl).length;
+  return f === 'juntas' ? ['ambos'] : f === 'separadas' ? ['ac', 'sinal'] : (n === 1 && ps.reguas <= 1 ? ['ambos'] : ['ac', 'sinal']);
+}
+const extrasValidas = ps => (Array.isArray(ps.cfg.extras) ? ps.cfg.extras : [])
+  .filter(ex => ex && ex.id && ['branco', 'imagem', 'copia'].includes(ex.tipo) && (ex.tipo !== 'copia' || TIPOS_TECNICO[ex.base]));
+
+/* A ordem escolhida (projeto.ordem) por cima da ordem padrão: o que está nela vai na posição dela; o que não está
+ * (folha nova, ou uma que voltou) fica logo depois da folha que vem antes dela no padrão. */
+export function ordenarChaves(padrao, ordem) {
+  if (!Array.isArray(ordem) || !ordem.length) return padrao.slice();
+  const pos = new Map();
+  ordem.forEach((k, i) => { if (!pos.has(k)) pos.set(k, i); });
+  let r = -1, d = 0;
+  return padrao.map((k, i) => {
+    if (pos.has(k)) { r = pos.get(k); d = 0; return { k, r, i }; }
+    d += 1e-3;
+    return { k, r: r + d, i };
+  }).sort((a, b) => a.r - b.r || a.i - b.i).map(x => x.k);
+}
+
+/* As folhas da sala, na ordem (chaves): 'titulo', 'lotes', 'ac' | 'sinal' | 'ambos', 'x:<id>' (as acrescentadas)
+ * e 'lista' (a lista de material, que pode ter várias páginas). Padrão: título, lotes (logo depois do título — Caio,
+ * 08/12/2026), AC e Sinal, cada acrescentada logo depois da folha de onde foi criada e a lista no fim; a ordem que a
+ * pessoa escolheu (projeto.ordem) manda. Sem painel para desenhar: só a lista. */
+export function ordemDasFolhas(ps, { folhas, capa, lista } = {}) {
+  if (!ps.telas.some(it => it.pl)) return lista ? ['lista'] : [];
+  const ocultas = new Set(Array.isArray(ps.cfg.ocultas) ? ps.cfg.ocultas : []);
+  const seq = [];
+  if (capa) seq.push('titulo');
+  if (temFolhaDeLotes(ps)) seq.push('lotes');
+  seq.push(...modosDaSala(ps, folhas).filter(m => !ocultas.has(m)));
+  if (lista) seq.push('lista');
+  for (const ex of extrasValidas(ps)) {
+    let i = seq.indexOf(ex.depois);
+    // a folha de referência saiu: depois do título vai para o começo; as outras, para o fim (antes da lista)
+    if (i < 0) i = ex.depois === 'titulo' ? -1 : (seq.includes('lista') ? seq.indexOf('lista') : seq.length) - 1;
+    seq.splice(i + 1, 0, 'x:' + ex.id);
   }
-  const fmt = formato || ps.cfg.folha, tot = total || n0 + seq.length;
-  const tec = seq.map((q, i) => {
-    const op = { numero: n0 + i + 1, total: tot, razaoLogo, formato: fmt };
-    return q.ex ? folhaExtra(ps, q.ex, meta, op) : folhaTecnica(ps, q.m, meta, op);
-  });
-  return capa ? [folhaTitulo(ps, meta, { formato: formato || ps.cfg.folha, razaoLogo })].concat(tec) : tec;
+  return ordenarChaves(seq, ps.cfg.ordem);
+}
+
+/* As folhas do projeto de uma sala, na ordem: título (capa; fora da numeração), lotes, AC e Sinal, as acrescentadas
+ * e a lista de material (lista = os dados dela, folhasListaMaterial; sem, a lista não entra) */
+export function folhasTecnicas(ps, meta, { inicio, total, razaoLogo, folhas, formato, capa, lista } = {}) {
+  const chaves = ordemDasFolhas(ps, { folhas, capa, lista: !!lista });
+  const n0 = inicio || 0, fmt = formato || ps.cfg.folha;
+  const pgLista = lista ? folhasListaMaterial(ps, meta, lista, { formato: fmt, razaoLogo }).length : 0;
+  const tot = total || n0 + chaves.reduce((a, k) => a + (k === 'titulo' ? 0 : k === 'lista' ? pgLista : 1), 0);
+  const exDe = new Map(extrasValidas(ps).map(ex => ['x:' + ex.id, ex]));
+  // a escala da folha de lotes é a da de AC (sem ela, a "AC e Sinal" ou a de Sinal; tudo excluído, a padrão)
+  const ref = ['ac', 'ambos', 'sinal'].find(m => chaves.includes(m)) || modosDaSala(ps, folhas)[0];
+  const out = [];
+  let n = n0;
+  for (const k of chaves) {
+    if (k === 'titulo') { out.push(folhaTitulo(ps, meta, { formato: fmt, razaoLogo })); continue; }
+    if (k === 'lista') { out.push(...folhasListaMaterial(ps, meta, lista, { inicio: n, total: tot, formato: fmt, razaoLogo })); n += pgLista; continue; }
+    const op = { numero: ++n, total: tot, razaoLogo, formato: fmt };
+    out.push(k === 'lotes' ? folhaLotes(ps, meta, Object.assign({ ref }, op)) : exDe.has(k) ? folhaExtra(ps, exDe.get(k), meta, op) : folhaTecnica(ps, k, meta, op));
+  }
+  return out;
 }
 
 /* ---------------- saída: SVG (prévia) e PDF (jsPDF) ---------------- */

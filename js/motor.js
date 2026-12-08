@@ -360,8 +360,14 @@ export function planoSala(telas, cat, sala) {
     const g = geometria(t, c.painel, outrosModelos(t, idx));
     if (!g.gabinetes) continue;
     const mx = g.mistura;
+    // o id e o nome (do catálogo) de cada modelo da tela, pela letra (a = o da tela; b, c, d = os misturados) — a folha de lotes
+    const cat = {};
+    for (const [l, id] of Object.entries(mx ? mx.ids : { a: t.painel })) {
+      const ci = id && idx.get(id);
+      cat[l] = { id: id || null, nome: ci ? String(ci.nome || id).replace(/^Case de Led\s+/i, '') : String(id || '') };
+    }
     entra.push({
-      tela: t, nome: t.nome || '', colunas: g.colunas, linhas: g.linhas, painel: mx ? mx.fino : c.painel, cfg: t.projeto,
+      tela: t, nome: t.nome || '', colunas: g.colunas, linhas: g.linhas, painel: mx ? mx.fino : c.painel, cfg: t.projeto, cat,
       mistura: mx ? { colunas: mx.colunas, modelos: mx.modelos } : null,
       estimativa: g.colunas && g.linhas ? null : { gabinetes: g.gabinetes, pixels: g.pixels, portas: g.portas, circuitos: g.circuitos }
     });

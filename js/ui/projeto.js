@@ -9,7 +9,7 @@ import * as Cab from '../cabeamento.js';
 
 // cores das portas (as do projeto) — também no 3D
 export const CORES = Cab.CORES_PORTA;
-export const NOME_FOLHA = { titulo: 'Título', ac: 'AC', sinal: 'Sinal', ambos: 'AC e Sinal', lista: 'Lista' };
+export const NOME_FOLHA = { titulo: 'Título', lotes: 'Lotes', ac: 'AC', sinal: 'Sinal', ambos: 'AC e Sinal', lista: 'Lista' };
 export const FORMATOS = Cab.FORMATOS;
 export function formatoDaLista(lista) { const f = (lista.projeto || {}).folha; return Cab.FORMATOS[f] ? f : 'a3'; }
 const RAZAO_LOGO = 2946 / 842;          // logo.png
@@ -56,16 +56,22 @@ function folhasDaListaMaterial(ctx, lista, { hoje, inicio, total } = {}) {
   const ps = ctx.M.planoSala(lista.telas || [], ctx.catIdx(), lista.projeto);
   return Cab.folhasListaMaterial(ps, metaDaLista(ctx, lista, hoje || ctx.hoje()), dadosDaListaMaterial(ctx, lista), { inicio, total, razaoLogo: RAZAO_LOGO, formato: formatoDaLista(lista) });
 }
-/* As folhas da sala: título (sem número), as técnicas e, no fim, a lista de material (semListas: só as técnicas) */
+const comCapa = lista => (lista.projeto || {}).capa !== '0';
+/* As folhas da sala na ordem dela (projeto.ordem; padrão: título sem número, lotes, AC e Sinal, as acrescentadas e
+ * a lista de material no fim). semListas: sem a lista de material. */
 export function folhasDaLista(ctx, lista, { hoje, inicio = 0, total, semListas } = {}) {
   const ps = ctx.M.planoSala(lista.telas || [], ctx.catIdx(), lista.projeto);
-  const meta = metaDaLista(ctx, lista, hoje || ctx.hoje()), op = { razaoLogo: RAZAO_LOGO, formato: formatoDaLista(lista), capa: (lista.projeto || {}).capa !== '0' };
   const comLista = !semListas && listaNoPdf(lista);
-  const nTec = Cab.folhasTecnicas(ps, meta, op).filter(f => f.tipo !== 'titulo').length;
-  const nLis = comLista ? folhasDaListaMaterial(ctx, lista, { hoje }).length : 0;
-  const tot = total || inicio + nTec + nLis;
-  const tec = Cab.folhasTecnicas(ps, meta, Object.assign({ inicio, total: tot }, op));
-  return comLista ? tec.concat(folhasDaListaMaterial(ctx, lista, { hoje, inicio: inicio + nTec, total: tot })) : tec;
+  return Cab.folhasTecnicas(ps, metaDaLista(ctx, lista, hoje || ctx.hoje()), {
+    inicio, total, razaoLogo: RAZAO_LOGO, formato: formatoDaLista(lista), capa: comCapa(lista), lista: comLista ? dadosDaListaMaterial(ctx, lista) : null
+  });
+}
+/* a lista de material está no fim das folhas da sala? (no PDF do evento, as que estão no fim vão juntas para o fim
+ * do PDF; a que a pessoa pôs em outro lugar fica no lugar dela, dentro da sala) */
+function listaNoFim(ctx, lista) {
+  const ps = ctx.M.planoSala(lista.telas || [], ctx.catIdx(), lista.projeto);
+  const ch = Cab.ordemDasFolhas(ps, { capa: comCapa(lista), lista: true });
+  return ch[ch.length - 1] === 'lista';
 }
 
 export function svgDaFolha(ctx, lista, folha, op) { return Cab.svg(folha, IMAGENS_SVG, op); }
@@ -95,25 +101,28 @@ export async function exportarProjetoEvento(ctx, listas) {
   return exportarProjetoDe(ctx, listas, ctx.M.nomeArquivo('Projeto', listas[0]));
 }
 
-/* As folhas de várias salas na ordem do PDF: cada sala (título + técnicas), numeração corrida, e no fim as listas.
+/* As folhas de várias salas na ordem do PDF: cada sala na ordem dela, numeração corrida, e no fim as listas de
+ * material (as que estão no fim da sala; a que a pessoa mudou de lugar fica dentro da sala, fim: false).
  * Cada uma vem com a sala (lista) e o lugar dela nas folhas da própria sala (i), para abrir e editar lá. */
 export function folhasDoEvento(ctx, listas, { hoje } = {}) {
   hoje = hoje || ctx.hoje();
-  const contas = listas.map(l => folhasDaLista(ctx, l, { hoje, semListas: true }).filter(f => f.tipo !== 'titulo').length);   // a folha de título não conta
-  const comLista = listas.filter(listaNoPdf), contasL = comLista.map(l => folhasDaListaMaterial(ctx, l, { hoje }).length);
+  const noFim = new Set(listas.filter(l => listaNoPdf(l) && listaNoFim(ctx, l)));
+  const daSala = (l, op) => folhasDaLista(ctx, l, Object.assign({ hoje, semListas: noFim.has(l) }, op));
+  const contas = listas.map(l => daSala(l).filter(f => f.tipo !== 'titulo').length);   // a folha de título não conta
+  const fim = listas.filter(l => noFim.has(l)), contasL = fim.map(l => folhasDaListaMaterial(ctx, l, { hoje }).length);
   const total = contas.reduce((a, b) => a + b, 0) + contasL.reduce((a, b) => a + b, 0);
   const out = [];
   let n = 0;
-  listas.forEach((l, k) => { folhasDaLista(ctx, l, { hoje, inicio: n, total, semListas: true }).forEach((folha, i) => out.push({ folha, lista: l, i })); n += contas[k]; });
-  // no fim do projeto, as listas de todas as salas (cada uma nas suas folhas; na sala elas vêm depois das técnicas)
-  comLista.forEach((l, k) => {
-    const nSala = folhasDaLista(ctx, l, { hoje, semListas: true }).length;
-    folhasDaListaMaterial(ctx, l, { hoje, inicio: n, total }).forEach((folha, i) => out.push({ folha, lista: l, i: nSala + i }));
+  listas.forEach((l, k) => { daSala(l, { inicio: n, total }).forEach((folha, i) => out.push({ folha, lista: l, i })); n += contas[k]; });
+  // no fim do projeto, as listas de todas as salas (na sala elas vêm depois das outras folhas)
+  fim.forEach((l, k) => {
+    const nSala = daSala(l).length;
+    folhasDaListaMaterial(ctx, l, { hoje, inicio: n, total }).forEach((folha, i) => out.push({ folha, lista: l, i: nSala + i, fim: true }));
     n += contasL[k];
   });
   let c = 0;
   for (const o of out) o.n = o.folha.tipo === 'titulo' ? null : ++c;   // o número da folha no PDF (o título não conta)
-  return { folhas: out, tecnicas: contas.reduce((a, b) => a + b, 0), total };
+  return { folhas: out, tecnicas: out.filter(o => o.folha.tipo !== 'titulo' && o.folha.tipo !== 'lista').length, total };
 }
 
 async function exportarProjetoDe(ctx, listas, nome) {

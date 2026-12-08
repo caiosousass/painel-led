@@ -795,3 +795,73 @@ test('racks cheios até as saídas e repartidos por igual: 15 réguas → 8 + 7,
   const r = M.calcularSugestoes([{ id: 'p', nome: 'Plenária', painel: 'led-nt-flex', modo: 'medida', largura_m: 45, altura_m: 4, montagem: 'chao' }], cat, regrasIniciais());
   assert.deepEqual([r.itens.get('rack-9').qtd, r.itens.get('rack-5').qtd, r.itens.get('camlock-150').qtd], [2, 1, 13]);
 });
+
+test('folha de lotes: onde, quantos e quais (NT Reto nas pontas, Flexível, Quina no meio), na escala da folha de AC', () => {
+  const cat = catalogoInicial();
+  const C8 = l => l.repeat(8);
+  const cols = [...Array(4).fill(C8('b')), ...Array(7).fill(C8('a')), ...Array(68).fill(C8('c')), ...Array(7).fill(C8('a')), ...Array(4).fill(C8('b'))];
+  const t = { id: 'p1', nome: 'Plenária', painel: 'led-nt-flex', modo: 'medida', largura_m: 45, altura_m: 4, montagem: 'chao', mistura: { paineis: ['led-nt', 'led-nt-q'], colunas: cols } };
+  const ps = M.planoSala([t], cat, {});
+  const lotes = Cab.lotesDaSala(ps);
+  assert.deepEqual(lotes.map(l => [l.chave, l.placas, l.cases, l.m2]), [['led-nt-flex', 112, 14, 28], ['led-nt', 64, 8, 16], ['led-nt-q', 544, 68, 136]]);
+  assert.deepEqual(lotes.map(l => Cab.ondeDoLote(l, ps)), ['2–5,5 m (col. 5–11) e 39,5–43 m (col. 80–86)', '0–2 m (col. 1–4) e 43–45 m (col. 87–90)', '5,5–39,5 m (col. 12–79)']);
+  assert.deepEqual(lotes.map(l => l.cor), Cab.CORES_LOTE.slice(0, 3));
+  // a folha entra sozinha com 2+ lotes, logo depois do título; '0' tira, '1' põe mesmo com um lote só
+  const fl = Cab.folhasTecnicas(ps, { sala: 'Plenária', os: '34333' }, { capa: true });
+  assert.deepEqual(fl.map(f => f.tipo), ['titulo', 'lotes', 'ac', 'sinal']);
+  const lt = fl[1], ac = fl[2];
+  assert.equal(lt.ref, 'ac');
+  assert.ok(lt.escala > 0 && Math.abs(lt.escala - ac.escala) < 1e-9);                   // a mesma escala da de AC
+  const tx = f => f.prims.filter(p => p.t === 'text').map(p => p.txt);
+  assert.ok(tx(lt).includes('1/3') && tx(ac).includes('2/3'));
+  assert.ok(tx(lt).includes('45 m — 15.120 px') && tx(lt).includes('4 m — 1.344 px'));     // as cotas como no editor
+  assert.ok(tx(lt).includes('544') && tx(lt).includes('Total'));                         // a tabela
+  assert.ok(tx(lt).includes('112 + 64 + 544') && tx(lt).includes('14 + 8 + 68'));       // carimbo: placas e cases por lote
+  assert.ok(lt.alvos.some(a => a.chave === 'tela:p1') && lt.alvos.some(a => a.chave === 'tabela'));
+  assert.equal(lt.prims.flatMap(p => Object.values(p)).filter(v => typeof v === 'number' && !Number.isFinite(v)).length, 0);
+  const ps0 = M.planoSala([t], cat, { lotes: '0' });
+  assert.equal(Cab.temFolhaDeLotes(ps0), false);
+  assert.deepEqual(Cab.folhasTecnicas(ps0, {}, { capa: true }).map(f => f.tipo), ['titulo', 'ac', 'sinal']);
+  const so = { id: 'c', nome: 'Central', painel: 'led-v10', modo: 'medida', largura_m: 6, altura_m: 3 };
+  assert.equal(Cab.temFolhaDeLotes(M.planoSala([so], cat, {})), false);                 // um lote só: não entra
+  const ps1 = M.planoSala([so], cat, { lotes: '1', folhas: 'separadas' });
+  assert.equal(Cab.ondeDoLote(Cab.lotesDaSala(ps1)[0], ps1), 'a tela inteira');
+  assert.deepEqual(Cab.folhasTecnicas(ps1, {}, {}).map(f => f.tipo), ['lotes', 'ac', 'sinal']);
+  // o zoom da folha de AC vale para a de lotes; sem a de AC, a escala é a da de Sinal
+  const psZ = M.planoSala([t], cat, { layout: { ac: { zoom: 0.6 } } });
+  const [lz, az] = Cab.folhasTecnicas(psZ, {}, {});
+  assert.ok(Math.abs(lz.escala - az.escala) < 1e-9 && lz.escala < lt.escala);
+  const psS = M.planoSala([t], cat, { ocultas: ['ac'] });
+  const fS = Cab.folhasTecnicas(psS, {}, {});
+  assert.deepEqual(fS.map(f => f.tipo), ['lotes', 'sinal']);
+  assert.equal(fS[0].ref, 'sinal');
+  assert.ok(Math.abs(fS[0].escala - fS[1].escala) < 1e-9);
+});
+
+test('ordem das folhas: a escolhida manda; folha nova entra depois da que vinha antes dela; a lista anda inteira', () => {
+  assert.deepEqual(Cab.ordenarChaves(['titulo', 'lotes', 'ac', 'sinal'], null), ['titulo', 'lotes', 'ac', 'sinal']);
+  assert.deepEqual(Cab.ordenarChaves(['titulo', 'lotes', 'ac', 'sinal'], ['sinal', 'titulo', 'ac', 'lotes']), ['sinal', 'titulo', 'ac', 'lotes']);
+  // 'x:n' é nova (não estava na ordem): fica logo depois da 'ac', onde nasceu
+  assert.deepEqual(Cab.ordenarChaves(['titulo', 'ac', 'x:n', 'sinal'], ['sinal', 'ac', 'titulo']), ['sinal', 'ac', 'x:n', 'titulo']);
+  // chave da ordem que não existe mais (folha excluída) é ignorada; nova no começo vai para o começo
+  assert.deepEqual(Cab.ordenarChaves(['x:a', 'ac', 'sinal'], ['sumiu', 'sinal', 'ac']), ['x:a', 'sinal', 'ac']);
+  const cat = catalogoInicial();
+  const telas = [{ id: 'c', nome: 'Central', painel: 'led-v10', modo: 'medida', largura_m: 6, altura_m: 3 }];
+  const dados = { telasTxt: 'Central', info: [], grupos: [{ nome: 'Energia', itens: Array.from({ length: 200 }, (_, i) => ({ qtd: 1, nome: 'Item ' + i, obs: '' })) }], carimbo: [[['Itens', '200']], [['Ida', '—']], [['Volta', '—']]], ass: ['', '', ''] };
+  const cfg = { folhas: 'separadas', lotes: '1', extras: [{ id: 'b', tipo: 'branco', depois: 'ac' }], ordem: ['titulo', 'lista', 'sinal', 'lotes', 'ac'] };
+  const ps = M.planoSala(telas, cat, cfg);
+  assert.deepEqual(Cab.ordemDasFolhas(ps, { capa: true, lista: true }), ['titulo', 'lista', 'sinal', 'lotes', 'ac', 'x:b']);
+  const fl = Cab.folhasTecnicas(ps, {}, { capa: true, lista: dados });
+  const nl = fl.filter(f => f.tipo === 'lista').length;
+  assert.ok(nl >= 2);
+  assert.deepEqual(fl.map(f => f.tipo), ['titulo', ...Array(nl).fill('lista'), 'sinal', 'lotes', 'ac', 'x:b']);
+  // numeração corrida na ordem escolhida (o título não conta; cada página da lista conta)
+  const num = f => f.prims.filter(p => p.t === 'text' && /^\d+\/\d+$/.test(p.txt)).map(p => p.txt)[0];
+  const tot = nl + 4;
+  assert.deepEqual(fl.slice(1).map(num), Array.from({ length: tot }, (_, i) => `${i + 1}/${tot}`));
+  // a de lotes, fora da posição padrão, continua na escala da de AC
+  const lt = fl.find(f => f.tipo === 'lotes'), ac = fl.find(f => f.tipo === 'ac');
+  assert.ok(Math.abs(lt.escala - ac.escala) < 1e-9);
+  // sem projeto.ordem: título, lotes, AC (+ a acrescentada depois dela), Sinal e a lista no fim
+  assert.deepEqual(Cab.ordemDasFolhas(M.planoSala(telas, cat, Object.assign({}, cfg, { ordem: undefined })), { capa: true, lista: true }), ['titulo', 'lotes', 'ac', 'x:b', 'sinal', 'lista']);
+});
