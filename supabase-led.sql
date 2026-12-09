@@ -64,6 +64,7 @@ returns boolean language sql stable security definer set search_path = '' as $$
     when 'producao'    then public.led_pode('bancada') or public.led_pode('manutencao')
     when 'movimentos'  then public.led_pode('estoque') or public.led_pode('retorno') or public.led_pode('manutencao')
     when 'atividade'   then public.led_membro()
+    when 'chat'        then public.led_membro()   -- o chat da equipe é de todos
     else public.led_admin()
   end
 $$;
@@ -134,12 +135,13 @@ create policy led_docs_criar on public.led_docs
   for insert to authenticated
   with check (public.led_membro() and public.led_pode_gravar(tabela));
 
--- Registro de atividade não se edita (é o que o administrador usa para fiscalizar).
+-- Registro de atividade não se edita (é o que o administrador usa para fiscalizar); mensagem do chat também não
+-- (ninguém muda nem apaga o que o outro escreveu).
 drop policy if exists led_docs_alterar on public.led_docs;
 create policy led_docs_alterar on public.led_docs
   for update to authenticated
-  using (public.led_membro() and tabela <> 'atividade' and public.led_pode_gravar(tabela))
-  with check (public.led_membro() and tabela <> 'atividade' and public.led_pode_gravar(tabela));
+  using (public.led_membro() and tabela not in ('atividade', 'chat') and public.led_pode_gravar(tabela))
+  with check (public.led_membro() and tabela not in ('atividade', 'chat') and public.led_pode_gravar(tabela));
 -- Nada é apagado de verdade: exclusão vira excluido = true (os outros aparelhos ficam sabendo).
 
 -- Tempo real: o que o técnico tica no galpão aparece na hora no celular do administrador.

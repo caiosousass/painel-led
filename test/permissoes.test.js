@@ -68,3 +68,15 @@ test('equipe da produção: ativos, sem administrador, com editar em Manutençã
   const p2 = P.equipeProducao(membros.concat([{ nome: 'Bia', papel: 'membro', permissoes: {} }]), { pessoas: p1 }, '2026-12-20');  // sem nada configurado = técnico
   assert.deepEqual(p2, [{ nome: 'Ana', desde: '2026-12-09' }, { nome: 'Bia', desde: '2026-12-20' }, { nome: 'Zé', desde: '2026-12-09' }]);
 });
+
+test('chat: todo mundo da equipe grava; no banco, ninguém edita mensagem (só cria)', async () => {
+  assert.equal(P.podeGravar({ papel: 'membro', permissoes: P.PERFIS.consulta.permissoes }, 'chat'), true);
+  assert.equal(P.podeGravar(null, 'chat'), false);
+  const fs = await import('node:fs');
+  const sql = fs.readFileSync(new URL('../supabase-led.sql', import.meta.url), 'utf8');
+  assert.ok(sql.split('\n').some(l => l.includes("when 'chat'") && l.includes('led_membro()')), 'falta o chat no led_pode_gravar');
+  assert.ok(/tabela not in \('atividade', 'chat'\)/.test(sql), 'mensagem do chat não pode ser editada no banco');
+  const eq = P.equipeChat([{ user_id: 'b', nome: 'Bia', ativo: true }, { user_id: 'a', nome: 'Ana', papel: 'admin' }, { user_id: 'x', nome: 'Xu', ativo: false }], null);
+  assert.deepEqual(eq, [{ id: 'a', nome: 'Ana' }, { id: 'b', nome: 'Bia' }]);
+  assert.equal(P.equipeChat([{ user_id: 'a', nome: 'Ana' }], { pessoas: [{ id: 'a', nome: 'Ana' }] }), null);
+});

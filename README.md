@@ -14,8 +14,8 @@ Dois cliques em **`Abrir Painel de LED.bat`** (na pasta `pixel-map`) → abre em
 
 Fundo **escuro, claro ou automático** (igual ao aparelho): botão de sol/lua no topo ou em Ajustes → Aparência; vale por aparelho.
 
-**Versão à vista** (igual ao Calculator): "Painel de LED · v86" no rodapé do menu (no celular, em *Mais*). O número
-sai do `sw.js` (`painel-led-v86`) — suba ele a cada publicação. Quando sai versão nova com o app aberto, aparece
+**Versão à vista** (igual ao Calculator): "Painel de LED · v87" no rodapé do menu (no celular, em *Mais*). O número
+sai do `sw.js` (`painel-led-v87`) — suba ele a cada publicação. Quando sai versão nova com o app aberto, aparece
 **Atualizar para vNN** no topo; abrir o app de novo já traz a nova (sem Ctrl+F5).
 
 Sem configurar nada roda em **modo local**: os dados ficam só naquele aparelho. Serve para testar. Para a
@@ -425,6 +425,25 @@ bancada por dia e por técnico, por técnico e por tipo de trabalho, e os dias �
 bancada também entra na Manutenção (coluna *Bancada* do *Por técnico*, o quadro dia a dia e a ficha de cada um) e no
 relatório geral.
 
+## Chat da equipe
+
+Um botão redondo no canto da tela (com o número de mensagens não lidas) abre o **chat da equipe**; o **×** recolhe
+de novo (o app lembra, neste aparelho, se ficou aberto). É **uma conversa só, com todo mundo do app** — não tem
+conversa particular. Enter envia; Shift+Enter quebra a linha. Ninguém edita nem apaga mensagem (nem a própria).
+
+**Alerta**: o **sino** ao lado da caixa de texto manda a mensagem como alerta, **para todos** ou **para uma pessoa**
+(a lista vem da Equipe). Na tela de quem recebe aparece um aviso vermelho **por cima de tudo**, com som e vibração,
+até a pessoa tocar **Ciente** (ou *Ciente e responder no chat*). Na conversa, quem mandou (e o administrador) vê
+**quem já deu ciente e a que horas, e quem falta**. O alerta só chega com o app **aberto** (mesmo em outra aba ou em
+segundo plano, com notificação do aparelho se a pessoa deixou); quem estava com o app fechado vê o alerta quando
+abrir — alerta com mais de 7 dias não aparece mais na tela, só na conversa. O navegador pode segurar o som e a
+vibração até a pessoa tocar na tela uma vez.
+
+**Para ligar o chat no modo online: rode o `supabase-led.sql` de novo** (Supabase → SQL Editor → cole → Run; pode
+rodar quantas vezes quiser, não apaga nada). Ele libera a "tabela" `chat` para todo mundo da equipe e trava a edição
+das mensagens. Antes disso, o banco recusa as mensagens e o chat avisa ("o banco ainda não aceita o chat").
+A lista de pessoas para o alerta é um documento interno (`_equipe`) que o app do administrador atualiza sozinho.
+
 ## De onde vieram os números
 
 - **Catálogo** = a "LISTA ZERADA" de `Desktop\Lista - Painel de Led e Racks de energia - PROJETECH EVENTOS.xlsx`,
@@ -518,8 +537,10 @@ banco de verdade — exclusão vira marcação, para todos os aparelhos ficarem 
 | `js/ui/receber.js` | recebe a sala do Calculator ("Gerar lista no Painel de LED") |
 | `js/ui/projsala.js` | a tela Projeto da sala (começar pelo projeto) |
 | `js/ui/montagem.js` | o editor da sala: Painéis, Sinal (portas à mão), Energia (réguas e racks) e Processamento |
+| `js/chat.js` | as contas do chat (conversa, alertas pendentes, ciente, não lidas) — puro, testado |
+| `js/ui/chat.js` | o chat da equipe: botão, painel recolhível e o alerta por cima de tudo |
 | `js/ui/producao.js` | a produção por pessoa: a tabela por técnico e o quadro pessoas × dias (Manutenção e relatório) |
 | `js/ui/*.js` | as telas |
 | `js/permissoes.js` | quem pode o quê (módulos, níveis, modelos prontos) — o banco usa a mesma tabela |
 | `supabase-led.sql` | banco, permissões por pessoa (RLS), tempo real e o administrador |
-| `test/` | `node --test` dentro de `led/` — 122 testes (produção por pessoa, perdas, cabeamento, portas à mão, energia, processamento e projeto técnico, critérios de aceite, Honda 6 × 3,5 m, Syngenta, Borges e Costa, sincronização offline) |
+| `test/` | `node --test` dentro de `led/` — 127 testes (chat, produção por pessoa, perdas, cabeamento, portas à mão, energia, processamento e projeto técnico, critérios de aceite, Honda 6 × 3,5 m, Syngenta, Borges e Costa, sincronização offline) |

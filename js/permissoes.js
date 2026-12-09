@@ -81,7 +81,7 @@ export const GRAVA = {
 };
 export function podeGravar(u, tabela) {
   if (ehAdmin(u)) return true;
-  if (tabela === 'atividade') return !!u;
+  if (tabela === 'atividade' || tabela === 'chat') return !!u;   // o chat é de todos
   return (GRAVA[tabela] || []).some(m => podeEditar(u, m));
 }
 
@@ -93,6 +93,15 @@ export function equipeProducao(membros, atual, hoje) {
   const pessoas = (membros || [])
     .filter(m => m && m.ativo !== false && !ehAdmin(m) && (m.nome || m.email) && (podeEditar(m, 'manutencao') || podeEditar(m, 'bancada')))
     .map(m => { const nome = m.nome || m.email; return { nome, desde: (antes.get(nome) || {}).desde || hoje }; })
+    .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+  return atual && JSON.stringify(atual.pessoas || []) === JSON.stringify(pessoas) ? null : pessoas;
+}
+
+/* A equipe toda para o chat (mandar alerta a uma pessoa): quem está ativo, administrador também, por nome.
+ * [{ id, nome }], ou null se nada mudou. */
+export function equipeChat(membros, atual) {
+  const pessoas = (membros || []).filter(m => m && m.user_id && m.ativo !== false && (m.nome || m.email))
+    .map(m => ({ id: m.user_id, nome: m.nome || m.email }))
     .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
   return atual && JSON.stringify(atual.pessoas || []) === JSON.stringify(pessoas) ? null : pessoas;
 }

@@ -15,7 +15,12 @@ export const ID_CATEGORIAS = '_categorias';
 /* Quem é cobrado na produção (Manutenção → por técnico): outro documento da tabela do catálogo, mantido pelo app do
  * administrador a partir da Equipe (o técnico não lê a tabela da equipe). Fica em estado.equipeProducao. */
 export const ID_EQUIPE_PRODUCAO = '_equipe_producao';
-export const TABELAS = ['catalogo', 'regras', 'listas', 'linhas', 'manutencoes', 'manutlog', 'producao', 'movimentos', 'atividade'];
+/* A equipe toda (id e nome de quem está ativo), para o chat mandar alerta a uma pessoa: outro documento da tabela do
+ * catálogo, mantido pelo app do administrador. Fica em estado.equipe. */
+export const ID_EQUIPE = '_equipe';
+export const TABELAS = ['catalogo', 'regras', 'listas', 'linhas', 'manutencoes', 'manutlog', 'producao', 'movimentos', 'atividade', 'chat'];
+// Só se criam no banco (ninguém edita): o registro de atividade e as mensagens do chat
+const SO_INSERIR = ['atividade', 'chat'];
 
 // Banco do aparelho separado por modo: dados de teste do modo local nunca se misturam com os da equipe.
 const NOME_DB_LOCAL = 'projetech-led';
@@ -92,6 +97,7 @@ export async function abrirDados({ supabaseUrl, supabaseKey, supabase } = {}) {
   const estado = Object.fromEntries(TABELAS.map(t => [t, []]));
   estado.categorias = null;
   estado.equipeProducao = null;
+  estado.equipe = null;
   const ouvintes = new Set();
   const meta = new Map();
   const pendentes = new Map(); // k → registro da fila
@@ -114,6 +120,7 @@ export async function abrirDados({ supabaseUrl, supabaseKey, supabase } = {}) {
   function aplicarNaMemoria(t, doc, excluido) {
     if (t === 'catalogo' && doc && doc.id === ID_CATEGORIAS) { estado.categorias = excluido ? null : doc; return; }
     if (t === 'catalogo' && doc && doc.id === ID_EQUIPE_PRODUCAO) { estado.equipeProducao = excluido ? null : doc; return; }
+    if (t === 'catalogo' && doc && doc.id === ID_EQUIPE) { estado.equipe = excluido ? null : doc; return; }
     const lista = estado[t];
     if (!lista) return;
     const i = lista.findIndex(x => x.id === doc.id);
@@ -231,10 +238,10 @@ export async function abrirDados({ supabaseUrl, supabaseKey, supabase } = {}) {
     try {
       const lote = [...pendentes.values()].slice(0, 400);
       const linha = r => ({ tabela: r.t, id: r.id, dados: r.d, excluido: !!r.del });
-      // atividade é só-inserção no banco: reenviar a mesma (resposta perdida no galpão) não pode travar a fila
+      // atividade e chat são só-inserção no banco: reenviar o mesmo (resposta perdida no galpão) não pode travar a fila
       const grupos = [
-        [lote.filter(r => r.t === 'atividade'), { onConflict: 'tabela,id', ignoreDuplicates: true }],
-        [lote.filter(r => r.t !== 'atividade'), { onConflict: 'tabela,id' }]
+        [lote.filter(r => SO_INSERIR.includes(r.t)), { onConflict: 'tabela,id', ignoreDuplicates: true }],
+        [lote.filter(r => !SO_INSERIR.includes(r.t)), { onConflict: 'tabela,id' }]
       ];
       const tirar = [];
       let negado = null;
