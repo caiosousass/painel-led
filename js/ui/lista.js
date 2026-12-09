@@ -90,9 +90,6 @@ export function planoDeRecalculo(ctx, lista) {
 /* Com algo já separado, mudança nas telas vira um diff para o técnico aplicar — nunca some check. */
 export async function recalcularLista(ctx, lista, { forcar } = {}) {
   const p = planoDeRecalculo(ctx, lista);
-  // "Manter a lista como está" (pedido do Caio, 08/12/2026): o projeto muda sem mexer na lista — só o que a pessoa
-  // manda de propósito (forcar: aplicar mudanças, mover painéis, receber do Calculator) ainda grava
-  if (lista.manter_lista && !forcar) return { pendente: false, mantida: true, diff: p.diff };
   if (p.temSep && p.diff.length && !forcar) return { pendente: true, diff: p.diff };
   await gravarLinhas(ctx, p.atuais, p.novas);
   return { pendente: false, diff: p.diff };
@@ -196,17 +193,7 @@ export function render(ctx, [id]) {
 
   /* ---- alertas ---- */
   const avisos = [];
-  if (lista.manter_lista) {
-    // o que o projeto de agora mudaria: quantidades (diff) e a sugestão das que você fixou
-    const antes = new Map(plano.atuais.map(x => [x.id, x]));
-    const sugs = plano.novas.filter(n => { const a = antes.get(n.id); return a && a.travado && M.linhaAtiva(a) && Number(a.sug) !== Number(n.sug); });
-    avisos.push(`<div class="card dica lista-mantida"><h2>${B.ico('lock')} Lista mantida como está</h2>
-      <p class="peq" style="margin:0 0 6px">O projeto da sala pode mudar (limite por cabo, desenho, painéis) sem mexer nesta lista. ${plano.diff.length || sugs.length ? 'Pelo projeto de agora, a lista ficaria assim:' : 'Por enquanto, o projeto e a lista batem.'}</p>
-      ${plano.diff.length ? diffHtml(ctx, plano.diff) : ''}
-      ${sugs.length ? `<div class="diff">${sugs.map(n => `<div><span>${B.esc(ctx.nomeItem(n.item))} <span class="mut2">(fixado em ${B.num(n.qtd)})</span></span><span class="mut2">sugestão ${B.num(antes.get(n.id).sug)} → ${B.num(n.sug)}</span></div>`).join('')}</div>` : ''}
-      ${pode ? `<button class="btn sm soltar-lista" style="margin-top:6px">Voltar a acompanhar o projeto</button>` : ''}</div>`);
-  }
-  if (plano.temSep && plano.diff.length && !lista.manter_lista) {
+  if (plano.temSep && plano.diff.length) {
     avisos.push(`<div class="card aviso"><h2>${B.ico('alerta')} A lista mudou depois que a separação começou</h2>
       <p class="peq" style="margin:0 0 6px">Aplicando, ${plano.diff.length} ite${plano.diff.length === 1 ? 'm muda' : 'ns mudam'}. <b>Nada do que já foi separado é desmarcado.</b></p>
       ${diffHtml(ctx, plano.diff)}<button class="btn pri aplicar-diff">Aplicar mudanças</button></div>`);
@@ -358,7 +345,7 @@ export function ligar(el, ctx, [id]) {
   // lista sem nada separado acompanha regras novas sozinha — quantidades e a sugestão das fixadas à mão
   // (na nuvem, só com o aparelho em dia: recalcSozinho)
   const plano = planoDeRecalculo(ctx, lista);
-  if (!lista.manter_lista && !plano.temSep && (plano.diff.length || plano.sugMudou) && editavel(lista) && ctx.pode('listas') && ctx.recalcSozinho()) {
+  if (!plano.temSep && (plano.diff.length || plano.sugMudou) && editavel(lista) && ctx.pode('listas') && ctx.recalcSozinho()) {
     recalcularLista(ctx, lista).then(() => ctx.atualizar());
     return;
   }
@@ -685,8 +672,6 @@ export function ligar(el, ctx, [id]) {
     if (!q) return;
     await adicionarManual(ctx, lista, item, q, true);
   };
-  const soltar = el.querySelector('.soltar-lista');
-  if (soltar) soltar.onclick = () => manterLista(ctx, lista, false);
   const aplicar = el.querySelector('.aplicar-diff');
   if (aplicar) aplicar.onclick = async () => { await recalcularLista(ctx, lista, { forcar: true }); await ctx.D.registrar('lista_recalculada', `aplicou mudanças na lista ${B.nomeLista(lista)} durante a separação`, lista.id); ctx.atualizar(); };
 
@@ -842,21 +827,6 @@ async function adicionarManual(ctx, lista, item, qtd, perguntarRegra) {
   });
 }
 
-/* "Manter a lista como está": o projeto da sala muda (limite por cabo, desenho…) sem mexer na lista. Voltando a
- * acompanhar, a lista recalcula pelo projeto de agora (as quantidades fixadas à mão continuam). */
-async function manterLista(ctx, lista, manter) {
-  const { B } = ctx;
-  if (manter) lista.manter_lista = true; else delete lista.manter_lista;
-  await ctx.D.salvar('listas', lista, { silencioso: true });
-  await ctx.D.registrar('lista_mantida', `${manter ? 'manteve como está (o projeto muda sem mexer nela)' : 'voltou a acompanhar o projeto'}: lista ${B.nomeLista(lista)}`, lista.id);
-  if (!manter) {
-    const r = await recalcularLista(ctx, lista);
-    if (r.pendente) B.toast('A separação já começou: confira as mudanças no aviso amarelo.');
-    else B.toast('A lista voltou a acompanhar o projeto.');
-  } else B.toast('Lista mantida: o projeto pode mudar sem mexer nela.');
-  ctx.atualizar();
-}
-
 async function liberarLista(ctx, lista) {
   const { B, M } = ctx;
   const linhas = ctx.linhasDa(lista.id);
@@ -898,7 +868,6 @@ export async function menuLista(ctx, lista, { fora } = {}) {
   const ops = [['imprimir', 'Imprimir / salvar PDF'], ['projeto', 'Exportar projeto (PDF)']];
   if (fora) ops.unshift(['abrir', 'Abrir a lista'], ['abrir-projeto', 'Abrir o projeto da sala']);
   if (ctx.pode('listas')) ops.push(['fixar', lista.fixada ? 'Desafixar do topo' : 'Fixar no topo']);
-  if (ctx.pode('listas') && editavel(lista)) ops.push(['manter', lista.manter_lista ? 'Voltar a acompanhar o projeto' : 'Manter a lista como está (o projeto muda sem mexer nela)']);
   const podeMexerTelas = ctx.pode('listas') && ['rascunho', 'pronta'].includes(lista.status) && !ctx.linhasDa(lista.id).some(M.temSeparacao);
   if (lista.grupo) {
     ops.unshift(['evento', 'Abrir o evento (todas as salas)']);
@@ -925,7 +894,6 @@ export async function menuLista(ctx, lista, { fora } = {}) {
     B.toast(lista.fixada ? 'Fixada no topo.' : 'Desafixada.');
     ctx.atualizar();
   }
-  if (v === 'manter') await manterLista(ctx, lista, !lista.manter_lista);
   if (v === 'abrir-projeto') ctx.ir('projeto/' + lista.id);
   if (v === 'imprimir') imprimirLista(ctx, lista);
   if (v === 'projeto') exportar(ctx, lista);

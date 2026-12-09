@@ -405,12 +405,7 @@ bancada também entra na *Produção da equipe* da Manutenção e no relatório 
   telas simples (e conferido contra as listas de outubro/2026: Amgen, Fico, L’Oréal, Sandoz, Vertex, Mulli) o sistema acerta os cases em 97% dos casos (±15%), réguas e pranchas em 100%/97%, jumpers em 87%.
   O Honda 6 × 3,5 m sai idêntico à lista conferida (é um dos testes automáticos).
 - **Limites de energia** (definidos pelo Caio em 08/12/2026): **3 kW por cabo** e **7,04 kW por régua** (32 A) —
-  mudam os powercon de 10 m, as réguas e os racks. Ficam no Projeto da sala; apagando o número, volta ao padrão.
-- **Manter a lista como está** (menu ⋯ da lista; pedido do Caio, 08/12/2026 — a Piscina do John Deere): o projeto
-  da sala muda (limite por cabo, desenho, painéis) e **só o PDF do projeto acompanha**. A lista não recalcula
-  sozinha, nem ao abrir, nem ao mexer no projeto. Um aviso na lista mostra o que mudaria pelo projeto de agora.
-  **Voltar a acompanhar o projeto** recalcula: as quantidades fixadas à mão continuam. Fica em `lista.manter_lista`,
-  e a cópia de uma lista não herda.
+  mudam os powercon de 10 m, as réguas e os racks. Ficam no Projeto da sala.
 - **A confirmar**: pixels por porta (**650.000**) — muda os cabos de 20 m. Fica em Catálogo → item do painel.
 
 Tudo é editável: **Regras** (com simulador) e **Catálogo**.

@@ -529,9 +529,6 @@ test('evento com salas: ordem das salas, total por item, status e mover telas', 
   // duplicar uma sala gera uma lista solta, fora do evento
   const d = M.duplicarLista(salas[1], [], { novoId: (() => { let n = 0; return () => 'n' + n++; })(), hoje: '2026-10-16' });
   assert.equal(d.lista.grupo, null);
-  // "Manter a lista como está" não passa para a cópia (ela volta a acompanhar o projeto)
-  const m = M.duplicarLista(Object.assign({}, salas[1], { manter_lista: true }), [], { novoId: (() => { let n = 0; return () => 'm' + n++; })(), hoje: '2026-12-08' });
-  assert.equal(m.lista.manter_lista, undefined);
 });
 
 test('nome dos arquivos: "<tipo> Painel de LED - OS - evento - local", sem a sala', () => {
