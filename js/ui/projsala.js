@@ -907,6 +907,7 @@ export function render(ctx, [id]) {
   <div class="cab"><div class="cresce"><h1><span class="sala-tag">PROJETO</span>${B.esc(lista.sala || B.nomeLista(lista))}</h1>
     <div class="sub">${lista.grupo || lista.sala ? B.esc(lista.evento || '') + ' · ' : ''}${lista.os ? 'OS ' + B.esc(lista.os) + ' · ' : ''}${B.pillStatus(lista.status)}</div></div>
     <div class="acoes"><button class="btn ir-lista">${B.ico('listas')} Lista desta sala</button><button class="btn pri exportar">${B.ico('print')} ${lista.grupo ? 'PDF desta sala' : 'Exportar PDF'}</button></div></div>
+  ${lista.manter_lista ? `<p class="dica">${B.ico('lock')} <b>A lista desta sala está mantida como está:</b> o que mudar aqui muda só o projeto (o PDF), não a lista. Para a lista voltar a acompanhar, use o aviso na lista.</p>` : ''}
 
   ${pode ? `<details class="card" ${lista.sala && lista.evento ? '' : 'open'}><summary class="h2" style="cursor:pointer;list-style:none">Sala e evento <span class="dir peq mut2" style="text-transform:none;letter-spacing:0">${B.esc([lista.sala, lista.evento, lista.os ? 'OS ' + lista.os : ''].filter(Boolean).join(' · ') || 'sem nome')} ▾</span></summary>
     <div class="grade g3 m1" style="margin-top:12px">
@@ -961,8 +962,8 @@ export function render(ctx, [id]) {
       <label class="campo"><span>Racks</span>${sel('racks', [['sala', 'Divididos na sala inteira'], ['tela', 'Um (ou mais) por painel']], sc.racks)}</label>
       <label class="campo"><span>Rack</span>${sel('rack', Object.entries(M.RACKS).map(([r, s]) => [r, s + ' saídas']), sc.rack || cfg0.rack)}</label>
       <label class="campo"><span>Réguas por rack</span><input inputmode="numeric" data-sc="reguas_rack" data-k="pj-rr" value="${v(sc.reguas_rack || cfg0.reguas_rack || null)}" placeholder="Até ${M.RACKS[sc.rack || cfg0.rack] || 9} (enche o rack)" title="Vazio: cada rack enche até as saídas dele e as réguas se repartem por igual (15 réguas → 8 + 7)" ${pode ? '' : 'disabled'}></label>
-      <label class="campo"><span>Limite por régua (kW)</span><input inputmode="decimal" data-todas="kw_regua" data-k="pj-kr" value="${v(cfg0.kw_regua)}" title="Padrão ${v(M.PROJETO_PADRAO.kw_regua)} kW (32 A × 220 V): a régua fecha colunas até esse consumo" ${pode ? '' : 'disabled'}></label>
-      <label class="campo"><span>Limite por cabo (kW)</span><input inputmode="decimal" data-todas="kw_circuito" data-k="pj-kc" value="${v(cfg0.kw_circuito)}" title="Padrão ${v(M.PROJETO_PADRAO.kw_circuito)} kW: cada cabo de energia (circuito) leva colunas inteiras até esse consumo" ${pode ? '' : 'disabled'}></label>
+      <label class="campo"><span>Limite por régua (kW)</span><input inputmode="decimal" data-todas="kw_regua" data-k="pj-kr" value="${v(cfg0.kw_regua)}" title="Padrão ${v(M.PROJETO_PADRAO.kw_regua)} kW (32 A × 220 V): a régua fecha colunas até esse consumo. Apague o número para voltar ao padrão" ${pode ? '' : 'disabled'}></label>
+      <label class="campo"><span>Limite por cabo (kW)</span><input inputmode="decimal" data-todas="kw_circuito" data-k="pj-kc" value="${v(cfg0.kw_circuito)}" title="Padrão ${v(M.PROJETO_PADRAO.kw_circuito)} kW: cada cabo de energia (circuito) leva colunas inteiras até esse consumo. Apague o número para voltar ao padrão" ${pode ? '' : 'disabled'}></label>
       <label class="campo"><span>Processadora</span><select data-sc="processadora" ${pode ? '' : 'disabled'}>${Cab.opcoesProcessadora(sc.processadora)
         .map(([val, txt]) => `<option value="${B.esc(val)}" ${val === (sc.processadora || '') ? 'selected' : ''}>${B.esc(txt)}</option>`).join('')}</select></label>
       <label class="campo"><span>Folha do PDF</span>${sel('folha', Object.entries(FORMATOS).map(([k, F]) => [k, F.nome]), formatoDaLista(lista))}</label>
@@ -1001,7 +1002,7 @@ export function ligar(el, ctx, [id]) {
   const pode = editavel(lista) && ctx.pode('listas');
   // a lista acompanha o projeto: sem nada separado, recalcula sozinha (regras novas, catálogo)
   const plano = planoDeRecalculo(ctx, lista);
-  if (pode && !plano.temSep && (plano.diff.length || plano.sugMudou) && ctx.recalcSozinho()) { recalcularLista(ctx, lista).then(() => ctx.atualizar()); return; }
+  if (pode && !lista.manter_lista && !plano.temSep && (plano.diff.length || plano.sugMudou) && ctx.recalcSozinho()) { recalcularLista(ctx, lista).then(() => ctx.atualizar()); return; }
   const psAgora = () => M.planoSala(lista.telas || [], ctx.catIdx(), lista.projeto);
   if (!pode) { ligarMontagem(el, ctx, lista, psAgora(), null, false); el.querySelectorAll('input,select').forEach(i => { i.disabled = true; }); return; }
 
@@ -1029,9 +1030,14 @@ export function ligar(el, ctx, [id]) {
     salvar({ projeto: Object.assign({}, lista.projeto || {}, { [campo]: campo === 'processadora' ? val.trim() : val }) }, { recalc: !['processadora', 'folhas', 'folha', 'capa', 'listas_pdf', 'lotes'].includes(campo) });
   }));
   el.querySelectorAll('[data-todas]').forEach(inp => inp.addEventListener('change', () => {
-    const val = B.lerNum(inp.value);
-    if (!(val > 0)) { inp.classList.add('erro'); return; }
-    for (const t of lista.telas || []) t.projeto = Object.assign({}, t.projeto || {}, { [inp.dataset.todas]: val });
+    // apagando o número, volta ao padrão (o valor digitado sai das telas)
+    const vazio = !inp.value.trim(), val = B.lerNum(inp.value);
+    if (!vazio && !(val > 0)) { inp.classList.add('erro'); return; }
+    for (const t of lista.telas || []) {
+      const p = Object.assign({}, t.projeto || {});
+      if (vazio) delete p[inp.dataset.todas]; else p[inp.dataset.todas] = val;
+      t.projeto = p;
+    }
     salvar({ telas: lista.telas });
   }));
 

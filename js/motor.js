@@ -1550,6 +1550,7 @@ export function duplicarLista(lista, linhas, { novoId, hoje, por }) {
     sep: null, conf: null, ret: null, origem: lista.id,
     grupo: null // a cópia é uma lista solta, não mais uma sala do evento de origem
   });
+  delete nova.manter_lista;   // a cópia volta a acompanhar o projeto dela
   const novas = (linhas || []).map(l => Object.assign({}, l, {
     id: novoId(), lista: id,
     origens: (l.origens || []).map(o => Object.assign({}, o, { tela: o.tela ? mapaTela.get(o.tela) || null : null })),
