@@ -160,7 +160,7 @@ No **Projeto da sala**, em cima, a sala vista de frente, em escala (zoom − / +
    pequenas + 3 grandes, 4 de grandes e 2 de pequenas) saem 4 portas de 14, 10, 10 e 20 placas, **todas com 336 × 1.680
    px** (EDIDs iguais). Os **circuitos** de AC seguem as portas: **sobem e descem como o cabo de sinal**, sejam quais
    forem as placas (pedido do Caio, 07/12/2026 — antes o "3 NT 0,5 × 1 por circuito" cortava a coluna no meio). Só
-   passando do limite por cabo (4,4 kW) a porta se divide, em colunas inteiras. A Plenária (NT Flexível 45 × 4 m com colunas
+   passando do limite por cabo (3 kW) a porta se divide, em colunas inteiras. A Plenária (NT Flexível 45 × 4 m com colunas
    de NT 0,5 × 1): 45 portas = 45 circuitos, o maior com 1.992 W. Nas folhas, a placa grande sai inteira, com a
    etiqueta *WH-168x336* e o consumo dela no AC.
 2. **Sinal** — escolha o padrão do cabo de cada tela pelos desenhos (o canto onde começa e o sentido, como a NovaStar
@@ -356,9 +356,9 @@ pixels — e de gabinetes, se houver —, **repartidas por igual** (9 colunas co
 map do Calculator reparte igual). Linha que não cabe numa porta: a tela vira faixas iguais (fileira
 de 40 com limite 23 → 2 de 20). *Encher a porta* (o "Livre" do Calculator) = uma corrente só. O canto, o sentido e
 a serpentina vêm do Calculator; aqui, o automático escolhe o sentido que usa menos portas (empate: o que reparte
-por igual). Cada bloco de porta é um **circuito** — um cabo de energia (dividido se passar do **limite por cabo**, 4,4 kW, ou do máximo de gabinetes do
+por igual). Cada bloco de porta é um **circuito** — um cabo de energia (dividido se passar do **limite por cabo**, 3 kW, ou do máximo de gabinetes do
 painel — o NT 50×100 usa 3, da L'Oréal: 1 tronco por coluna; esse máximo nunca corta uma coluna no meio, então o
-NT 50×100 de 4 m fica com 1 circuito de 4 placas por coluna); a régua junta circuitos até **7,04 kW**. Os dois limites ficam em *Energia e processamento da sala* (*Limite por cabo* e *Limite por régua*); o padrão é 4,4 kW por cabo (20 A × 220 V) e 7,04 kW por régua (32 A × 220 V) — pedido do Caio, 08/12/2026 (antes 3,5 e 7,5 kW). Quantidade fixada à mão não muda com o limite, mas a **sugestão** dela acompanha (o aviso *Quantidades que você fixou* mostra a conta nova — na Piscina do John Deere: powercon 10 m fixado em 10, a regra passou a sugerir 5). Os **racks** enchem até as saídas: 9 réguas
+NT 50×100 de 4 m fica com 1 circuito de 4 placas por coluna); a régua junta circuitos até **7,04 kW**. Os dois limites ficam em *Energia e processamento da sala* (*Limite por cabo* e *Limite por régua*); o padrão é 3 kW por cabo e 7,04 kW por régua (32 A × 220 V) — pedidos do Caio, 08/12/2026 (por cabo: 3,5 → 4,4 → 3 kW; por régua: antes 7,5 kW). A tela sem desenho (m² ou nº de gabinetes) também usa o limite por cabo da sala. Quantidade fixada à mão não muda com o limite, mas a **sugestão** dela acompanha (o aviso *Quantidades que você fixou* mostra a conta nova — na Piscina do John Deere: powercon 10 m fixado em 10, a regra passou a sugerir 5). Os **racks** enchem até as saídas: 9 réguas
 num rack de 9 — a 10ª abre o 2º — e as réguas se repartem **por igual** (15 → 8 + 7; 24 → 8 + 8 + 8; pedido do Caio,
 07/12/2026: a Plenária de 45 m saía com 4 racks de 4). *Réguas por rack*, na sala, ainda aceita um número (até as
 saídas do rack); vazio é o padrão.
@@ -404,7 +404,7 @@ bancada também entra na *Produção da equipe* da Manutenção e no relatório 
 - **Regras** = calibradas em ~30 telas das listas conferidas (`Desktop\Bagun\LISTAS (ATUALIZADO)`). Nas
   telas simples (e conferido contra as listas de outubro/2026: Amgen, Fico, L’Oréal, Sandoz, Vertex, Mulli) o sistema acerta os cases em 97% dos casos (±15%), réguas e pranchas em 100%/97%, jumpers em 87%.
   O Honda 6 × 3,5 m sai idêntico à lista conferida (é um dos testes automáticos).
-- **Limites de energia** (definidos pelo Caio em 08/12/2026): **4,4 kW por cabo** (20 A) e **7,04 kW por régua** (32 A) —
+- **Limites de energia** (definidos pelo Caio em 08/12/2026): **3 kW por cabo** e **7,04 kW por régua** (32 A) —
   mudam os powercon de 10 m, as réguas e os racks. Ficam no Projeto da sala.
 - **A confirmar**: pixels por porta (**650.000**) — muda os cabos de 20 m. Fica em Catálogo → item do painel.
 
@@ -492,4 +492,4 @@ banco de verdade — exclusão vira marcação, para todos os aparelhos ficarem 
 | `js/ui/*.js` | as telas |
 | `js/permissoes.js` | quem pode o quê (módulos, níveis, modelos prontos) — o banco usa a mesma tabela |
 | `supabase-led.sql` | banco, permissões por pessoa (RLS), tempo real e o administrador |
-| `test/` | `node --test` dentro de `led/` — 117 testes (perdas, cabeamento, portas à mão, energia, processamento e projeto técnico, critérios de aceite, Honda 6 × 3,5 m, Syngenta, Borges e Costa, sincronização offline) |
+| `test/` | `node --test` dentro de `led/` — 118 testes (perdas, cabeamento, portas à mão, energia, processamento e projeto técnico, critérios de aceite, Honda 6 × 3,5 m, Syngenta, Borges e Costa, sincronização offline) |

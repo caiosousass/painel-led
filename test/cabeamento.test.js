@@ -78,11 +78,14 @@ test('portas desenhadas à mão (editor): viram as portas e os circuitos; tela q
   assert.equal(pl.dados.sem_porta, 0);
   assert.equal(pl.dados.portas_excedem, 1);                       // 30 × 28.224 px passa de 650 mil
   assert.deepEqual(pl.energia.circuitos.map(c => c.gabinetes), [15, 15, 15]);   // 30 gab de V10 (4 kW) passam de 3,5 kW = 2 circuitos
-  // limite por cabo padrão (4,4 kW, 08/12/2026): os 4 kW da porta grande cabem num cabo só
-  assert.equal(Cab.PROJETO_PADRAO.kw_circuito, 4.4);
+  // limite por cabo padrão (3 kW, pedido do Caio em 08/12/2026 — antes 4,4): a porta grande (4 kW) vai em 2 cabos
+  assert.equal(Cab.PROJETO_PADRAO.kw_circuito, 3);
   assert.equal(Cab.PROJETO_PADRAO.kw_regua, 7.04);
   const padrao = Cab.planoTela(tela(9, 5, { portas_manual: [cam(0, 15), cam(3, 30)] }));
-  assert.deepEqual(padrao.energia.circuitos.map(c => c.gabinetes), [15, 30]);
+  assert.deepEqual(padrao.energia.circuitos.map(c => c.gabinetes), [15, 15, 15]);
+  // o que foi digitado na sala vale: com 4,4 kW, os 4 kW da porta grande cabem num cabo só
+  const digitado = Cab.planoTela(tela(9, 5, { portas_manual: [cam(0, 15), cam(3, 30)], kw_circuito: 4.4 }));
+  assert.deepEqual(digitado.energia.circuitos.map(c => c.gabinetes), [15, 30]);
   // "Limpar": desenho à mão sem porta nenhuma
   const vazio = Cab.planoTela(tela(9, 5, { portas_manual: [] }));
   assert.equal(vazio.dados.portas.length, 0);
@@ -888,4 +891,15 @@ test('lista no PDF do projeto: observação curta numa linha; comprida em duas l
     assert.equal(ls.length, 2);
     assert.ok(ls[1].endsWith('…') && longa.startsWith(ls[0] + ' ' + ls[1].slice(0, -1)));
   }
+});
+
+test('limite por cabo também na tela sem desenho (m² / nº de gabinetes): padrão 3 kW, e o digitado na sala vale', () => {
+  const cat = catalogoInicial();
+  const t = { id: 'e1', nome: 'Estimada', painel: 'led-v10', modo: 'gabinetes', gabinetes: 40, montagem: 'chao' };
+  // 40 V10 × 135 W = 5,4 kW: até 3 kW cabem 22 por cabo → 2 circuitos
+  assert.equal(M.planoSala([t], cat, {}).circuitos, 2);
+  // com 6 kW digitados na sala, 44 por cabo → 1 circuito (antes a tela sem desenho ignorava o limite da sala)
+  assert.equal(M.planoSala([Object.assign({}, t, { projeto: { kw_circuito: 6 } })], cat, {}).circuitos, 1);
+  // 1,5 kW → 11 por cabo → 4 circuitos
+  assert.equal(M.planoSala([Object.assign({}, t, { projeto: { kw_circuito: 1.5 } })], cat, {}).circuitos, 4);
 });

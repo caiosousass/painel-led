@@ -128,10 +128,10 @@ async function iniciar() {
 /* Regras padrão novas: troca sozinho se ninguém editou regra à mão; se editou, só avisa (Ajustes). */
 async function atualizarRegrasPadrao() {
   // o "por quê?" que mudou sem mudar a conta (só o texto): v73 — os racks enchem até as saídas;
-  // v78 — limite por cabo 4,4 kW e por régua 7,04 kW (pedido do Caio, 08/12/2026)
+  // v78 — limite por cabo 4,4 kW e por régua 7,04 kW; v83 — limite por cabo 3 kW (pedidos do Caio, 08/12/2026)
   if (ctx.admin()) {
     const seed = new Map(regrasIniciais().map(r => [r.id, r]));
-    const textoVelho = r => (r.id === 'r-rack-9-racks-9' ? /até 4 réguas por rack/ : /3,5 kW|7,5 kW/).test(r.obs || '');
+    const textoVelho = r => (r.id === 'r-rack-9-racks-9' ? /até 4 réguas por rack/ : /3,5 kW|7,5 kW|4,4 kW/).test(r.obs || '');
     const velhas = D.estado.regras.filter(r => seed.has(r.id) && seed.get(r.id).obs !== r.obs && textoVelho(r));
     if (velhas.length) await D.salvar('regras', velhas.map(r => Object.assign({}, r, { obs: seed.get(r.id).obs })), { silencioso: true });
   }

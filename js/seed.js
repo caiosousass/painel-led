@@ -6,7 +6,7 @@
  * falta do que não sabe; quem contar preenche no Catálogo).
  *
  * PAINÉIS: medidas, pixels, peso e consumo vêm do Projetech Calculator (PANELS).
- * pixels por porta (650.000) é PADRÃO A CONFIRMAR. Gabinetes por circuito: vazio = pelo consumo (até o limite por cabo, 4,4 kW por
+ * pixels por porta (650.000) é PADRÃO A CONFIRMAR. Gabinetes por circuito: vazio = pelo consumo (até o limite por cabo, 3 kW por
  * circuito de powercon — no projeto da Syngenta cada bloco de porta, 21 gabinetes de V10, é um circuito); o NT 50×100
  * tem 3 (L’Oréal: 1 tronco por coluna) — esse máximo não corta coluna (4 m = 4 por circuito) e não vale na tela de
  * placas misturadas (lá o circuito sobe e desce com a porta, como o sinal).
@@ -193,7 +193,7 @@ export function regrasIniciais() {
     R({ item: 'rj-1m', paineis: JUMPER_1M, base: 'gabinetes', reserva: 0.05, multiplo: 10, obs: 'Um jumper de dados por gabinete, +5%, em dezenas — sempre igual ao powercon 1 m nas listas.' }),
     R({ item: 'pc-15', paineis: ['led-nt-50x100'], base: 'gabinetes', reserva: 0.05, multiplo: 10, obs: 'NT 50×100 (gabinete de 1 m de altura) usa jumper de 1,5 m — L’Oréal 6 × 3 m levou 50.' }),
     R({ item: 'rj-15', paineis: ['led-nt-50x100'], base: 'gabinetes', reserva: 0.05, multiplo: 10, obs: 'NT 50×100 usa jumper de dados de 1,5 m — L’Oréal 6 × 3 m levou 50.' }),
-    R({ item: 'pc-10m', base: 'circuitos_projeto', adicional: 1, obs: 'Do projeto: 1 cabo de 10 m por circuito (da régua até o 1º gabinete) + 1 reserva. Cada porta é um circuito (um cabo), dividido em colunas inteiras se passar do limite por cabo (4,4 kW, ajustável no projeto) — como no projeto da Syngenta; nas listas conferidas o powercon 10 m quase sempre bate com o RJ45 20 m.' }),
+    R({ item: 'pc-10m', base: 'circuitos_projeto', adicional: 1, obs: 'Do projeto: 1 cabo de 10 m por circuito (da régua até o 1º gabinete) + 1 reserva. Cada porta é um circuito (um cabo), dividido em colunas inteiras se passar do limite por cabo (3 kW, ajustável no projeto) — como no projeto da Syngenta; nas listas conferidas o powercon 10 m quase sempre bate com o RJ45 20 m.' }),
     R({ item: 'rj-20m', base: 'cabos_dados', adicional: 1, obs: 'Do projeto: 1 cabo de 20 m por porta de dados (2 com backup ligado na tela) + 1 reserva.' }),
     R({ item: 'regua-pc', base: 'reguas', obs: 'Do projeto: 1 régua Steck/Powercon por descida de energia (fecha colunas até 7,04 kW de consumo máximo — ajustável no projeto).' }),
     R({ escopo: 'lista', item: 'rack-9', base: 'racks_9', obs: 'Do projeto da sala: as réguas de todas as telas em racks de 9 saídas, cheios até as 9 — a 10ª régua abre o 2º rack — e repartidas por igual (15 réguas → 2 racks, 8 + 7; 24 → 3 racks de 8). Ajustável no projeto (Réguas por rack).' }),

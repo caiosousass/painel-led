@@ -220,7 +220,7 @@ function geometriaMista(tela, mx) {
   const A = mx.modelos.a, gl = num(A.larg_m) || 0.5, ls = Object.keys(mx.modelos);
   const area = m => (num(m.larg_m) || 0.5) * (num(m.alt_m) || 0.5);
   const porCase = m => num(m.por_case) || 6;
-  const porCirc = m => num(m.por_circuito) || (num(m.w_max) ? Math.max(1, Math.floor(3500 / num(m.w_max))) : 12);
+  const porCirc = m => num(m.por_circuito) || (num(m.w_max) ? Math.max(1, Math.floor(PROJETO_PADRAO.kw_circuito * 1000 / num(m.w_max))) : 12);
   const casesDe = (n, m) => (n ? arredonda(n / porCase(m), 'cima') : 0);
   const circDe = (n, m) => (n ? arredonda(n / porCirc(m), 'cima') : 0);
   const soma = f => ls.reduce((s, l) => s + f(mx.n[l], mx.modelos[l]), 0);
@@ -300,8 +300,8 @@ export function geometria(tela, painel, outros) {
   const pxPorGab = num(p.px_l) * num(p.px_a);
   const pixels = gabinetes * pxPorGab;
   const porCase = num(p.por_case) || 6;
-  // sem desenho (m² / nº de gabinetes): circuitos pelo máximo de gabinetes do painel ou pelo consumo (limite por cabo, 4,4 kW)
-  const porCirc = num(p.por_circuito) || (num(p.w_max) ? Math.max(1, Math.floor(3500 / num(p.w_max))) : 12);
+  // sem desenho (m² / nº de gabinetes): circuitos pelo máximo de gabinetes do painel ou pelo consumo (limite por cabo padrão, 3 kW)
+  const porCirc = num(p.por_circuito) || (num(p.w_max) ? Math.max(1, Math.floor(PROJETO_PADRAO.kw_circuito * 1000 / num(p.w_max))) : 12);
   const pxPorta = num(p.px_porta) || 650000;
   const chao = (tela.montagem || 'chao') === 'chao' && colunas > 0 && linhas > 0;
   // mão francesa e pesos: a regra da equipe (a mesma do Calculator), com palco e segunda linha

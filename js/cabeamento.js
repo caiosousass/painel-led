@@ -25,12 +25,12 @@ const num = v => {
 
 /* Por tela. inicio: canto onde o cabo começa · sentido: auto | vertical | horizontal · serpentina ·
  * portas: 'colunas' (linhas inteiras, padrão) | 'cheia' (enche a porta, quebra a linha) · px_porta ·
- * max_gab_porta · kw_circuito (o "limite por cabo": 4,4 kW = 20 A × 220 V) · kw_regua (7,04 kW = 32 A × 220 V; os dois
- * a pedido do Caio, 08/12/2026 — antes 3,5 e 7,5) · reguas_rack (0 = até encher as saídas do rack) · rack · controladora ·
+ * max_gab_porta · kw_circuito (o "limite por cabo": 3 kW — pedido do Caio, 08/12/2026; antes 4,4 e, antes disso, 3,5) ·
+ * kw_regua (7,04 kW = 32 A × 220 V; pedido do Caio, 08/12/2026 — antes 7,5) · reguas_rack (0 = até encher as saídas do rack) · rack · controladora ·
  * backup (2 cabos por porta) · bkp_mesma (a reserva nas saídas que sobram da mesma CVT/controladora, em vez da BKP) */
 export const PROJETO_PADRAO = {
   inicio: 'inf-esq', sentido: 'auto', serpentina: true, portas: 'colunas', px_porta: 0, max_gab_porta: 0,
-  backup: false, bkp_mesma: false, kw_circuito: 4.4, kw_regua: 7.04, reguas_rack: 0, rack: 'rack-9', processadora: '', controladora: 'auto'
+  backup: false, bkp_mesma: false, kw_circuito: 3, kw_regua: 7.04, reguas_rack: 0, rack: 'rack-9', processadora: '', controladora: 'auto'
 };
 export const RACKS = { 'rack-5': 5, 'rack-9': 9, 'rack-12': 12 };
 /* Quantas réguas cabem num rack: todas as saídas dele — a 10ª régua abre o 2º rack de 9 (pedido do Caio,
@@ -390,7 +390,7 @@ function planoTelaMisto(t) {
 
   // ---- circuitos: cada porta é um circuito — sobe e desce como o cabo de sinal, sejam quais forem as placas (pedido
   // do Caio, 07/12/2026: "pode fazer o cabeamento subindo e descendo independente dos modelos estarem misturados");
-  // passando do limite do cabo (4,4 kW), divide em colunas inteiras. O máximo de placas por circuito do modelo
+  // passando do limite do cabo (3 kW), divide em colunas inteiras. O máximo de placas por circuito do modelo
   // (NT 0,5 × 1: 3) não vale aqui: cortava a coluna no meio (3 grandes | 1 + 2 | 2) ----
   const limW = Math.max(0.1, num(cfg.kw_circuito) || PROJETO_PADRAO.kw_circuito) * 1000;
   const parte = b => {   // quanto do circuito a placa ocupa (pelo consumo dela: 1 / quantas cabem num circuito)
@@ -694,7 +694,10 @@ export function planoSala(telas, sala) {
     let portas, circuitos, reguas;
     if (pl) { portas = pl.dados.portas.length; circuitos = pl.energia.circuitos.length; reguas = pl.energia.reguas.length; }
     else {
-      portas = num(e.portas); circuitos = num(e.circuitos);
+      portas = num(e.portas);
+      // sem desenho: circuitos pelo máximo de gabinetes do painel ou pelo consumo, até o limite por cabo desta sala
+      const porCirc = num(p.por_circuito) || (num(p.w_max) ? Math.max(1, Math.floor((num(cfg.kw_circuito) || PROJETO_PADRAO.kw_circuito) * 1000 / num(p.w_max))) : 0);
+      circuitos = porCirc ? Math.ceil(gab / porCirc) : num(e.circuitos);
       reguas = g.potencia_max_w ? Math.ceil(g.potencia_max_w / ((num(cfg.kw_regua) || PROJETO_PADRAO.kw_regua) * 1000)) : 0;
     }
     // reserva na mesma CVT: cada CVT leva os 2 cabos de cada porta (o "até 8 cabos" conta os dois)
