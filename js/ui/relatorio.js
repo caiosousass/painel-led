@@ -3,6 +3,7 @@
  * Indicadores no topo, evolução no tempo, por painel, defeitos, por técnico (ou a parte do técnico na equipe),
  * cobertura semana a semana (fiscalização), fila de conserto e os registros um a um. */
 import { COR, colunas, barras, medidor, legenda, n } from './graficos.js';
+import { tabelaPessoas, quadroPessoas } from './producao.js';
 
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 const curto = s => String(s || '').replace('Case de Led ', '');
@@ -48,14 +49,19 @@ export function htmlRelatorioManutencao(ctx, { de, ate, titulo, tecnico } = {}) 
   const graficoCases = colunas({ rotulos: rotEv, dicas: dicaEv, apagadas: ev.map(p => p.futuro), altura: 150, largura: 400,
     series: [{ nome: 'Cases', cor: COR.agua, valores: ev.map(p => p.cases) }] });
 
-  // ---- produção da equipe dia a dia (geral, até 2 meses): cada técnico com a sua cor ----
+  // ---- produção por pessoa (manutenção + bancada, cada coisa na sua coluna) e o dia a dia de cada um ----
+  // até 2 semanas: dia a dia; até ~2 meses: semana a semana; mais que isso só a tabela por técnico
+  const qp = M.producaoPorPessoa({ manutlog: ctx.est.manutlog, producao: ctx.est.producao }, { de, ate, hoje: ctx.hoje(), cobrados: ctx.cobrados(ate) });
+  const dur = M.D.dif(de, ate) + 1;
+  const qq = dur <= 14 ? qp : dur <= 62 ? M.producaoPorPessoa({ manutlog: ctx.est.manutlog, producao: ctx.est.producao }, { de, ate, hoje: ctx.hoje(), cobrados: ctx.cobrados(ate), porSemana: true }) : null;
+  const so = q => (tecnico ? Object.assign({}, q, { pessoas: q.pessoas.filter(p => p.nome === tecnico) }) : q);
   let producaoEquipe = '';
-  if (!tecnico && M.D.dif(de, ate) <= 62) {
-    const pe = M.producaoEquipe(ctx.est.manutlog, { de, ate }, ctx.est.producao), CP = [COR.azul, COR.laranja, COR.agua, COR.violeta, '#c2417a', '#8a6d1f'];
-    const vis = pe.pessoas.slice(0, CP.length), outros = pe.pessoas.slice(CP.length);
-    const series = vis.map((p, i) => ({ nome: p, cor: CP[i], valores: pe.dias.map(x => x.porPessoa.get(p) || 0) }))
-      .concat(outros.length ? [{ nome: 'Outros', cor: '#9ca3af', valores: pe.dias.map(x => outros.reduce((a, p) => a + (x.porPessoa.get(p) || 0), 0)) }] : []);
-    if (pe.total && pe.dias.length > 1) producaoEquipe = `<section class="rel-sec"><h2>Produção da equipe por dia <small>peças por técnico — manutenção (módulos + cases) + bancada</small></h2>${legenda(series)}${colunas({ rotulos: pe.dias.map(x => x.data.slice(8, 10)), dicas: pe.dias.map(x => B.dataSemana(x.data)), apagadas: pe.dias.map(x => x.data > ctx.hoje()), series })}</section>`;
+  if (tecnico) {
+    if (qq && dur > 1 && so(qq).pessoas.length) producaoEquipe = `<section class="rel-sec"><h2>${dur <= 14 ? 'Dia a dia' : 'Semana a semana'} <small>manutenção + bancada</small></h2>${quadroPessoas(ctx, so(qq), { hoje: ctx.hoje() })}</section>`;
+  } else if (qp.pessoas.length) {
+    producaoEquipe = `<section class="rel-sec quebra-ok"><h2>Produção por técnico <small>manutenção + bancada · cada coisa na sua coluna</small></h2>${tabelaPessoas(ctx, qp)}
+      <p class="nota">O relatório de cada técnico sai em Manutenção → Gerar relatório → escolha o nome.</p>
+      ${qq && dur > 1 ? `<h2 style="margin-top:12px">${dur <= 14 ? 'Dia a dia' : 'Semana a semana'} por técnico</h2>${quadroPessoas(ctx, qq, { hoje: ctx.hoje() })}` : ''}</section>`;
   }
 
   // ---- bancada do período (geral): por técnico e por tipo de trabalho ----
@@ -81,15 +87,9 @@ export function htmlRelatorioManutencao(ctx, { de, ate, titulo, tecnico } = {}) 
   });
   const defeitos = [...res.porDefeito.entries()].sort((a, b) => b[1].modulos - a[1].modulos);
   const graficoDefeitos = barras({ linhas: defeitos.map(([d, v]) => ({ rotulo: ctx.DEFEITOS_MANUT[d] || d, valores: [v.modulos] })), series: [{ nome: 'Módulos', cor: COR.violeta }], largura: 400, rotuloLarg: 150 });
+  // geral: cada técnico já está na "Produção por técnico" (tabela e dia a dia); do técnico: a parte dele na equipe
   let blocoPessoas = '';
-  if (!tecnico) {
-    const trocaPessoa = new Map();
-    for (const e of r.registros) if (e.acao === 'troca_modulo' && (e.unidade || 'modulos') === 'modulos') trocaPessoa.set(e.tecnico || '—', (trocaPessoa.get(e.tecnico || '—') || 0) + (+e.qtd || 0));
-    const pessoas = [...res.porPessoa.entries()].sort((a, b) => (b[1].modulos + b[1].cases) - (a[1].modulos + a[1].cases));
-    blocoPessoas = `<section class="rel-sec"><h2>Por técnico</h2>${legenda([S_TROCA, S_REPARO])}
-      ${pessoas.length ? barras({ linhas: pessoas.map(([p, v]) => ({ rotulo: p, valores: [trocaPessoa.get(p) || 0, v.modulos - (trocaPessoa.get(p) || 0)], extra: [v.cases ? n(v.cases) + ' cases' : '', v.minutos ? n(v.minutos / 60) + ' h' : '', v.registros + ' reg.'].filter(Boolean).join(' · ') })), series: [S_TROCA, S_REPARO], rotuloLarg: 150, extraLarg: 150 }) : '<p class="vazio">Ninguém registrou manutenção no período.</p>'}
-      <p class="nota">O relatório de cada técnico sai em Manutenção → Gerar relatório → escolha o nome.</p></section>`;
-  } else {
+  if (tecnico) {
     const p = r.participacao, eq = p.equipe;
     const linha = (rot, frac, a, b, cor, trilho) => `<div class="part"><div class="part-r"><b>${rot}</b><span>${Math.round(frac * 100)}% · ${n(a)} de ${n(b)}</span></div>${medidor(frac, { cor, trilho })}</div>`;
     blocoPessoas = `<section class="rel-sec"><h2>Parte de ${esc(tecnico)} no trabalho da equipe</h2>
@@ -245,6 +245,29 @@ const ESTILO = `<style>
 .rel table.t td small{color:var(--mudo)}
 .rel table.t tr{break-inside:avoid}
 .rel .vazio{color:var(--mudo);margin:4px 0}
+.rel .pp-rola{border:1px solid var(--linha);border-radius:8px;overflow:hidden}
+.rel .pp-tab,.rel .pp-quadro{width:100%;border-collapse:collapse;font-size:10.5px;font-variant-numeric:tabular-nums}
+.rel .pp-tab th,.rel .pp-tab td,.rel .pp-quadro th,.rel .pp-quadro td{padding:4px 6px;border-bottom:1px solid var(--linha);text-align:left;vertical-align:top}
+.rel .pp-quadro td,.rel .pp-quadro th{border-left:1px solid var(--linha)}
+.rel .pp-quadro .pp-n{border-left:0;white-space:nowrap;position:static;background:#fff;color:var(--tinta)}
+.rel .pp-quadro thead .pp-n{background:var(--fundo);color:var(--mudo)}
+.rel .pp-rola{overflow:visible}
+.rel .pp-tab thead th,.rel .pp-quadro thead th{font-size:9px;text-transform:uppercase;color:var(--mudo);background:var(--fundo)}
+.rel .pp-tab .n{text-align:right;white-space:nowrap}
+.rel .pp-tab small{color:var(--mudo)}
+.rel .pp-tab tfoot th,.rel .pp-tab tfoot td,.rel .pp-quadro tfoot th,.rel .pp-quadro tfoot td{border-top:1.5px solid var(--tinta2);font-weight:700}
+.rel .pp-z{color:var(--mudo)}
+.rel .pp-falta{color:${COR.critico};font-weight:700}
+.rel .pp-nc{color:var(--mudo);font-size:9px}
+.rel .pp-c{text-align:center}
+.rel .pp-fds{opacity:.6}
+.rel .pp-cel{text-align:center;white-space:nowrap;color:var(--mudo)}
+.rel .pp-cel.tem{background:#f1f8f1;color:var(--tinta);font-weight:600}
+.rel .pp-cel.falta{background:#fdf2f2;color:${COR.critico};font-weight:700}
+.rel .pp-cel.fut{opacity:.45}
+.rel .pp-cel.pp-tot,.rel .pp-quadro thead .pp-tot{background:var(--fundo);color:var(--tinta);font-weight:700}
+.rel .pp-leg{font-size:9.5px;color:var(--mudo);margin:4px 0 0}
+.rel tr{break-inside:avoid}
 .rel .nota{color:var(--mudo);font-size:10px;margin:6px 0 0}
 .rel .ass{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;margin-top:30px;break-inside:avoid}
 .rel .ass div{border-top:1px solid var(--tinta);padding-top:4px;text-align:center;color:var(--tinta2);font-size:11px}

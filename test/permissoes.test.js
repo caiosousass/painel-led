@@ -53,3 +53,18 @@ test('o banco (supabase-led.sql) usa o mesmo modelo de técnico e as mesmas tabe
     for (const m of modulos) assert.ok(linha.includes(`led_pode('${m}')`), `${tabela}: falta ${m} no SQL`);
   }
 });
+
+test('equipe da produção: ativos, sem administrador, com editar em Manutenção ou Bancada; mantém o "desde"', () => {
+  const membros = [
+    { nome: 'Caio', papel: 'admin' },
+    { nome: 'Zé', papel: 'membro', permissoes: P.PERFIS.tecnico.permissoes },
+    { nome: 'Ana', papel: 'membro', permissoes: P.PERFIS.separacao.permissoes },
+    { nome: 'Lia', papel: 'membro', permissoes: P.PERFIS.consulta.permissoes },          // só vê: não é cobrada
+    { nome: 'Rui', papel: 'membro', permissoes: P.PERFIS.tecnico.permissoes, ativo: false }
+  ];
+  const p1 = P.equipeProducao(membros, null, '2026-12-09');
+  assert.deepEqual(p1, [{ nome: 'Ana', desde: '2026-12-09' }, { nome: 'Zé', desde: '2026-12-09' }]);
+  assert.equal(P.equipeProducao(membros, { pessoas: p1 }, '2026-12-20'), null);          // nada mudou
+  const p2 = P.equipeProducao(membros.concat([{ nome: 'Bia', papel: 'membro', permissoes: {} }]), { pessoas: p1 }, '2026-12-20');  // sem nada configurado = técnico
+  assert.deepEqual(p2, [{ nome: 'Ana', desde: '2026-12-09' }, { nome: 'Bia', desde: '2026-12-20' }, { nome: 'Zé', desde: '2026-12-09' }]);
+});

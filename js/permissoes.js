@@ -84,3 +84,15 @@ export function podeGravar(u, tabela) {
   if (tabela === 'atividade') return !!u;
   return (GRAVA[tabela] || []).some(m => podeEditar(u, m));
 }
+
+/* Quem é cobrado na produção (Manutenção → quadro por técnico): quem está ativo, não é administrador e pode editar
+ * Manutenção ou Bancada. Vira um documento que todos leem (o técnico não lê a tabela da equipe no banco).
+ * `desde` = quando a pessoa entrou na lista (mantém o de antes). Devolve as pessoas, ou null se nada mudou. */
+export function equipeProducao(membros, atual, hoje) {
+  const antes = new Map(((atual && atual.pessoas) || []).map(p => [p.nome, p]));
+  const pessoas = (membros || [])
+    .filter(m => m && m.ativo !== false && !ehAdmin(m) && (m.nome || m.email) && (podeEditar(m, 'manutencao') || podeEditar(m, 'bancada')))
+    .map(m => { const nome = m.nome || m.email; return { nome, desde: (antes.get(nome) || {}).desde || hoje }; })
+    .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+  return atual && JSON.stringify(atual.pessoas || []) === JSON.stringify(pessoas) ? null : pessoas;
+}

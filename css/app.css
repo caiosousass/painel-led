@@ -582,6 +582,39 @@ body.cheio-mt .mt-quadro{max-height:calc(100vh - 150px)}
 .mn-dia.fut{opacity:.45}
 .stat .sub.verde{color:#16a34a}.stat .sub.vermelho{color:#dc2626}
 
+/* Manutenção: abas e produção por pessoa (tabela por técnico, quadro pessoas × dias, ficha) */
+.mn-abas{margin:0 0 14px}
+.pp-rola{overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--line);border-radius:12px}
+.pp-tab,.pp-quadro{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+.pp-tab th,.pp-tab td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+.pp-tab thead th,.pp-quadro thead th{font-size:11px;text-transform:uppercase;letter-spacing:.03em;color:var(--mut);font-weight:700;background:var(--sutil);white-space:nowrap}
+.pp-tab tbody th{font-weight:700;white-space:nowrap}
+.pp-tab .n{text-align:right;white-space:nowrap}
+.pp-tab small{color:var(--mut2);font-weight:500}
+.pp-tab tfoot th,.pp-tab tfoot td{border-bottom:0;border-top:2px solid var(--line2);font-weight:700}
+.pp-tab tbody tr:last-child th,.pp-tab tbody tr:last-child td{border-bottom:0}
+.pp-z{color:var(--mut2)}
+.pp-tab td.pp-oque{min-width:200px;white-space:normal}
+.pp-falta{color:var(--t-vermelho);font-weight:700;white-space:nowrap}
+.pp-nc{color:var(--mut2);font-weight:500;font-size:11px;border:1px solid var(--line);border-radius:6px;padding:0 5px;margin-left:4px}
+.pp-linha-falta th,.pp-linha-falta td{background:rgba(208,59,59,.08)}
+.pp-abre{font-weight:700;padding:0;text-align:left}
+.pp-quadro th,.pp-quadro td{border-bottom:1px solid var(--line);border-left:1px solid var(--line);padding:6px 6px}
+.pp-quadro .pp-n{position:sticky;left:0;z-index:1;background:var(--card);text-align:left;white-space:nowrap;border-left:0;font-weight:700;min-width:96px}
+.pp-quadro thead .pp-n{background:var(--sutil)}
+.pp-quadro .pp-c{text-align:center;line-height:1.2}
+.pp-quadro .pp-c small{font-weight:500;text-transform:none;letter-spacing:0}
+.pp-quadro .pp-fds{opacity:.6}
+.pp-quadro .pp-hoje{color:var(--acc)}
+.pp-cel{text-align:center;font-size:12px;line-height:1.35;min-width:58px;white-space:nowrap;color:var(--mut2)}
+.pp-cel.tem{background:rgba(12,163,12,.10);color:var(--txt);font-weight:600}
+.pp-cel.falta{background:rgba(208,59,59,.14);color:var(--t-vermelho);font-weight:700;font-size:11px}
+.pp-cel.fut{opacity:.4}
+.pp-cel.pp-tot,.pp-quadro thead .pp-tot{background:var(--sutil);color:var(--txt);font-weight:700}
+.pp-quadro tfoot th,.pp-quadro tfoot td{border-top:2px solid var(--line2);border-bottom:0}
+.pp-quadro tbody tr:last-child th,.pp-quadro tbody tr:last-child td{border-bottom:0}
+.pp-leg{font-size:12px;color:var(--mut);margin:6px 2px 0}
+
 /* barra das salas (lista e projeto da sala) */
 .salas-bar .chip .mut2{font-weight:600;margin-left:3px}
 .salas-bar .chip.add-sala{color:var(--acc);border-style:dashed}

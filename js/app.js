@@ -1,6 +1,6 @@
 /* Projetech · Painel de LED — casca do app: login, navegação, contexto compartilhado pelas telas. */
 import * as M from './motor.js';
-import { abrirDados } from './dados.js';
+import { abrirDados, ID_EQUIPE_PRODUCAO } from './dados.js';
 import { catalogoInicial, regrasIniciais, VERSAO_REGRAS, VERSAO_CATALOGO, ITENS_NOVOS, CATEGORIAS, TIPOS_PRODUCAO, DEFEITOS, ACOES_MANUT, DEFEITOS_MANUT, UNIDADES_MANUT } from './seed.js';
 import { HISTORICO } from './historico.js';
 import { CONFIG } from './config.js';
@@ -73,6 +73,20 @@ const ctx = {
   nomeItem: id => { const c = D.estado.catalogo.find(x => x.id === id); return c ? c.nome : M.ehAvulso(id) ? M.nomeAvulso(id) : '(item removido)'; },
   lista: id => D.estado.listas.find(l => l.id === id) || null,
   linhasDa: id => D.estado.linhas.filter(l => l.lista === id),
+  /* Quem é cobrado na produção (Map nome → desde): a lista que o administrador mantém pela Equipe; sem ela, quem
+   * registrou nos 30 dias até `ate`. */
+  cobrados: ate => M.cobradosProducao(D.estado.equipeProducao, { manutlog: D.estado.manutlog, producao: D.estado.producao }, { ate, hoje: D.hoje() }),
+  /* O administrador mantém a lista dos cobrados a partir da Equipe (membros: os que ele já carregou, ou busca). */
+  atualizarEquipeProducao: async membros => {
+    if (D.modo !== 'nuvem' || !Perm.ehAdmin(D.usuario)) return;
+    try {
+      const ms = membros || await D.membros();
+      const atual = D.estado.equipeProducao;
+      const pessoas = Perm.equipeProducao(ms, atual, D.hoje());
+      if (!pessoas) return;
+      await D.salvar('catalogo', { id: ID_EQUIPE_PRODUCAO, nome: 'Equipe da produção (quem registra)', cat: '_sistema', ativo: false, ordem: 999999, qtd: null, pessoas }, { silencioso: true });
+    } catch (e) { console.warn('Lista da produção não atualizou:', e); }
+  },
   estadoEstoque: () => ({ catalogo: D.estado.catalogo, listas: D.estado.listas, linhas: D.estado.linhas, movimentos: D.estado.movimentos, manutencoes: D.estado.manutencoes, manutlog: D.estado.manutlog }),
   /* "Costuma ir": compara com listas que usaram o mesmo painel (LiteVision leva cabo DC, P3.9 não);
    * com pouco histórico daquele painel, compara com todas as de painel no chão. */
@@ -332,6 +346,7 @@ async function aposSincronizar() {
     await atualizarCatalogo();
     await atualizarRegrasPadrao();
   } catch (e) { console.error(e); }
+  ctx.atualizarEquipeProducao();
   atualizarBadges();
   agendarRender();
 }

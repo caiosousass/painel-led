@@ -1,10 +1,15 @@
-/* Tela: Manutenção — o que foi feito nos módulos dos painéis de LED.
- * Em cima o registro rápido; no meio o acompanhamento (dia, semana ou mês): os números comparados com o período
- * anterior, a produção da equipe dia a dia por técnico, por técnico, por painel, defeitos, os dias sem registro e
- * os registros; embaixo a fila do que voltou com avaria dos eventos e ainda espera conserto. */
+/* Tela: Manutenção — o que foi feito nos módulos dos painéis de LED, e quanto cada um produziu.
+ * Em abas: Registrar (o registro rápido e o que você já registrou hoje) · Acompanhamento (dia, semana ou mês: os
+ * números da equipe, cada técnico numa linha, o quadro pessoas × dias, módulos por dia, por painel, defeitos e os
+ * registros) · Por técnico (a ficha de uma pessoa: os números dela vs o período anterior, dia a dia, o que fez e os
+ * registros) · Aguardando conserto (o que voltou com avaria dos eventos). A produção soma manutenção e bancada, mas
+ * nunca coisas diferentes entre si (módulo, case, peça de bancada): cada uma na sua coluna. */
 import { abrirRelatorio } from './relatorio.js';
 import { COR, colunas, barras, legenda, n } from './graficos.js';
+import { tabelaPessoas, quadroPessoas, partes } from './producao.js';
 
+let aba = null;           // 'registrar' | 'acompanhar' | 'tecnico' | 'fila' (null = automático)
+let pessoaSel = null;     // a ficha aberta em "Por técnico"
 let escala = 'semana';    // o acompanhamento: 'dia' | 'semana' | 'mes'
 let ref = null;           // a data do período mostrado (null = hoje)
 let verRegistros = null;  // lista de registros aberta (null = automático: fechada no mês)
@@ -22,118 +27,197 @@ function periodo(ctx) {
 }
 const NOME_ESC = { dia: 'Dia', semana: 'Semana', mes: 'Mês' };
 const MESES_L = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
-const CORES_PESSOA = [COR.azul, COR.laranja, COR.agua, COR.violeta, '#c2417a', '#8a6d1f'];
+const DS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+const S_T = { nome: 'Trocados', cor: COR.azul }, S_R = { nome: 'Reparados', cor: COR.laranja };
 
-/* O acompanhamento do período: números (vs período anterior), produção da equipe, por técnico, por painel,
- * defeitos, dias sem registro e os registros. Os gráficos são os do relatório (impressos iguais). */
-function acompanhamentoHtml(ctx, { de, ate }) {
-  const { B, M } = ctx;
-  const hoje = ctx.hoje();
-  const r = M.relatorioManutencao({ manutlog: ctx.est.manutlog, manutencoes: ctx.est.manutencoes }, { de, ate, hoje });
-  const res = r.resumo;
-  const rb = M.resumoProducao((ctx.est.producao || []).filter(e => e.data >= de && e.data <= ate));   // a bancada do período
-  // com o que comparar: o dia útil anterior; na semana/mês em andamento, o mesmo trecho do período anterior
-  let antP, rotAnt;
+// quem abre a ficha de quem: o administrador, a de todos; os outros, só a própria
+const podeFicha = (ctx, nome) => ctx.admin() || nome === ctx.quem();
+const abaInicial = ctx => (ctx.admin() || !ctx.pode('manutencao') ? 'acompanhar' : 'registrar');
+
+/* Com o que comparar: o dia útil anterior; na semana/mês em andamento, o mesmo trecho do período anterior */
+function anteriorDe(ctx, { de, ate }) {
+  const { B, M } = ctx, hoje = ctx.hoje();
   if (escala === 'dia') {
     let d = M.D.mais(de, -1);
     while ([0, 6].includes(M.D.diaSemana(d))) d = M.D.mais(d, -1);
-    antP = { de: d, ate: d }; rotAnt = 'vs ' + B.dataSemana(d);
-  } else {
-    const p = M.periodoVista(escala, M.deslocarVista(escala, de, -1)), qual = escala === 'semana' ? 'da semana anterior' : 'do mês anterior';
-    if (de <= hoje && hoje <= ate) { const fim = M.D.mais(p.de, M.D.dif(de, hoje)); antP = { de: p.de, ate: fim > p.ate ? p.ate : fim }; rotAnt = 'vs o mesmo trecho ' + qual; }
-    else { antP = p; rotAnt = 'vs ' + (escala === 'semana' ? 'a semana anterior' : 'o mês anterior'); }
+    return { de: d, ate: d, rot: 'vs ' + B.dataSemana(d) };
   }
-  const ant = (() => { const x = M.resumoManutencao(ctx.est.manutlog.filter(e => e.data >= antP.de && e.data <= antP.ate)), t = (x.porAcao.get('troca_modulo') || { modulos: 0 }).modulos; return { trocados: t, reparados: x.modulos - t, cases: x.cases }; })();
-  const titulo = escala === 'dia' ? B.dataSemana(de) + (de === hoje ? ' (hoje)' : '')
+  const p = M.periodoVista(escala, M.deslocarVista(escala, de, -1)), qual = escala === 'semana' ? 'da semana anterior' : 'do mês anterior';
+  if (de <= hoje && hoje <= ate) { const fim = M.D.mais(p.de, M.D.dif(de, hoje)); return { de: p.de, ate: fim > p.ate ? p.ate : fim, rot: 'vs o mesmo trecho ' + qual }; }
+  return { de: p.de, ate: p.ate, rot: 'vs ' + (escala === 'semana' ? 'a semana anterior' : 'o mês anterior') };
+}
+const comp = (rotAnt, v, a) => {
+  const d = v - a;
+  return `<div class="sub ${d > 0 ? 'verde' : d < 0 ? 'vermelho' : ''}">${d === 0 ? '= ' : d > 0 ? '▲ ' + n(d) + ' ' : '▼ ' + n(-d) + ' '}${rotAnt} (${n(a)})</div>`;
+};
+function tituloPeriodo(ctx, { de, ate }) {
+  const { B } = ctx, hoje = ctx.hoje();
+  return escala === 'dia' ? B.dataSemana(de) + (de === hoje ? ' (hoje)' : '')
     : escala === 'semana' ? `Semana de ${B.dataBR(de)} a ${B.dataBR(ate)}${de <= hoje && hoje <= ate ? ' (esta)' : ''}`
     : MESES_L[+de.slice(5, 7) - 1] + ' de ' + de.slice(0, 4);
-  const naoPassa = de > hoje || (escala === 'dia' ? de === hoje : ate >= hoje);
-  const comp = (v, a) => {
-    const d = v - a;
-    return `<div class="sub ${d > 0 ? 'verde' : d < 0 ? 'vermelho' : ''}">${d === 0 ? '= ' : d > 0 ? '▲ ' + n(d) + ' ' : '▼ ' + n(-d) + ' '}${rotAnt} (${n(a)})</div>`;
-  };
+}
+// a produção por pessoa do período (dia a dia; no mês, o quadro vai por semana)
+const producao = (ctx, { de, ate }, porSemana = false) => ctx.M.producaoPorPessoa({ manutlog: ctx.est.manutlog, producao: ctx.est.producao }, { de, ate, hoje: ctx.hoje(), cobrados: ctx.cobrados(ate), porSemana });
+
+/* Módulos por dia (trocados / reparados), de uma pessoa ou da equipe — um tipo de coisa só */
+function graficoModulos(ctx, q, totais) {
+  const { B, M } = ctx, hoje = ctx.hoje();
+  if (!totais.some(t => t.modulos)) return '';
+  const rot = q.colunas.map(c => (escala === 'semana' ? DS[M.D.diaSemana(c.de)] + ' ' + c.de.slice(8, 10) : String(+c.de.slice(8, 10))));
+  return legenda([S_T, S_R]) + `<div class="g-quadro">${colunas({ rotulos: rot, dicas: q.colunas.map(c => B.dataSemana(c.de)), apagadas: q.colunas.map(c => c.de > hoje), altura: 170, largura: 720,
+    series: [Object.assign({ valores: totais.map(t => t.trocados) }, S_T), Object.assign({ valores: totais.map(t => t.reparados) }, S_R)] })}</div>`;
+}
+
+/* A barra do período (Dia / Semana / Mês, ‹ ›, Hoje, Relatório) — igual no Acompanhamento e na ficha */
+function barraPeriodo(ctx, p, titulo, rotRel) {
+  const { B } = ctx, hoje = ctx.hoje();
+  const naoPassa = p.de > hoje || (escala === 'dia' ? p.de === hoje : p.ate >= hoje);
+  return `<h2>${B.ico('manut')} ${B.esc(titulo)}
+    <span class="dir"><span class="abas mn-esc">${['dia', 'semana', 'mes'].map(k => `<button data-esc="${k}" class="${escala === k ? 'on' : ''}">${NOME_ESC[k]}</button>`).join('')}</span>
+      <button class="btn sm vista-nav" data-d="-1" title="Anterior">‹</button>${naoPassa ? '' : '<button class="btn sm vista-nav" data-d="1" title="Próximo">›</button>'}
+      ${ref && ref !== hoje ? '<button class="btn sm vista-hoje">Hoje</button>' : ''}
+      <button class="btn sm imprimir" title="${B.esc(rotRel)}">${B.ico('print')} Relatório</button></span></h2>`;
+}
+
+/* ---------- Acompanhamento: a equipe no período ---------- */
+function acompanhamentoHtml(ctx, p) {
+  const { B, M } = ctx;
+  const { de, ate } = p;
+  const r = M.relatorioManutencao({ manutlog: ctx.est.manutlog, manutencoes: ctx.est.manutencoes }, { de, ate, hoje: ctx.hoje() });
+  const res = r.resumo;
+  const q = producao(ctx, p), qa = producao(ctx, anteriorDe(ctx, p)), rotAnt = anteriorDe(ctx, p).rot;
+  const t = q.total, a = qa.total;
   const stats = [
-    ['Módulos trocados', r.trocados, ant.trocados],
-    ['Módulos reparados', r.reparados, ant.reparados],
-    ['Cases revisados / limpos', res.cases, ant.cases]
-  ].map(([rot, v, a]) => `<div class="stat"><div class="rot">${rot}</div><b>${n(v)}</b>${comp(v, a)}</div>`).join('')
-    + `<div class="stat"><div class="rot">Registros</div><b>${n(res.registros)}</b><div class="sub">${res.diasComRegistro} dia${res.diasComRegistro === 1 ? '' : 's'} com registro${r.horas ? ' · ' + n(r.horas) + ' h' : ''}</div></div>`
-    + `<div class="stat"><div class="rot">Consertos da fila</div><b>${n(r.fila.consertadas)}</b><div class="sub">peças consertadas${r.fila.descartadas ? ' · ' + n(r.fila.descartadas) + ' descartadas' : ''}</div></div>`
-    + `<div class="stat"><div class="rot">Bancada</div><b>${n(rb.pecas)}</b><div class="sub">peças · ${rb.registros} tarefa${rb.registros === 1 ? '' : 's'}${rb.minutos ? ' · ' + n(rb.minutos / 60) + ' h' : ''}</div></div>`;
+    ['Módulos trocados', t.trocados, a.trocados],
+    ['Módulos reparados', t.reparados, a.reparados],
+    ['Cases revisados / limpos', t.cases, a.cases],
+    ['Bancada (peças)', t.bancada, a.bancada]
+  ].map(([rot, v, x]) => `<div class="stat"><div class="rot">${rot}</div><b>${n(v)}</b>${comp(rotAnt, v, x)}</div>`).join('')
+    + `<div class="stat"><div class="rot">Registros</div><b>${n(t.registros)}</b><div class="sub">${t.dias} dia${t.dias === 1 ? '' : 's'} com registro${t.minutos ? ' · ' + n(t.minutos / 60) + ' h' : ''}</div></div>`
+    + `<div class="stat"><div class="rot">Consertos da fila</div><b>${n(r.fila.consertadas)}</b><div class="sub">peças consertadas${r.fila.descartadas ? ' · ' + n(r.fila.descartadas) + ' descartadas' : ''}</div></div>`;
+  const link = nome => podeFicha(ctx, nome);
 
-  // produção da equipe dia a dia, cada técnico com a sua cor (no dia: só o "por técnico")
-  const pe = M.producaoEquipe(ctx.est.manutlog, { de, ate }, ctx.est.producao);
-  const vis = pe.pessoas.slice(0, CORES_PESSOA.length), outros = pe.pessoas.slice(CORES_PESSOA.length);
-  const series = vis.map((p, i) => ({ nome: p, cor: CORES_PESSOA[i], valores: pe.dias.map(d => d.porPessoa.get(p) || 0) }))
-    .concat(outros.length ? [{ nome: 'Outros', cor: '#9ca3af', valores: pe.dias.map(d => outros.reduce((a, p) => a + (d.porPessoa.get(p) || 0), 0)) }] : []);
-  const DS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
-  const rot = pe.dias.map(d => (escala === 'semana' ? DS[M.D.diaSemana(d.data)] + ' ' + d.data.slice(8, 10) : String(+d.data.slice(8, 10))));
-  const producao = escala === 'dia' ? '' : `<section class="mn-sec"><h3>Produção da equipe <small>peças por dia — manutenção (módulos + cases) + bancada</small></h3>
-    ${pe.total ? legenda(series) + `<div class="g-quadro">${colunas({ rotulos: rot, series, dicas: pe.dias.map(d => B.dataSemana(d.data)), apagadas: pe.dias.map(d => d.data > hoje), altura: 190, largura: 720 })}</div>`
-      : '<p class="muted" style="margin:0">Nada produzido no período.</p>'}</section>`;
-
-  // por técnico (trocados / reparados) com cases, horas e registros
-  const S_T = { nome: 'Trocados', cor: COR.azul }, S_R = { nome: 'Reparados', cor: COR.laranja };
-  const trocaPessoa = new Map();
-  for (const e of r.registros) if (e.acao === 'troca_modulo' && (e.unidade || 'modulos') === 'modulos') trocaPessoa.set(e.tecnico || '—', (trocaPessoa.get(e.tecnico || '—') || 0) + (+e.qtd || 0));
-  const vazio = { modulos: 0, cases: 0, minutos: 0, registros: 0 };
-  const nomes = [...new Set([...res.porPessoa.keys(), ...rb.porPessoa.keys()])];
-  const pessoas = nomes.map(p => [p, res.porPessoa.get(p) || vazio, rb.porPessoa.get(p)])
-    .sort((a, b) => (b[1].modulos + b[1].cases + ((b[2] || {}).pecas || 0)) - (a[1].modulos + a[1].cases + ((a[2] || {}).pecas || 0)));
-  const porTecnico = `<section class="mn-sec"><h3>Por técnico <small>módulos (e cases, bancada, horas)</small></h3>
-    ${pessoas.length ? legenda([S_T, S_R]) + `<div class="g-quadro">${barras({ linhas: pessoas.map(([p, v, b]) => ({ rotulo: p, valores: [trocaPessoa.get(p) || 0, v.modulos - (trocaPessoa.get(p) || 0)],
-        extra: [v.cases ? n(v.cases) + ' cases' : '', b ? 'bancada ' + n(b.pecas) + ' pç' : '', (v.minutos + (b ? b.minutos : 0)) ? n((v.minutos + (b ? b.minutos : 0)) / 60) + ' h' : ''].filter(Boolean).join(' · ') })), series: [S_T, S_R], rotuloLarg: 130, extraLarg: 210, largura: 720 })}</div>`
-      : '<p class="muted" style="margin:0">Ninguém registrou manutenção nem bancada no período.</p>'}</section>`;
+  const porTecnico = `<section class="mn-sec"><h3>Por técnico <small>manutenção e bancada, cada coisa na sua coluna${ctx.admin() ? ' · toque no nome para a ficha' : ''}</small></h3>${tabelaPessoas(ctx, q, { link })}</section>`;
+  const qq = escala === 'mes' ? producao(ctx, p, true) : q;
+  const quadro = escala === 'dia' || !q.pessoas.length ? '' : `<section class="mn-sec"><h3>${escala === 'mes' ? 'Semana a semana' : 'Dia a dia'} por técnico</h3>${quadroPessoas(ctx, qq, { hoje: ctx.hoje(), link })}</section>`;
+  const modulos = escala === 'dia' ? '' : graficoModulos(ctx, q, q.totalColunas);
+  const blocoModulos = modulos ? `<section class="mn-sec"><h3>Módulos por dia <small>a equipe</small></h3>${modulos}</section>` : '';
 
   // por painel e defeitos
   const paineis = [...res.porPainel.entries()].sort((a, b) => (b[1].modulos + b[1].cases) - (a[1].modulos + a[1].cases));
   const defeitos = [...res.porDefeito.entries()].sort((a, b) => b[1].modulos - a[1].modulos);
   const painelDef = res.registros ? `<div class="mn-duas">
-    <section class="mn-sec"><h3>Por painel <small>módulos</small></h3><div class="g-quadro">${barras({ linhas: paineis.map(([p, v]) => ({ rotulo: curto(ctx.nomeItem(p)), valores: [v.modulos], extra: v.cases ? n(v.cases) + ' cases' : '' })), series: [{ nome: 'Módulos', cor: COR.azul }], largura: 420, rotuloLarg: 150, extraLarg: 60 })}</div></section>
+    <section class="mn-sec"><h3>Por painel <small>módulos</small></h3><div class="g-quadro">${barras({ linhas: paineis.map(([pp, v]) => ({ rotulo: curto(ctx.nomeItem(pp)), valores: [v.modulos], extra: v.cases ? n(v.cases) + ' cases' : '' })), series: [{ nome: 'Módulos', cor: COR.azul }], largura: 420, rotuloLarg: 150, extraLarg: 60 })}</div></section>
     <section class="mn-sec"><h3>Defeitos <small>módulos</small></h3>${defeitos.length ? `<div class="g-quadro">${barras({ linhas: defeitos.map(([d, v]) => ({ rotulo: ctx.DEFEITOS_MANUT[d] || d, valores: [v.modulos] })), series: [{ nome: 'Módulos', cor: COR.violeta }], largura: 420, rotuloLarg: 150 })}</div>` : '<p class="muted" style="margin:0">Nenhum defeito registrado.</p>'}</section>
   </div>` : '';
 
-  // dias sem registro de manutenção (semana e mês): dia útil que já passou sem nenhum fica em vermelho (a bancada não conta aqui)
-  let cobertura = '';
-  if (escala !== 'dia') {
-    const peM = M.producaoEquipe(ctx.est.manutlog, { de, ate });
-    const cel = peM.dias.map(d => {
-      const ds = M.D.diaSemana(d.data), util = ds >= 1 && ds <= 5, futuro = d.data > hoje;
-      const cls = futuro ? 'fut' : d.registros ? 'tem' : util && d.data < hoje ? 'falta' : 'vazio';
-      return `<span class="mn-dia ${cls}" title="${B.esc(B.dataSemana(d.data))}: ${d.registros} registro(s)">${escala === 'semana' ? DS[ds] + ' ' : ''}${+d.data.slice(8, 10)}</span>`;
-    }).join('');
-    const faltam = peM.dias.filter(d => { const ds = M.D.diaSemana(d.data); return ds >= 1 && ds <= 5 && d.data < hoje && !d.registros; }).length;
-    cobertura = `<section class="mn-sec"><h3>Registro de manutenção dia a dia ${faltam ? `<span class="pill vermelho">${faltam} dia${faltam === 1 ? '' : 's'} útil${faltam === 1 ? '' : 'eis'} sem registro</span>` : peM.dias.some(d => d.data < hoje) ? '<span class="pill verde">todos os dias úteis com registro</span>' : ''}</h3>
-      <div class="mn-dias">${cel}</div></section>`;
-  }
-
-  return { titulo, naoPassa, html: `<div class="stats">${stats}</div>${producao}${porTecnico}${painelDef}${cobertura}`, regs: r.registros };
+  return `<div class="stats">${stats}</div>${porTecnico}${quadro}${blocoModulos}${painelDef}`;
 }
 
-export function render(ctx) {
+/* Os registros de manutenção (e, na ficha, de bancada também), dia a dia */
+function registrosHtml(ctx, regs, banc, { comNome = true } = {}) {
   const { B, M } = ctx;
+  const todos = regs.map(e => ({ e, b: false })).concat(banc.map(e => ({ e, b: true })))
+    .sort((x, y) => (y.e.data + (y.e.criado_em || '')).localeCompare(x.e.data + (x.e.criado_em || '')));
+  const porDia = M.agrupar(todos.map(x => Object.assign({ _b: x.b }, x.e)), 'data');
+  return [...porDia.entries()].map(([d, es]) => `<h3 class="ck-cat" style="margin:12px 0 4px">${B.dataSemana(d)}</h3>${es.map(e => e._b ? `
+      <div class="linha-flex" style="padding:8px 0;border-bottom:1px solid var(--line)">
+        <span class="cresce"><b>Bancada · ${B.esc(ctx.TIPOS_PRODUCAO[e.tipo] || e.tipo)}</b>${e.item ? ' · ' + B.esc(ctx.nomeItem(e.item)) : ''}${+e.qtd ? ' · <b>' + B.num(e.qtd) + '</b>' : ''}
+          ${e.descricao ? `<br><span class="peq muted">${B.esc(e.descricao)}</span>` : ''} <span class="peq mut2">${comNome ? '· ' + B.esc(e.tecnico || '') : ''}${e.minutos ? ' · ' + e.minutos + ' min' : ''}</span></span>
+      </div>` : `
+      <div class="linha-flex" style="padding:8px 0;border-bottom:1px solid var(--line)" data-e="${B.esc(e.id)}">
+        <span class="cresce"><b>${B.esc(nomeAcao(ctx, e.acao))}</b> · ${B.esc(curto(ctx.nomeItem(e.painel)))}${e.case ? ' · case ' + B.esc(e.case) : ''} · <b>${B.num(e.qtd)} ${B.esc(ctx.UNIDADES_MANUT[e.unidade] || e.unidade || '')}</b>
+          <br><span class="peq muted">${B.esc(ctx.DEFEITOS_MANUT[e.defeito] || '')}${e.obs ? ' — ' + B.esc(e.obs) : ''}</span> <span class="peq mut2">${comNome ? '· ' + B.esc(e.tecnico || '') : ''}${e.minutos ? ' · ' + e.minutos + ' min' : ''}</span></span>
+        ${ctx.admin() || (e.tecnico === ctx.quem() && ctx.pode('manutencao')) ? `<button class="icon-btn sm apagar" title="Apagar">${B.ico('trash')}</button>` : ''}
+      </div>`).join('')}`).join('');
+}
+
+/* ---------- Ficha do técnico ---------- */
+function fichaHtml(ctx, nome, p) {
+  const { B, M } = ctx;
+  const { de, ate } = p, hoje = ctx.hoje();
+  const ant = anteriorDe(ctx, p);
+  const q = producao(ctx, p), qa = producao(ctx, ant);
+  const vz = { trocados: 0, reparados: 0, modulos: 0, cases: 0, gabinetes: 0, bancada: 0, tarefas: 0, minutos: 0, registros: 0, dias: 0, faltas: 0, uteis: 0 };
+  const eu = q.pessoas.find(x => x.nome === nome) || { nome, cobrado: false, total: vz, colunas: q.colunas.map(() => vz) };
+  const t = eu.total, a = (qa.pessoas.find(x => x.nome === nome) || { total: vz }).total;
+  const stats = [
+    ['Módulos trocados', t.trocados, a.trocados],
+    ['Módulos reparados', t.reparados, a.reparados],
+    ['Cases revisados / limpos', t.cases, a.cases],
+    ['Bancada (peças)', t.bancada, a.bancada],
+    ['Tarefas de bancada', t.tarefas, a.tarefas]
+  ].map(([rot, v, x]) => `<div class="stat"><div class="rot">${rot}</div><b>${n(v)}</b>${comp(ant.rot, v, x)}</div>`).join('')
+    + `<div class="stat"><div class="rot">Dias com registro</div><b>${n(t.dias)}</b><div class="sub ${t.faltas ? 'vermelho' : ''}">${t.faltas ? `${t.faltas} dia${t.faltas === 1 ? '' : 's'} út${t.faltas === 1 ? 'il' : 'eis'} sem registro` : eu.cobrado ? 'nenhum dia útil sem registro' : 'não é cobrado (avulso)'}${t.minutos ? ' · ' + n(t.minutos / 60) + ' h' : ''}</div></div>`;
+
+  // dia a dia: os dias com registro e os que faltaram (até hoje)
+  const regs = ctx.est.manutlog.filter(e => (e.tecnico || '—') === nome && e.data >= de && e.data <= ate);
+  const banc = (ctx.est.producao || []).filter(e => (e.tecnico || '—') === nome && e.data >= de && e.data <= ate);
+  const fez = d => {
+    const m = new Map();
+    for (const e of regs) if (e.data === d) { const k = nomeAcao(ctx, e.acao); m.set(k, (m.get(k) || 0) + (+e.qtd || 0)); }
+    for (const e of banc) if (e.data === d) { const k = ctx.TIPOS_PRODUCAO[e.tipo] || e.tipo; m.set(k, (m.get(k) || 0) + (+e.qtd || 0)); }
+    return [...m.entries()].map(([k, v]) => B.esc(k) + (v ? ' ' + n(v) : '')).join(' · ');
+  };
+  const dias = q.colunas.map((c, i) => ({ c, x: eu.colunas[i] })).filter(({ c, x }) => c.de <= hoje && (x.registros || x.faltas)).reverse();
+  const diaADia = escala === 'dia' ? '' : `<section class="mn-sec"><h3>Dia a dia <small>${dias.length ? 'os dias com registro e os dias úteis sem nada' : ''}</small></h3>
+    ${dias.length ? `<div class="pp-rola"><table class="pp-tab"><thead><tr><th>Dia</th><th class="n">Trocados</th><th class="n">Reparados</th><th class="n">Cases</th><th class="n">Bancada</th><th class="n">Horas</th><th>O que fez</th></tr></thead><tbody>
+      ${dias.map(({ c, x }) => x.registros ? `<tr><th>${B.dataSemana(c.de)}</th><td class="n">${x.trocados ? n(x.trocados) : '<span class="pp-z">—</span>'}</td><td class="n">${x.reparados ? n(x.reparados) : '<span class="pp-z">—</span>'}</td><td class="n">${x.cases ? n(x.cases) : '<span class="pp-z">—</span>'}</td>
+        <td class="n">${x.tarefas ? (x.bancada ? n(x.bancada) + ' pç' : x.tarefas + ' tar.') : '<span class="pp-z">—</span>'}</td><td class="n">${x.minutos ? n(x.minutos / 60) : '<span class="pp-z">—</span>'}</td><td class="peq pp-oque">${fez(c.de)}</td></tr>`
+        : `<tr class="pp-linha-falta"><th>${B.dataSemana(c.de)}</th><td colspan="6"><span class="pp-falta">sem registro</span></td></tr>`).join('')}
+    </tbody></table></div>` : '<p class="muted" style="margin:0">Nada registrado no período.</p>'}</section>`;
+  const modulos = escala === 'dia' ? '' : graficoModulos(ctx, q, eu.colunas);
+
+  // o que fez no período: cada tipo de trabalho com a sua unidade
+  const oque = new Map();
+  for (const e of regs) { const k = 'm:' + e.acao + ':' + (e.unidade || 'modulos'); const x = oque.get(k) || { rot: nomeAcao(ctx, e.acao), un: ctx.UNIDADES_MANUT[e.unidade || 'modulos'] || '', q: 0, reg: 0 }; x.q += +e.qtd || 0; x.reg++; oque.set(k, x); }
+  for (const e of banc) { const k = 'b:' + e.tipo; const x = oque.get(k) || { rot: 'Bancada · ' + (ctx.TIPOS_PRODUCAO[e.tipo] || e.tipo), un: 'peças', q: 0, reg: 0 }; x.q += +e.qtd || 0; x.reg++; oque.set(k, x); }
+  const oqueHtml = oque.size ? `<section class="mn-sec"><h3>O que fez no período</h3><div class="pp-rola"><table class="pp-tab"><thead><tr><th>Trabalho</th><th class="n">Quantidade</th><th class="n">Registros</th></tr></thead><tbody>
+    ${[...oque.values()].sort((x, y) => y.reg - x.reg).map(x => `<tr><th>${B.esc(x.rot)}</th><td class="n">${x.q ? n(x.q) + ' <small>' + B.esc(x.un) + '</small>' : '<span class="pp-z">—</span>'}</td><td class="n">${x.reg}</td></tr>`).join('')}</tbody></table></div></section>` : '';
+
+  const registros = `<section class="mn-sec"><h3>Registros <small>${regs.length + banc.length}</small></h3>
+    ${regs.length + banc.length ? registrosHtml(ctx, regs, banc, { comNome: false }) : '<p class="muted" style="margin:0">Nenhum registro no período.</p>'}</section>`;
+  return `<div class="stats">${stats}</div>${diaADia}${modulos ? `<section class="mn-sec"><h3>Módulos por dia</h3>${modulos}</section>` : ''}${oqueHtml}${registros}`;
+}
+
+/* quem aparece para escolher a ficha: o administrador vê todos (do período e os cobrados); os outros, só a si */
+function pessoasDaFicha(ctx, p) {
+  if (!ctx.admin()) return [ctx.quem()];
+  const nomes = producao(ctx, p).pessoas.map(x => x.nome);
+  if (!nomes.includes(ctx.quem()) && ctx.pode('manutencao')) nomes.push(ctx.quem());
+  return nomes;
+}
+
+export function render(ctx, params = []) {
+  const { B, M } = ctx;
+  // vindo de um aviso do Início: #/manutencao/tecnico/<nome>
+  if (params[0] === 'tecnico' && params[1]) {
+    aba = 'tecnico'; pessoaSel = params[1];
+    try { history.replaceState(null, '', '#/manutencao'); } catch (e) { /* sem history: segue */ }
+  }
+  if (!aba) aba = abaInicial(ctx);
+  if (aba === 'registrar' && !ctx.pode('manutencao')) aba = 'acompanhar';
   const leds = ctx.est.catalogo.filter(c => c.cat === 'led' && c.ativo !== false);
   if (!painelSel || !leds.some(c => c.id === painelSel)) painelSel = (leds.find(c => c.id === 'led-v10') || leds[0] || {}).id;
-  const { de, ate } = periodo(ctx);
-  const ac = acompanhamentoHtml(ctx, { de, ate });
-  const abreRegs = verRegistros == null ? escala !== 'mes' : verRegistros;
-  const regs = ctx.est.manutlog.filter(e => e.data >= de && e.data <= ate)
-    .sort((a, b) => (b.data + (b.criado_em || '')).localeCompare(a.data + (a.criado_em || '')));
-  const res = M.resumoManutencao(regs);
-  const trocados = (res.porAcao.get('troca_modulo') || { modulos: 0 }).modulos;
-  const reparados = res.modulos - trocados;
-  const porDia = M.agrupar(regs, 'data');
+  const p = periodo(ctx);
+  const { de, ate } = p;
   const un = unidadeDaAcao(ctx, acaoSel);
+  const hoje = ctx.hoje();
 
   // fila de conserto (avarias do retorno + o que for aberto à mão)
   const abertas = ctx.est.manutencoes.filter(m => M.STATUS_MANUT_ABERTA.includes(m.status)).sort((a, b) => String(a.aberta_em).localeCompare(String(b.aberta_em)));
   const concluidas = ctx.est.manutencoes.filter(m => !M.STATUS_MANUT_ABERTA.includes(m.status)).sort((a, b) => String(b.concluida_em || '').localeCompare(String(a.concluida_em || ''))).slice(0, 30);
 
-  return `
-  <div class="cab"><div class="cresce"><h1>Manutenção</h1><div class="sub">O que foi feito nos módulos dos painéis — por dia, semana e mês, e quanto a equipe produziu.</div></div>
+  const abas = [ctx.pode('manutencao') ? ['registrar', 'Registrar'] : null, ['acompanhar', 'Acompanhamento'], ['tecnico', ctx.admin() ? 'Por técnico' : 'Minha produção'], ['fila', 'Conserto' + (abertas.length ? ` (${abertas.length})` : '')]].filter(Boolean);
+  const cab = `<div class="cab"><div class="cresce"><h1>Manutenção</h1><div class="sub">O que foi feito nos módulos dos painéis, e quanto cada um produziu (manutenção e bancada) por dia, semana e mês.</div></div>
     <div class="acoes"><button class="btn relatorio">${B.ico('print')} Gerar relatório</button></div></div>
+  <div class="abas mn-abas">${abas.map(([k, t]) => `<button data-aba="${k}" class="${aba === k ? 'on' : ''}">${B.esc(t)}</button>`).join('')}</div>`;
 
-  ${ctx.pode('manutencao') ? `<div class="card"><h2>${B.ico('manut')} Registrar manutenção</h2>
+  if (aba === 'registrar') {
+    const meusHoje = ctx.est.manutlog.filter(e => e.tecnico === ctx.quem() && e.data === hoje).sort((a, b) => String(b.criado_em || '').localeCompare(String(a.criado_em || '')));
+    const bancHoje = (ctx.est.producao || []).filter(e => e.tecnico === ctx.quem() && e.data === hoje);
+    const qh = M.producaoPorPessoa({ manutlog: meusHoje, producao: bancHoje }, { de: hoje, ate: hoje }).total;
+    return cab + `<div class="card"><h2>${B.ico('manut')} Registrar manutenção</h2>
     <div class="grade g2 m1">
       <label class="campo"><span>Painel</span><select class="f-painel">${leds.map(c => `<option value="${B.esc(c.id)}" ${c.id === painelSel ? 'selected' : ''}>${B.esc(curto(c.nome))}</option>`).join('')}</select></label>
       <label class="campo"><span>Case nº (opcional)</span><input class="f-case" data-k="m-case" placeholder="Ex.: 12, ou 12 e 15"></label>
@@ -149,33 +233,42 @@ export function render(ctx) {
     </div>
     <label class="campo" style="margin-top:10px"><span>Observação</span><input class="f-obs" data-k="m-obs" placeholder="Ex.: módulo do canto superior direito, 2 LEDs vermelhos"></label>
     <div class="grade g2 m1" style="margin-top:10px">
-      <label class="campo"><span>Data</span><input type="date" class="f-data" value="${ctx.hoje()}"></label>
+      <label class="campo"><span>Data</span><input type="date" class="f-data" value="${hoje}"></label>
       <div class="campo"><span>&nbsp;</span><button class="btn pri grande registrar">${B.ico('check')} Registrar</button></div>
     </div>
   </div>
-` : ''}
-  <div class="card mn-acomp"><h2>${B.ico('manut')} ${B.esc(ac.titulo)}
-    <span class="dir"><span class="abas mn-esc">${['dia', 'semana', 'mes'].map(k => `<button data-esc="${k}" class="${escala === k ? 'on' : ''}">${NOME_ESC[k]}</button>`).join('')}</span>
-      <button class="btn sm vista-nav" data-d="-1" title="Anterior">‹</button>${ac.naoPassa ? '' : '<button class="btn sm vista-nav" data-d="1" title="Próximo">›</button>'}
-      ${ref && ref !== ctx.hoje() ? '<button class="btn sm vista-hoje">Hoje</button>' : ''}
-      <button class="btn sm imprimir" title="Relatório deste período (imprimir ou PDF)">${B.ico('print')} Relatório</button></span></h2>
-    ${ac.html}
-    <section class="mn-sec"><h3>Registros <small>${regs.length}</small> ${regs.length && escala === 'mes' ? `<button class="link ver-regs">${abreRegs ? 'esconder' : 'mostrar'}</button>` : ''}</h3>
-    ${!regs.length ? '<p class="muted" style="margin:0">Nenhuma manutenção registrada no período.</p>' : abreRegs ? `
-      ${[...porDia.entries()].map(([d, es]) => `<h3 class="ck-cat" style="margin:12px 0 4px">${B.dataSemana(d)}</h3>${es.map(e => `
-        <div class="linha-flex" style="padding:8px 0;border-bottom:1px solid var(--line)" data-e="${B.esc(e.id)}">
-          <span class="cresce"><b>${B.esc(nomeAcao(ctx, e.acao))}</b> · ${B.esc(curto(ctx.nomeItem(e.painel)))}${e.case ? ' · case ' + B.esc(e.case) : ''} · <b>${B.num(e.qtd)} ${B.esc(ctx.UNIDADES_MANUT[e.unidade] || e.unidade || '')}</b>
-            <br><span class="peq muted">${B.esc(ctx.DEFEITOS_MANUT[e.defeito] || '')}${e.obs ? ' — ' + B.esc(e.obs) : ''}</span> <span class="peq mut2">· ${B.esc(e.tecnico || '')}${e.minutos ? ' · ' + e.minutos + ' min' : ''}</span></span>
-          ${ctx.admin() || (e.tecnico === ctx.quem() && ctx.pode('manutencao')) ? `<button class="icon-btn sm apagar" title="Apagar">${B.ico('trash')}</button>` : ''}
-        </div>`).join('')}`).join('')}` : ''}</section>
-  </div>
+  <div class="card"><h2>Hoje você registrou <span class="dir"><button class="link ir-ficha">ver minha produção</button></span></h2>
+    ${meusHoje.length + bancHoje.length ? `<p class="peq" style="margin:0 0 4px"><b>${partes(qh).join(' · ') || qh.registros + ' registro(s)'}</b>${qh.minutos ? ' · ' + n(qh.minutos / 60) + ' h' : ''}</p>${registrosHtml(ctx, meusHoje, bancHoje, { comNome: false })}`
+      : '<p class="muted" style="margin:0">Nada ainda hoje. O que você registrar aqui (e na Bancada) aparece no acompanhamento da equipe.</p>'}
+  </div>`;
+  }
 
-  <div class="card ${abertas.length ? 'aviso' : ''}"><h2>Aguardando conserto <span class="conta">${abertas.length}</span>
+  if (aba === 'fila') {
+    return cab + `<div class="card ${abertas.length ? 'aviso' : ''}"><h2>Aguardando conserto <span class="conta">${abertas.length}</span>
     ${ctx.pode('manutencao') ? `<span class="dir"><button class="btn sm nova-pend">${B.ico('add')} Peça para consertar</button></span>` : ''}</h2>
     <p class="dica" style="margin:0 0 8px">O que voltou com avaria dos eventos cai aqui sozinho. Enquanto está aqui, a peça fica fora do estoque.</p>
     ${abertas.length ? abertas.map(m => cartaoPendencia(ctx, m)).join('') : '<p class="muted" style="margin:0">Nada esperando conserto.</p>'}
     ${concluidas.length ? `<button class="link ver-concl" style="margin-top:8px">${verConcluidas ? 'Esconder' : 'Ver'} consertos concluídos (${concluidas.length})</button>
       ${verConcluidas ? concluidas.map(m => cartaoPendencia(ctx, m)).join('') : ''}` : ''}
+  </div>`;
+  }
+
+  if (aba === 'tecnico') {
+    const nomes = pessoasDaFicha(ctx, p);
+    if (!pessoaSel || !podeFicha(ctx, pessoaSel)) pessoaSel = nomes.includes(ctx.quem()) || !ctx.admin() ? ctx.quem() : nomes[0];
+    if (pessoaSel && ctx.admin() && !nomes.includes(pessoaSel)) nomes.push(pessoaSel);
+    const escolha = ctx.admin() && nomes.length > 1 ? `<div class="chips" style="margin:0 0 12px">${nomes.map(x => `<button class="chip ${x === pessoaSel ? 'on' : ''}" data-pessoa-chip="${B.esc(x)}">${B.esc(x)}</button>`).join('')}</div>` : '';
+    return cab + `<div class="card mn-acomp">${barraPeriodo(ctx, p, (pessoaSel || '—') + ' · ' + tituloPeriodo(ctx, p), 'Relatório de ' + (pessoaSel || '') + ' neste período (imprimir ou PDF)')}
+    ${escolha}${pessoaSel ? fichaHtml(ctx, pessoaSel, p) : '<p class="muted">Ninguém registrou no período.</p>'}</div>`;
+  }
+
+  // Acompanhamento
+  const abreRegs = verRegistros == null ? escala !== 'mes' : verRegistros;
+  const regs = ctx.est.manutlog.filter(e => e.data >= de && e.data <= ate);
+  return cab + `<div class="card mn-acomp">${barraPeriodo(ctx, p, tituloPeriodo(ctx, p), 'Relatório geral deste período (imprimir ou PDF)')}
+    ${acompanhamentoHtml(ctx, p)}
+    <section class="mn-sec"><h3>Registros de manutenção <small>${regs.length}</small> ${regs.length && escala === 'mes' ? `<button class="link ver-regs">${abreRegs ? 'esconder' : 'mostrar'}</button>` : ''}</h3>
+    ${!regs.length ? '<p class="muted" style="margin:0">Nenhuma manutenção registrada no período.</p>' : abreRegs ? registrosHtml(ctx, regs, []) : ''}</section>
   </div>`;
 }
 
@@ -228,8 +321,13 @@ export function ligar(el, ctx) {
   el.querySelectorAll('.vista-nav').forEach(b => { b.onclick = () => { ref = ctx.M.deslocarVista(escala, ref || ctx.hoje(), +b.dataset.d); if (ref > ctx.hoje()) ref = null; ctx.atualizar(); }; });
   if (q('.vista-hoje')) q('.vista-hoje').onclick = () => { ref = null; ctx.atualizar(); };
   if (q('.ver-regs')) q('.ver-regs').onclick = () => { verRegistros = !(verRegistros == null ? escala !== 'mes' : verRegistros); ctx.atualizar(); };
-  // relatório do período que está na tela: geral para o administrador; para os outros, o próprio
-  q('.imprimir').onclick = () => { const p = periodo(ctx); abrirRelatorio(ctx, { de: p.de, ate: p.ate, titulo: NOME_ESC[escala], tecnico: ctx.admin() ? null : ctx.quem() }); };
+  // relatório do período que está na tela: no Acompanhamento, o geral; na ficha, o da pessoa
+  if (q('.imprimir')) q('.imprimir').onclick = () => { const p = periodo(ctx); abrirRelatorio(ctx, { de: p.de, ate: p.ate, titulo: NOME_ESC[escala], tecnico: aba === 'tecnico' ? pessoaSel : null }); };
+  el.querySelectorAll('[data-aba]').forEach(b => { b.onclick = () => { aba = b.dataset.aba; ctx.atualizar(); }; });
+  // o nome do técnico (tabela, quadro) abre a ficha dele; os chips trocam a pessoa da ficha
+  el.querySelectorAll('.pp-abre').forEach(b => { b.onclick = () => { pessoaSel = b.dataset.pessoa; aba = 'tecnico'; ctx.atualizar(); window.scrollTo(0, 0); }; });
+  el.querySelectorAll('[data-pessoa-chip]').forEach(b => { b.onclick = () => { pessoaSel = b.dataset.pessoaChip; ctx.atualizar(); }; });
+  if (q('.ir-ficha')) q('.ir-ficha').onclick = () => { pessoaSel = ctx.quem(); aba = 'tecnico'; ctx.atualizar(); };
   q('.relatorio').onclick = () => escolherRelatorio(ctx);
   el.querySelectorAll('[data-e] .apagar').forEach(b => {
     b.onclick = async () => {
@@ -343,13 +441,13 @@ async function escolherRelatorio(ctx) {
   const hoje = ctx.hoje();
   const tipos = [['hoje', 'Hoje'], ['ontem', 'Ontem'], ['semana', 'Esta semana'], ['semana_passada', 'Semana passada'], ['mes', 'Este mês'], ['mes_passado', 'Mês passado'], ['tres_meses', 'Últimos 3 meses']];
   const per = Object.fromEntries(tipos.map(([k]) => [k, M.periodoRelatorio(k, hoje)]));
-  // o administrador gera o geral e o de qualquer técnico; os outros, só o próprio
+  // todos geram o geral (a equipe) e o próprio; o de outro técnico, só o administrador
   const admin = ctx.admin();
-  const pessoas = admin ? [...new Set(M.tecnicosDaManutencao(ctx.est.manutlog).concat([ctx.quem()]))] : [ctx.quem()];
+  const pessoas = admin ? [...new Set(M.tecnicosDaManutencao(ctx.est.manutlog).concat(M.tecnicosDaManutencao(ctx.est.producao || []), [...ctx.cobrados(hoje).keys()], [ctx.quem()]))] : [ctx.quem()];
   const res = await B.modal({
     titulo: 'Relatório de manutenção',
-    corpo: `<label class="campo"><span>Relatório de</span><select class="f-quem">${admin ? '<option value="">Equipe toda (geral)</option>' : ''}${pessoas.map(p => `<option value="${B.esc(p)}">${B.esc(p)}</option>`).join('')}</select></label>
-      <p class="dica">Indicadores, gráficos por semana, por painel, defeitos, ${admin ? 'por técnico, ' : ''}semanas sem registro, fila de conserto e os registros. Abre na tela; dali imprime ou salva em PDF.</p>
+    corpo: `<label class="campo"><span>Relatório de</span><select class="f-quem"><option value="">Equipe toda (geral)</option>${pessoas.map(p => `<option value="${B.esc(p)}">${B.esc(p)}</option>`).join('')}</select></label>
+      <p class="dica">Indicadores, gráficos por semana, por painel, defeitos, por técnico (e o dia a dia de cada um), semanas sem registro, fila de conserto e os registros. Abre na tela; dali imprime ou salva em PDF.</p>
       <div class="lista-escolha">${tipos.map(([k, t], i) => `<label class="escolha linha-flex"><input type="radio" name="per" value="${k}" ${k === 'semana' ? 'checked' : ''} style="width:18px;height:18px">
         <span class="cresce"><b>${t}</b><small>${B.dataBR(per[k].de, true)} a ${B.dataBR(per[k].ate, true)}</small></span></label>`).join('')}
         <label class="escolha linha-flex"><input type="radio" name="per" value="datas" style="width:18px;height:18px"> <span class="cresce"><b>Escolher as datas</b></span></label></div>

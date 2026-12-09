@@ -1329,6 +1329,11 @@ export function alertas(estado, { hoje, diasAntes = 2, diasManut = 7 }) {
       if (!estado.manutlog.some(e => e.data >= ini && e.data <= hoje)) out.push({ tipo: 'manutencao_semana_vazia', nivel: 'medio', desde: ini });
     }
   }
+  // Por pessoa: quem é cobrado e está há 2 dias úteis ou mais sem registrar nada (manutenção ou bancada)
+  if (estado.cobrados) {
+    for (const s of semRegistroPorPessoa({ manutlog: estado.manutlog, producao: estado.producao }, estado.cobrados, hoje))
+      out.push({ tipo: 'producao_sem_registro', nivel: 'baixo', nome: s.nome, ultimo: s.ultimo, dias: s.dias });
+  }
   const peso = { alto: 0, medio: 1, baixo: 2 };
   return out.sort((a, b) => peso[a.nivel] - peso[b.nivel]);
 }
@@ -1472,6 +1477,105 @@ export function producaoBancada(producao, { de, ate }) {
   }
   const pessoas = [...tot.entries()].sort((a, b) => b[1] - a[1]).map(([p]) => p);
   return { pessoas, dias, total: dias.reduce((a, x) => a + x.total, 0) };
+}
+
+/* ---------- Produção por pessoa: o quadro pessoas × dias e a ficha do técnico ----------
+ * Nunca soma coisas diferentes: módulos (trocados / reparados), cases, bancada (peças e tarefas) e horas ficam cada
+ * um na sua coluna — trocar 1 módulo, revisar 1 case e crimpar 1 cabo não pesam igual.
+ * Cobrado = quem devia registrar (tem "editar" em Manutenção ou Bancada). Dia útil que já passou sem nenhum registro
+ * dele (manutenção ou bancada) é falta — só a partir do `desde` dele, para não cobrar antes de a pessoa existir. */
+const ehUtil = d => { const s = D.diaSemana(d); return s >= 1 && s <= 5; };
+const vazioProducao = () => ({ trocados: 0, reparados: 0, modulos: 0, cases: 0, gabinetes: 0, bancada: 0, tarefas: 0, minutos: 0, registros: 0, dias: 0, faltas: 0, uteis: 0 });
+function somarManut(t, e) {
+  const q = num(e.qtd);
+  t.registros++; t.minutos += num(e.minutos);
+  if (e.unidade === 'cases') t.cases += q;
+  else if (e.unidade === 'gabinetes') t.gabinetes += q;
+  else { t.modulos += q; if (e.acao === 'troca_modulo') t.trocados += q; else t.reparados += q; }
+}
+function somarBancada(t, e) { t.registros++; t.tarefas++; t.bancada += num(e.qtd); t.minutos += num(e.minutos); }
+const CAMPOS_SOMA = ['trocados', 'reparados', 'modulos', 'cases', 'gabinetes', 'bancada', 'tarefas', 'minutos', 'registros', 'faltas', 'uteis'];
+
+/* Quem é cobrado e desde quando: Map nome → data (ou null).
+ * doc = a lista da equipe que o administrador mantém ({ pessoas: [{ nome, desde }] }); o `desde` vale o primeiro
+ * registro da pessoa, se for antes. Sem a lista (modo local, ou o administrador ainda não abriu o app): quem
+ * registrou manutenção ou bancada nos 30 dias até o fim do período (ou até hoje), cobrado desde o primeiro registro. */
+export function cobradosProducao(doc, { manutlog, producao }, { ate, hoje } = {}) {
+  const primeiro = new Map();
+  const todos = (manutlog || []).concat(producao || []).filter(e => e.tecnico && D.valida(e.data));
+  for (const e of todos) if (!primeiro.has(e.tecnico) || e.data < primeiro.get(e.tecnico)) primeiro.set(e.tecnico, e.data);
+  const out = new Map();
+  if (doc && Array.isArray(doc.pessoas)) {
+    for (const p of doc.pessoas) {
+      if (!p || !p.nome) continue;
+      const ds = [p.desde, primeiro.get(p.nome)].filter(d => D.valida(d)).sort();
+      out.set(p.nome, ds[0] || null);
+    }
+    return out;
+  }
+  const fim = ate && hoje ? (ate < hoje ? ate : hoje) : (ate || hoje);
+  if (!fim) return out;
+  const ini = D.mais(fim, -30);
+  for (const e of todos) if (e.data >= ini && e.data <= fim) out.set(e.tecnico, primeiro.get(e.tecnico));
+  return out;
+}
+
+/* O quadro: uma linha por pessoa (quem registrou no período + os cobrados), uma coluna por dia (ou por semana, no
+ * mês). Cada célula e o total da pessoa: trocados, reparados, cases, gabinetes, bancada (peças), tarefas, minutos,
+ * registros, dias com registro, faltas e dias úteis cobráveis. */
+export function producaoPorPessoa({ manutlog, producao }, { de, ate, hoje, cobrados, porSemana = false } = {}) {
+  const cob = cobrados || new Map();
+  const regs = (manutlog || []).filter(e => e.data >= de && e.data <= ate);
+  const banc = (producao || []).filter(e => e.data >= de && e.data <= ate);
+  const colunas = [];
+  if (porSemana) for (let s = D.inicioSemana(de); s <= ate && colunas.length < 60; s = D.mais(s, 7)) colunas.push({ de: s < de ? de : s, ate: D.mais(s, 6) > ate ? ate : D.mais(s, 6) });
+  else for (let d = de; d <= ate && colunas.length < 400; d = D.mais(d, 1)) colunas.push({ de: d, ate: d });
+  const nomes = new Set(regs.concat(banc).map(e => e.tecnico || '—'));
+  for (const p of cob.keys()) nomes.add(p);
+  const pessoas = [...nomes].map(nome => {
+    const meus = regs.filter(e => (e.tecnico || '—') === nome), minhaB = banc.filter(e => (e.tecnico || '—') === nome);
+    const cobrado = cob.has(nome), desde = cob.get(nome) || null;
+    const comRegistro = new Set(meus.concat(minhaB).map(e => e.data));
+    const cobravel = d => cobrado && ehUtil(d) && !!hoje && d < hoje && (!desde || d >= desde);
+    const resumo = (a, b) => {
+      const t = vazioProducao();
+      for (const e of meus) if (e.data >= a && e.data <= b) somarManut(t, e);
+      for (const e of minhaB) if (e.data >= a && e.data <= b) somarBancada(t, e);
+      for (let d = a; d <= b; d = D.mais(d, 1)) {
+        if (comRegistro.has(d)) t.dias++;
+        if (cobravel(d)) { t.uteis++; if (!comRegistro.has(d)) t.faltas++; }
+      }
+      return t;
+    };
+    return { nome, cobrado, desde, total: resumo(de, ate), colunas: colunas.map(c => resumo(c.de, c.ate)) };
+  }).sort((a, b) => (a.nome === '—') - (b.nome === '—') || a.nome.localeCompare(b.nome, 'pt-BR'));
+  const somar = ts => { const t = vazioProducao(); for (const x of ts) for (const c of CAMPOS_SOMA) t[c] += x[c]; return t; };
+  const diasCom = (a, b) => new Set(regs.concat(banc).filter(e => e.data >= a && e.data <= b).map(e => e.data)).size;
+  const total = Object.assign(somar(pessoas.map(p => p.total)), { dias: diasCom(de, ate) });
+  const totalColunas = colunas.map((c, i) => Object.assign(somar(pessoas.map(p => p.colunas[i])), { dias: diasCom(c.de, c.ate) }));
+  return { de, ate, porSemana: !!porSemana, colunas, pessoas, total, totalColunas };
+}
+
+/* Os cobrados que estão há 2 dias úteis ou mais sem registrar nada (manutenção ou bancada), até ontem.
+ * [{ nome, ultimo (data do último registro ou null), dias }] — para o aviso no Início. */
+export function semRegistroPorPessoa({ manutlog, producao }, cobrados, hoje, { minimo = 2 } = {}) {
+  const ultimo = new Map();
+  for (const e of (manutlog || []).concat(producao || [])) {
+    if (!e.tecnico || !D.valida(e.data) || e.data > hoje) continue;
+    if (!ultimo.has(e.tecnico) || e.data > ultimo.get(e.tecnico)) ultimo.set(e.tecnico, e.data);
+  }
+  const out = [];
+  for (const [nome, desde] of cobrados || []) {
+    const u = ultimo.get(nome) || null;
+    if (u === hoje) continue;
+    let d = u ? D.mais(u, 1) : desde;
+    if (!d) continue;
+    if (desde && d < desde) d = desde;
+    let dias = 0;
+    for (; d < hoje && dias < 400; d = D.mais(d, 1)) if (ehUtil(d)) dias++;
+    if (dias >= minimo) out.push({ nome, ultimo: u, dias });
+  }
+  return out.sort((a, b) => b.dias - a.dias || a.nome.localeCompare(b.nome, 'pt-BR'));
 }
 
 /* Quem já registrou manutenção (para o administrador escolher o relatório de cada um), do mais ativo ao menos */

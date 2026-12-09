@@ -14,8 +14,8 @@ Dois cliques em **`Abrir Painel de LED.bat`** (na pasta `pixel-map`) → abre em
 
 Fundo **escuro, claro ou automático** (igual ao aparelho): botão de sol/lua no topo ou em Ajustes → Aparência; vale por aparelho.
 
-**Versão à vista** (igual ao Calculator): "Painel de LED · v32" no rodapé do menu (no celular, em *Mais*). O número
-sai do `sw.js` (`painel-led-v32`) — suba ele a cada publicação. Quando sai versão nova com o app aberto, aparece
+**Versão à vista** (igual ao Calculator): "Painel de LED · v86" no rodapé do menu (no celular, em *Mais*). O número
+sai do `sw.js` (`painel-led-v86`) — suba ele a cada publicação. Quando sai versão nova com o app aberto, aparece
 **Atualizar para vNN** no topo; abrir o app de novo já traz a nova (sem Ctrl+F5).
 
 Sem configurar nada roda em **modo local**: os dados ficam só naquele aparelho. Serve para testar. Para a
@@ -369,23 +369,51 @@ reserva por lista) e o cabo USB AB. Mão francesa e pesos vêm da estrutura (pal
 
 ## Manutenção (acompanhamento por dia, semana e mês)
 
-O técnico registra o que fez nos painéis: **painel, case (opcional), o que foi feito** (troca de módulo,
-reparo, fonte, receiving card, cabo interno, calibração, limpeza, revisão de case), **defeito**, **quantidade** e,
-se quiser, o tempo. O **acompanhamento** mostra o **Dia**, a **Semana** ou o **Mês** (com ‹ › para andar e *Hoje*):
+A tela tem quatro abas: **Registrar** · **Acompanhamento** · **Por técnico** (para quem não é administrador: *Minha
+produção*) · **Conserto** (a fila do que espera conserto, com a quantidade na aba). O técnico abre direto em *Registrar*; o administrador, em *Acompanhamento*.
 
-- os números — módulos trocados, reparados, cases, registros/horas e consertos da fila — comparados com o dia útil
-  anterior, ou com **o mesmo trecho** da semana/mês anterior quando o período ainda está andando;
-- **Produção da equipe**: peças por dia — manutenção (módulos + cases) **+ bancada** —, cada técnico com a sua cor;
-  o quadro *Bancada* soma as peças, tarefas e horas da bancada no período;
-- **Por técnico** (trocados/reparados, cases, horas, registros), **por painel** e **defeitos**;
-- **Registro dia a dia**: dia útil que já passou sem nenhum registro fica em vermelho;
+**Registrar**: o técnico registra o que fez nos painéis: **painel, case (opcional), o que foi feito** (troca de módulo,
+reparo, fonte, receiving card, cabo interno, calibração, limpeza, revisão de case), **defeito**, **quantidade** e,
+se quiser, o tempo. Embaixo, *Hoje você registrou* (manutenção e bancada do dia) e o atalho para a própria produção.
+
+**Acompanhamento**: o **Dia**, a **Semana** ou o **Mês** (com ‹ › para andar e *Hoje*):
+
+- os números da equipe — módulos trocados, reparados, cases, peças de bancada, registros/horas e consertos da fila —
+  comparados com o dia útil anterior, ou com **o mesmo trecho** da semana/mês anterior quando o período ainda está andando;
+- **Por técnico**: uma linha por pessoa com **módulos trocados, reparados, cases, bancada (peças e tarefas), horas e
+  dias com registro** (e quantos dias úteis ficaram sem registro). **Nada é somado entre coisas diferentes**: trocar 1
+  módulo, revisar 1 case e crimpar 1 cabo não pesam igual, então cada um fica na sua coluna;
+- **Dia a dia por técnico** (no mês, *semana a semana*): o quadro pessoas × dias — em cada célula o que a pessoa fez
+  naquele dia ("8 mód · 2 cases · 3 banc."; o detalhe aparece ao passar o dedo/mouse). **Dia útil que já passou sem
+  nenhum registro** (manutenção ou bancada) de quem registra fica em **vermelho**;
+- **Módulos por dia** (trocados e reparados), **por painel** e **defeitos**;
 - os registros do período (no mês, abre com *mostrar*).
 
-**Relatório** (no acompanhamento ou em *Gerar relatório*): o do período na tela, ou hoje, ontem, semana, mês,
-últimos 3 meses ou datas à escolha — geral ou de um técnico; abre na tela e imprime/salva em PDF (com a produção
-da equipe por dia). Se chegar quinta-feira sem nenhum registro na semana, o Início avisa.
+**Quem registra (e quem é cobrado)**: todo mundo que registrar aparece. A falta ("sem registro") só é cobrada de quem
+tem **editar em Manutenção ou Bancada** (tela *Equipe*) e não é administrador — e só a partir de quando a pessoa entrou
+na lista (ou do primeiro registro dela, se for antes). Quem registrou sem estar na lista aparece como *avulso*, sem
+falta. A lista fica num documento interno da tabela do catálogo (`_equipe_producao`), que o app do **administrador**
+atualiza sozinho ao abrir e ao mudar um acesso na Equipe — o técnico não lê a tabela da equipe no banco, então é assim
+que todos veem os mesmos cobrados, sem mudar nada no Supabase. Sem essa lista (modo local, ou antes de o administrador
+abrir o app) conta quem registrou nos últimos 30 dias.
 
-Embaixo fica a fila **Aguardando conserto**: o que voltou com avaria de um evento cai ali sozinho e fica
+**Por técnico** (a ficha): os números da pessoa no período comparados com o período anterior dela, o **dia a dia**
+(os dias com registro, com o que fez, e os dias úteis sem nada), módulos por dia, **o que fez no período** (cada tipo de
+trabalho com a sua unidade) e os registros dela (manutenção e bancada). O administrador abre a ficha de todos (tocando
+no nome na tabela ou no quadro, ou pelos botões com os nomes); os outros veem a **própria ficha** e o acompanhamento
+da equipe. **Sem meta e sem pontos por enquanto** (ficou para depois).
+
+**Aviso no Início**: quem é cobrado e está há **2 dias úteis ou mais** sem registrar nada (manutenção ou bancada)
+aparece em *Atenção* ("Fulano está há 3 dias úteis sem registrar"); tocar abre a ficha. Continua também o aviso de
+quinta-feira quando ninguém registrou manutenção de módulos na semana.
+
+**Relatório** (botão *Relatório* do período, ou *Gerar relatório*): o do período na tela, ou hoje, ontem, semana,
+mês, últimos 3 meses ou datas à escolha — **geral** (qualquer um gera) ou **de um técnico** (cada um gera o próprio; o
+administrador, o de qualquer um). No Acompanhamento sai o geral; na ficha, o da pessoa. Abre na tela e imprime/salva em
+PDF, com a **produção por técnico** (a mesma tabela) e o quadro **dia a dia** (até 2 semanas) ou **semana a semana**
+(até ~2 meses) — no do técnico, só a linha dele.
+
+Na aba **Conserto** fica a fila **Aguardando conserto**: o que voltou com avaria de um evento cai ali sozinho e fica
 fora do estoque até ser concluído (o conserto de painel entra também no controle da semana).
 
 ## Bancada (acompanhamento por dia, semana e mês)
@@ -394,7 +422,8 @@ O técnico registra o que fez no galpão (montagem e reparo de cabo, organizaç�
 galpão, contagem…), com quantidade e tempo opcionais. O acompanhamento é o mesmo da Manutenção: **Dia / Semana /
 Mês**, peças e tarefas comparadas com o período anterior (o mesmo trecho, se ainda estiver andando), a produção da
 bancada por dia e por técnico, por técnico e por tipo de trabalho, e os dias úteis sem registro em vermelho. A
-bancada também entra na *Produção da equipe* da Manutenção e no relatório geral (seção *Bancada*).
+bancada também entra na Manutenção (coluna *Bancada* do *Por técnico*, o quadro dia a dia e a ficha de cada um) e no
+relatório geral.
 
 ## De onde vieram os números
 
@@ -489,7 +518,8 @@ banco de verdade — exclusão vira marcação, para todos os aparelhos ficarem 
 | `js/ui/receber.js` | recebe a sala do Calculator ("Gerar lista no Painel de LED") |
 | `js/ui/projsala.js` | a tela Projeto da sala (começar pelo projeto) |
 | `js/ui/montagem.js` | o editor da sala: Painéis, Sinal (portas à mão), Energia (réguas e racks) e Processamento |
+| `js/ui/producao.js` | a produção por pessoa: a tabela por técnico e o quadro pessoas × dias (Manutenção e relatório) |
 | `js/ui/*.js` | as telas |
 | `js/permissoes.js` | quem pode o quê (módulos, níveis, modelos prontos) — o banco usa a mesma tabela |
 | `supabase-led.sql` | banco, permissões por pessoa (RLS), tempo real e o administrador |
-| `test/` | `node --test` dentro de `led/` — 118 testes (perdas, cabeamento, portas à mão, energia, processamento e projeto técnico, critérios de aceite, Honda 6 × 3,5 m, Syngenta, Borges e Costa, sincronização offline) |
+| `test/` | `node --test` dentro de `led/` — 122 testes (produção por pessoa, perdas, cabeamento, portas à mão, energia, processamento e projeto técnico, critérios de aceite, Honda 6 × 3,5 m, Syngenta, Borges e Costa, sincronização offline) |

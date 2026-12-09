@@ -12,6 +12,9 @@
 /* As categorias do catálogo (nome e ordem) são um documento só, gravado na tabela do catálogo com este id —
  * mesma permissão do catálogo e nada a mudar no banco. Fica em estado.categorias, fora da lista de itens. */
 export const ID_CATEGORIAS = '_categorias';
+/* Quem é cobrado na produção (Manutenção → por técnico): outro documento da tabela do catálogo, mantido pelo app do
+ * administrador a partir da Equipe (o técnico não lê a tabela da equipe). Fica em estado.equipeProducao. */
+export const ID_EQUIPE_PRODUCAO = '_equipe_producao';
 export const TABELAS = ['catalogo', 'regras', 'listas', 'linhas', 'manutencoes', 'manutlog', 'producao', 'movimentos', 'atividade'];
 
 // Banco do aparelho separado por modo: dados de teste do modo local nunca se misturam com os da equipe.
@@ -88,6 +91,7 @@ export async function abrirDados({ supabaseUrl, supabaseKey, supabase } = {}) {
 
   const estado = Object.fromEntries(TABELAS.map(t => [t, []]));
   estado.categorias = null;
+  estado.equipeProducao = null;
   const ouvintes = new Set();
   const meta = new Map();
   const pendentes = new Map(); // k → registro da fila
@@ -109,6 +113,7 @@ export async function abrirDados({ supabaseUrl, supabaseKey, supabase } = {}) {
 
   function aplicarNaMemoria(t, doc, excluido) {
     if (t === 'catalogo' && doc && doc.id === ID_CATEGORIAS) { estado.categorias = excluido ? null : doc; return; }
+    if (t === 'catalogo' && doc && doc.id === ID_EQUIPE_PRODUCAO) { estado.equipeProducao = excluido ? null : doc; return; }
     const lista = estado[t];
     if (!lista) return;
     const i = lista.findIndex(x => x.id === doc.id);
@@ -189,6 +194,7 @@ export async function abrirDados({ supabaseUrl, supabaseKey, supabase } = {}) {
       await D.salvar(t, docs.map(d => Object.assign({}, d)), { silencioso: true });
     }
     if (dados.categorias && Array.isArray(dados.categorias.categorias)) await D.salvar('catalogo', Object.assign({}, dados.categorias, { id: ID_CATEGORIAS }), { silencioso: true });
+    if (dados.equipeProducao && Array.isArray(dados.equipeProducao.pessoas)) await D.salvar('catalogo', Object.assign({}, dados.equipeProducao, { id: ID_EQUIPE_PRODUCAO }), { silencioso: true });
     avisar('eu', TABELAS);
   };
   D.apagarAparelho = async () => { await loja.limpar(); };

@@ -747,6 +747,60 @@ test('produção da equipe soma a bancada; produção só da bancada', () => {
   assert.deepEqual(b.pessoas, ['Bruno', 'Ana']);
 });
 
+test('produção por pessoa: cada coisa na sua coluna, faltas só de quem é cobrado e a partir do "desde"', () => {
+  const sem = M.periodoVista('semana', '2026-12-01');                                // seg 30/11 a dom 06/12
+  const manutlog = [
+    { data: '2026-11-30', tecnico: 'Ana', acao: 'troca_modulo', qtd: 3, unidade: 'modulos', minutos: 30 },
+    { data: '2026-12-01', tecnico: 'Ana', acao: 'reparo_modulo', qtd: 5, unidade: 'modulos' },
+    { data: '2026-11-30', tecnico: 'Bruno', acao: 'limpeza', qtd: 2, unidade: 'cases' },
+    { data: '2026-12-09', tecnico: 'Bruno', acao: 'troca_modulo', qtd: 9, unidade: 'modulos' }   // fora da semana
+  ];
+  const producao = [
+    { data: '2026-12-01', tecnico: 'Ana', tipo: 'limpeza', qtd: null },             // tarefa sem quantidade
+    { data: '2026-11-30', tecnico: 'Bruno', tipo: 'cabo_montado', qtd: 12, minutos: 60 },
+    { data: '2026-12-02', tecnico: 'Dani', tipo: 'contagem', qtd: 1 }               // não é cobrada (avulsa)
+  ];
+  const cobrados = new Map([['Ana', '2026-11-01'], ['Bruno', '2026-11-01'], ['Carla', '2026-12-01']]);
+  const q = M.producaoPorPessoa({ manutlog, producao }, Object.assign({ hoje: '2026-12-03', cobrados }, sem));
+  assert.deepEqual(q.pessoas.map(p => p.nome), ['Ana', 'Bruno', 'Carla', 'Dani']);
+  assert.equal(q.colunas.length, 7);
+  const [ana, bruno, carla, dani] = q.pessoas;
+  const t = x => [x.trocados, x.reparados, x.modulos, x.cases, x.bancada, x.tarefas, x.minutos, x.registros, x.dias, x.uteis, x.faltas];
+  assert.deepEqual(t(ana.total), [3, 5, 8, 0, 0, 1, 30, 3, 2, 3, 1]);              // faltou qua 02/12 (hoje = qui 03/12 não conta)
+  assert.deepEqual(t(bruno.total), [0, 0, 0, 2, 12, 1, 60, 2, 1, 3, 2]);
+  assert.deepEqual(t(carla.total), [0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 2]);            // cobrada só desde 01/12
+  assert.deepEqual([dani.cobrado, dani.total.tarefas, dani.total.faltas], [false, 1, 0]);
+  assert.equal(ana.colunas[2].faltas, 1);                                          // a célula de qua 02/12
+  assert.equal(ana.colunas[5].faltas, 0);                                          // sábado não é falta
+  assert.deepEqual([q.total.modulos, q.total.cases, q.total.bancada, q.total.dias, q.total.faltas], [8, 2, 13, 3, 5]);
+  assert.deepEqual([q.totalColunas[0].modulos, q.totalColunas[0].bancada, q.totalColunas[0].dias], [3, 12, 1]);
+  // no mês, por semana (a primeira e a última semana cortadas no mês)
+  const mes = M.producaoPorPessoa({ manutlog, producao }, Object.assign({ hoje: '2026-12-03', cobrados, porSemana: true }, M.periodoVista('mes', '2026-12-01')));
+  assert.deepEqual(mes.colunas.map(c => c.de + '..' + c.ate), ['2026-12-01..2026-12-06', '2026-12-07..2026-12-13', '2026-12-14..2026-12-20', '2026-12-21..2026-12-27', '2026-12-28..2026-12-31']);
+  assert.deepEqual([mes.pessoas[1].colunas[1].trocados, mes.pessoas[0].colunas[0].faltas], [9, 1]);
+});
+
+test('quem é cobrado: a lista da equipe (desde = o primeiro registro, se for antes) ou, sem ela, quem registrou nos 30 dias', () => {
+  const manutlog = [{ data: '2026-11-30', tecnico: 'Ana', acao: 'troca_modulo', qtd: 1 }, { data: '2026-09-01', tecnico: 'Velho', acao: 'troca_modulo', qtd: 1 }];
+  const producao = [{ data: '2026-12-02', tecnico: 'Bruno', tipo: 'outro', qtd: 1 }];
+  const doc = { pessoas: [{ nome: 'Ana', desde: '2026-12-05' }, { nome: 'Carla', desde: '2026-12-05' }] };
+  assert.deepEqual([...M.cobradosProducao(doc, { manutlog, producao }, { ate: '2026-12-06', hoje: '2026-12-03' })], [['Ana', '2026-11-30'], ['Carla', '2026-12-05']]);
+  assert.deepEqual([...M.cobradosProducao(null, { manutlog, producao }, { ate: '2026-12-06', hoje: '2026-12-03' })], [['Ana', '2026-11-30'], ['Bruno', '2026-12-02']]);
+  assert.deepEqual([...M.cobradosProducao(null, { manutlog, producao }, { ate: '2026-09-30', hoje: '2026-12-03' }).keys()], ['Velho']);  // mês antigo: quem registrava naquela época
+});
+
+test('aviso por pessoa: cobrado há 2 dias úteis ou mais sem registrar', () => {
+  const manutlog = [{ data: '2026-12-01', tecnico: 'Ana', acao: 'troca_modulo', qtd: 1 }, { data: '2026-12-03', tecnico: 'Edu', acao: 'troca_modulo', qtd: 1 }];
+  const producao = [{ data: '2026-11-27', tecnico: 'Bruno', tipo: 'outro', qtd: 1 }];   // sexta
+  const cobrados = new Map([['Ana', null], ['Bruno', null], ['Carla', '2026-12-01'], ['Edu', null], ['Novo', null]]);
+  const s = M.semRegistroPorPessoa({ manutlog, producao }, cobrados, '2026-12-03');      // quinta
+  assert.deepEqual(s, [{ nome: 'Bruno', ultimo: '2026-11-27', dias: 3 }, { nome: 'Carla', ultimo: null, dias: 2 }]);  // Ana: só qua 02/12 (1 dia); Edu registrou hoje
+  const base = { listas: [], linhas: [], manutencoes: [], movimentos: [], manutlog, producao };
+  const al = M.alertas(Object.assign({ cobrados }, base), { hoje: '2026-12-03' }).filter(a => a.tipo === 'producao_sem_registro');
+  assert.deepEqual(al.map(a => a.nome), ['Bruno', 'Carla']);
+  assert.equal(M.alertas(base, { hoje: '2026-12-03' }).some(a => a.tipo === 'producao_sem_registro'), false);  // sem a lista, sem o aviso
+});
+
 test('lista sem painel (complemento): rack posto à mão traz os camlocks, régua traz as prolongas — e nada de "1 por lista"', () => {
   const cat = catalogoInicial(), regras = regrasIniciais();
   const mao = (item, qtd) => ({ id: 'm-' + item, item, qtd, origem: 'manual', travado: false, recusado: false });

@@ -74,7 +74,7 @@ export function render(ctx) {
 
 async function carregar(ctx) {
   carregando = true;
-  try { membros = await ctx.D.membros(); erro = null; } catch (e) { erro = e.message || String(e); }
+  try { membros = await ctx.D.membros(); erro = null; ctx.atualizarEquipeProducao(membros); } catch (e) { erro = e.message || String(e); }
   try { pedidos = await ctx.D.pedidosAcesso(); erroPedidos = null; } catch (e) { pedidos = []; erroPedidos = e.message || String(e); }
   carregando = false;
   ctx.atualizar();
@@ -85,6 +85,7 @@ async function salvar(ctx, m, campos, texto) {
     await ctx.D.alterarMembro(m.user_id, campos);
     Object.assign(m, campos);
     await ctx.D.registrar('equipe', texto, m.user_id);
+    ctx.atualizarEquipeProducao(membros);   // quem é cobrado na produção segue o acesso de Manutenção / Bancada
   } catch (e) { ctx.B.toast('Não salvou: ' + (e.message || e), { tipo: 'erro' }); }
   ctx.atualizar();
 }

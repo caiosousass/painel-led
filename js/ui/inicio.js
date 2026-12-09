@@ -17,7 +17,9 @@ export function render(ctx) {
         : '<p>Aguardando o supervisor carregar o catálogo do setor.</p>'}</div>`;
   }
 
-  const alertas = M.alertas(ctx.estadoEstoque(), { hoje });
+  // quem é cobrado e está há 2+ dias úteis sem registrar (só para quem vê a Manutenção ou a Bancada)
+  const verProd = ctx.ve('manutencao') || ctx.ve('bancada');
+  const alertas = M.alertas(Object.assign(ctx.estadoEstoque(), verProd ? { producao: est.producao, cobrados: ctx.cobrados(hoje) } : {}), { hoje });
   // faltas de estoque nas listas que saem nos próximos 14 dias
   const prox = est.listas.filter(l => l.ida && !['retornada', 'cancelada'].includes(l.status) && M.D.dif(hoje, l.ida) >= -1 && M.D.dif(hoje, l.ida) <= 14);
   for (const l of prox) {
@@ -31,6 +33,7 @@ export function render(ctx) {
       case 'retorno_atrasado': return [`${nl(a.lista)}: retorno não conferido`, `Volta era ${B.emDias(-a.dias)} — o material conta como fora de casa`, 'retorno/' + a.lista];
       case 'saiu_incompleta': return [`${nl(a.lista)}: saiu com ${a.pendencias} pendência(s)`, B.esc(((ctx.lista(a.lista) || {}).sep || {}).justificativa || ''), 'lista/' + a.lista];
       case 'manutencao_parada': return [`${B.esc(ctx.nomeItem(a.item))} esperando conserto`, `Há ${a.dias} dias na fila`, 'manutencao'];
+      case 'producao_sem_registro': return [`${B.esc(a.nome)} está há ${a.dias} dias úteis sem registrar`, a.ultimo ? `Último registro (manutenção ou bancada): ${B.dataSemana(a.ultimo)}` : 'Nenhum registro de manutenção ou bancada ainda', 'manutencao/tecnico/' + encodeURIComponent(a.nome)];
       case 'manutencao_semana_vazia': return ['Nenhuma manutenção de módulos registrada nesta semana', `Desde segunda ${B.dataBR(a.desde)} — cobre o registro`, 'manutencao'];
       case 'perda': return [`${B.num(a.qtd)} × ${B.esc(ctx.nomeItem(a.item))} não voltaram`, `${a.lista ? nl(a.lista) + ' · ' : ''}${B.dataBR(a.data)}`, a.lista ? 'retorno/' + a.lista : 'estoque'];
       case 'falta_estoque': return [`Falta no estoque: ${B.esc(ctx.nomeItem(a.f.item))}`, `${nl(a.lista)} precisa ${B.num(a.f.precisa)}, livres ${B.num(a.f.livre)} em ${B.dataSemana(a.f.dia)}`, 'lista/' + a.lista];
