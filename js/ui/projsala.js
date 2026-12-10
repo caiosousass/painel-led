@@ -280,9 +280,10 @@ function selecaoHtml(ctx, ps, sel) {
       <div class="pj-sel-b"><button class="btn sm pj-rack-novo" title="Outro rack: leva metade das réguas deste">+ Rack</button><button class="btn sm danger pj-rack-tirar" title="Delete — as réguas vão para os outros racks">Excluir</button></div></div></div>`;
   }
   if (sel.tipo === 'proc') {
-    const atual = ps.cfg.processadora || '';
-    return `<div class="pj-sel"><div class="pj-sel-t"><b>Processadora</b> <span class="mut2">${atual ? B.esc(atual) : 'sem modelo'} · ${pl1(ps.processamento.ctrls.length, 'controladora', 'controladoras')}</span>${fechar}</div>
-      <div class="grade g3 m1"><label class="campo"><span>Modelo</span><select data-ps="proc">${Cab.opcoesProcessadora(atual).filter(([v]) => v !== Cab.SEM_PROCESSADORA).map(([v, t]) => `<option value="${B.esc(v)}" ${v === atual ? 'selected' : ''}>${B.esc(t)}</option>`).join('')}</select></label>
+    const atual = ps.proc_auto ? '' : ps.cfg.processadora || '';
+    const rotulo = (v, t) => v === '' && ps.proc_auto ? `Automática: ${ps.proc_auto}` : t;
+    return `<div class="pj-sel"><div class="pj-sel-t"><b>Processadora</b> <span class="mut2">${atual ? B.esc(atual) : ps.proc_auto ? B.esc(ps.proc_auto) + ' automática (' + ps.portas + ' portas)' : 'sem modelo'} · ${pl1(ps.processamento.ctrls.length, 'controladora', 'controladoras')}</span>${fechar}</div>
+      <div class="grade g3 m1"><label class="campo"><span>Modelo</span><select data-ps="proc">${Cab.opcoesProcessadora(atual).filter(([v]) => v !== Cab.SEM_PROCESSADORA).map(([v, t]) => `<option value="${B.esc(v)}" ${v === atual ? 'selected' : ''}>${B.esc(rotulo(v, t))}</option>`).join('')}</select></label>
       <div class="pj-sel-b"><button class="btn sm danger pj-proc-tirar" title="Delete">Excluir</button></div></div></div>`;
   }
   return '';
@@ -964,7 +965,7 @@ export function render(ctx, [id]) {
       <label class="campo"><span>Limite por régua (kW)</span><input inputmode="decimal" data-todas="kw_regua" data-k="pj-kr" value="${v(cfg0.kw_regua)}" title="Padrão ${v(M.PROJETO_PADRAO.kw_regua)} kW (32 A × 220 V): a régua fecha colunas até esse consumo" ${pode ? '' : 'disabled'}></label>
       <label class="campo"><span>Limite por cabo (kW)</span><input inputmode="decimal" data-todas="kw_circuito" data-k="pj-kc" value="${v(cfg0.kw_circuito)}" title="Padrão ${v(M.PROJETO_PADRAO.kw_circuito)} kW: cada cabo de energia (circuito) leva colunas inteiras até esse consumo" ${pode ? '' : 'disabled'}></label>
       <label class="campo"><span>Processadora</span><select data-sc="processadora" ${pode ? '' : 'disabled'}>${Cab.opcoesProcessadora(sc.processadora)
-        .map(([val, txt]) => `<option value="${B.esc(val)}" ${val === (sc.processadora || '') ? 'selected' : ''}>${B.esc(txt)}</option>`).join('')}</select></label>
+        .map(([val, txt]) => `<option value="${B.esc(val)}" ${val === (sc.processadora || '') ? 'selected' : ''}>${B.esc(val === '' && ps.proc_auto ? `— automática: ${ps.proc_auto} (${ps.portas} portas) —` : txt)}</option>`).join('')}</select></label>
       <label class="campo"><span>Folha do PDF</span>${sel('folha', Object.entries(FORMATOS).map(([k, F]) => [k, F.nome]), formatoDaLista(lista))}</label>
       <label class="campo"><span>Folhas</span>${sel('folhas', [['auto', 'Automático'], ['separadas', 'AC e Sinal separadas'], ['juntas', 'Uma folha só (AC e Sinal)']], sc.folhas)}</label>
       <label class="campo"><span>Folha de título</span>${sel('capa', [['1', 'Com (nome da sala)'], ['0', 'Sem']], sc.capa === '0' ? '0' : '1')}</label>

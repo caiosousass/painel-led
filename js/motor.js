@@ -350,8 +350,25 @@ export function planoProjeto(tela, painel, outros) {
     mistura: mx ? { colunas: mx.colunas, modelos: mx.modelos } : null });
 }
 
+/* Sala sem processadora escolhida ("— sem modelo —") com 4 portas ou mais: vai uma Novastar H2 (pedido do Caio,
+ * 10/12/2026) — em vez de 2, 3 MCTRL660, a H2 manda pela fibra e as controladoras viram CVT (que outro setor
+ * separa). "Nenhuma (sem processadora)", um modelo escolhido ou um nome escrito à mão não mudam. */
+export const PORTAS_H2_AUTO = 4;
+export const PROC_AUTO = 'H2';
+
 /* O projeto da SALA (uma lista): as telas na ordem da lista (esquerda → direita); racks da sala inteira */
-export function planoSala(telas, cat, sala) {
+export function planoSala(telas, cat, sala, { procAuto = true } = {}) {
+  const ps = planoSalaSo(telas, cat, sala);
+  if (!procAuto || String((sala && sala.processadora) || '').trim() || ps.portas < PORTAS_H2_AUTO) return ps;
+  // controladora escolhida à mão (MCTRL660 / Taurus numa tela, ou montada no editor de sinal): vale a escolha
+  const aMao = t => { const c = t && t.projeto && t.projeto.controladora; return c === 'nenhuma' || (!!CONTROLADORAS[c] && !CONTROLADORAS[c].fibra); };
+  const noEditor = ((sala && sala.processamento && sala.processamento.ctrls) || []).some(c => c && !(CONTROLADORAS[c.tipo] || {}).fibra);
+  if ((telas || []).some(aMao) || noEditor) return ps;
+  const comH = planoSalaSo(telas, cat, Object.assign({}, sala, { processadora: PROC_AUTO }));
+  comH.proc_auto = PROC_AUTO;   // a tela mostra "automática" (a sala continua sem processadora gravada)
+  return comH;
+}
+function planoSalaSo(telas, cat, sala) {
   const idx = cat instanceof Map ? cat : indexar(cat || []);
   const entra = [];
   for (const t of telas || []) {

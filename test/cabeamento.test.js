@@ -144,7 +144,7 @@ test('processamento: portas nas controladoras (automático enche saídas e pixel
     { id: 'c', nome: 'Central', painel: 'led-v10', modo: 'medida', largura_m: 18, altura_m: 3.5 },
     { id: 'ld', nome: 'Lateral dir.', painel: 'led-v10', modo: 'medida', largura_m: 4.5, altura_m: 2.5 }];
   const cat = catalogoInicial();
-  const auto = M.planoSala(telas, cat, {});
+  const auto = M.planoSala(telas, cat, {}, { procAuto: false });   // sem a H2 automática: o teste é das MCTRL660
   // central: 12 portas de 592.704 px → 3 por MCTRL660 (a 4ª passaria de 2,3 milhões) → 4 controladoras
   assert.deepEqual(auto.processamento.ctrls.map(c => c.usadas), [3, 3, 3, 3, 3, 3]);
   assert.equal(auto.controladoras['send-660'], 6);
@@ -152,7 +152,7 @@ test('processamento: portas nas controladoras (automático enche saídas e pixel
   const processamento = {
     ctrls: [{ id: 'T', tipo: 'taurus-tb60' }],
     ligacoes: { 'le:1': { ctrl: 'T', saida: 1 }, 'le:2': { ctrl: 'T', saida: 2 }, 'le:3': { ctrl: 'T', saida: 3 }, 'ld:1': { ctrl: 'T', saida: 4 }, 'ld:2': { ctrl: 'T', saida: 4 } } };
-  const ps = M.planoSala(telas, cat, { processamento });
+  const ps = M.planoSala(telas, cat, { processamento }, { procAuto: false });
   const T = ps.processamento.ctrls[0];
   assert.equal(T.tipo, 'taurus-tb60');
   assert.deepEqual(T.saidas.map(p => p.chave), ['le:1', 'le:2', 'le:3', 'ld:1']);   // saída 4 já ocupada: ld:2 vai para a automática
@@ -209,7 +209,7 @@ test('AC: etiqueta em cada gabinete — R (régua da sala), CI (circuito), G (or
 
 test('sinal: Sending card 1, 2… e as saídas de cada uma sempre 1 a 4 (bolinha, legenda e etiqueta C-)', () => {
   const cat = catalogoInicial();
-  const ps = M.planoSala([{ id: 'c', nome: 'Central', painel: 'led-v10', modo: 'medida', largura_m: 10, altura_m: 4 }], cat, { folhas: 'separadas' });
+  const ps = M.planoSala([{ id: 'c', nome: 'Central', painel: 'led-v10', modo: 'medida', largura_m: 10, altura_m: 4 }], cat, { folhas: 'separadas' }, { procAuto: false });   // sem a H2 automática
   const ctrls = ps.processamento.ctrls;
   assert.ok(ctrls.length >= 2, 'precisa de mais de uma sending card');
   assert.deepEqual(ctrls.map(M.nomeCtrl), ctrls.map((_, i) => 'Sending card ' + (i + 1)));
@@ -619,7 +619,7 @@ test('todo cabo vai até a bolinha dele, sem passar por outra bolinha nem pelas 
   };
   const PT = 25.4 / 72, CABO = ['#111827', '#dc2626'];
   for (const [nome, telas] of Object.entries(casos)) {
-    const ps = M.planoSala(telas, cat, { folhas: 'separadas' });
+    const ps = M.planoSala(telas, cat, { folhas: 'separadas' }, { procAuto: false });
     const sinal = Cab.folhasTecnicas(ps, { sala: 'Plenária' }, {}).find(f => f.tipo === 'sinal');
     const textos = sinal.prims.filter(p => p.t === 'text');
     // as bolinhas que recebem cabo: verdes (1, 2…) e vermelhas com número (1B…)
@@ -716,7 +716,7 @@ test('placas misturadas: NT 0,5 × 0,5 com NT 0,5 × 1 em qualquer lugar — 4 p
   // sem o 2º modelo no catálogo, a tela volta a ser de um modelo só (8 × 10 NT)
   assert.equal(M.geometriaDaTela(t, M.indexar(cat.filter(c => c.id !== 'led-nt-50x100'))).gabinetes, 80);
   // a placa grande desenhada inteira na folha, com a etiqueta do tamanho dela; no AC, o consumo de cada placa
-  const ps = M.planoSala([t], cat, { folhas: 'separadas' });
+  const ps = M.planoSala([t], cat, { folhas: 'separadas' }, { procAuto: false });
   assert.deepEqual(ps.telas[0].modelos, ['Absen NT P2.9', 'Absen NT P2.9 · 0,5×1 m']);
   const fs = Cab.folhasTecnicas(ps, { sala: 'Plenária' }, {});
   const sinal = fs.find(f => f.tipo === 'sinal'), ac = fs.find(f => f.tipo === 'ac');

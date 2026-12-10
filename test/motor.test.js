@@ -631,6 +631,28 @@ test('relatório: evolução por semana, período anterior e relatório de um t�
   assert.equal(M.relatorioManutencao({ manutlog }, { de: '2026-10-01', ate: '2026-10-07' }).escala, 'dia');
 });
 
+test('sem processadora escolhida e 4 portas ou mais: vai uma H2 (em vez de 2, 3 sending cards); a escolha à mão vale', () => {
+  const cat = catalogoInicial();
+  const T = (l, a, pj) => [{ id: 'c', nome: 'Central', painel: 'led-v10', modo: 'medida', largura_m: l, altura_m: a, projeto: pj }];
+  const send = (t, sala) => (M.calcularSugestoes(t, cat, regrasIniciais(), { sala }).itens.get('send-660') || { qtd: 0 }).qtd;
+  // 10 × 4 m de V10: 8 portas → H2 + CVT10 (a lista não leva MCTRL660; a H2 e o CVT são de outro setor)
+  const ps = M.planoSala(T(10, 4), cat, {});
+  assert.deepEqual([ps.portas, ps.cfg.processadora, ps.proc_auto], [8, 'H2', 'H2']);
+  assert.deepEqual(ps.controladoras, { cvt10: 1 });
+  assert.equal(send(T(10, 4), {}), 0);
+  // exatamente 4 portas (6 × 3 m) já vai para a H2; 2 portas (3 × 2 m) continua com a MCTRL660 (+ 1 de reserva)
+  assert.equal(M.planoSala(T(6, 3), cat, {}).portas, 4);
+  assert.equal(M.planoSala(T(6, 3), cat, {}).proc_auto, 'H2');
+  assert.equal(M.planoSala(T(3, 2), cat, {}).proc_auto, undefined);
+  assert.equal(send(T(3, 2), {}), 2);
+  // o que foi escolhido não muda: "Nenhuma", outro modelo, MCTRL660 na tela ou controladoras montadas no editor
+  assert.equal(send(T(10, 4), { processadora: 'nenhuma' }), 3);
+  assert.deepEqual([M.planoSala(T(10, 4), cat, { processadora: 'H5' }).cfg.processadora, M.planoSala(T(10, 4), cat, { processadora: 'H5' }).proc_auto], ['H5', undefined]);
+  assert.equal(send(T(10, 4, { controladora: 'send-660' }), {}), 3);
+  const editor = { processamento: { ctrls: [{ id: 'k', tipo: 'taurus-tb60' }], ligacoes: {} } };
+  assert.equal(M.planoSala(T(10, 4), cat, editor).proc_auto, undefined);
+});
+
 test('projeto da sala: Plenária da Syngenta (laterais 4,5 × 2,5 m + central 18 × 3,5 m, V10)', () => {
   const cat = catalogoInicial();
   const telas = [
@@ -657,7 +679,12 @@ test('projeto da sala: Plenária da Syngenta (laterais 4,5 × 2,5 m + central 18
   assert.equal(q('regua-pc'), 8);
   assert.equal(q('pc-10m'), 21);
   assert.equal(q('rj-20m'), 21);
-  assert.equal(q('send-660'), 4 + 1 + 1 + 1); // central: 12 portas, mas 7,1 milhões de px → 4 (2,3 mi cada); laterais 1 cada; + 1 reserva
+  // sem processadora escolhida e 18 portas: vai a H2 sozinha (CVTs, que outro setor separa) — nenhuma MCTRL660
+  assert.equal(M.planoSala(telas, cat).proc_auto, 'H2');
+  assert.equal(q('send-660'), 0);
+  // "Nenhuma (sem processadora)": as MCTRL660 — central: 12 portas, mas 7,1 milhões de px → 4 (2,3 mi cada); laterais 1 cada; + 1 reserva
+  const semProc = M.calcularSugestoes(telas, cat, regrasIniciais(), { sala: { processadora: 'nenhuma' } });
+  assert.equal((semProc.itens.get('send-660') || { qtd: 0 }).qtd, 4 + 1 + 1 + 1);
   // um rack por tela, se a sala pedir (a central, com 6 réguas, cabe num só)
   const r2 = M.calcularSugestoes(telas, cat, regrasIniciais(), { sala: { racks: 'tela' } });
   assert.equal((r2.itens.get('rack-9') || {}).qtd, 3);

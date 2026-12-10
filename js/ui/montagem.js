@@ -407,9 +407,10 @@ function processamentoHtml(ctx, ps, pode) {
   const nomeTela = ti => (ps.telas[ti] && ps.telas[ti].nome) || 'Painel';
   const tot = Object.entries(ps.controladoras).map(([t, q]) => q + ' × ' + Cab.CONTROLADORAS[t].nome).join(' + ') || 'nenhuma';
   const resumo = `<p class="peq mut2" style="margin:0 0 8px">${ps.portas} porta${ps.portas === 1 ? '' : 's'} · ${tot}${ps.processamento.manual ? ' · <b>montagem sua</b>' : ' · sugestão do sistema'}</p>`;
-  const pa = ps.sem_proc ? Cab.SEM_PROCESSADORA : ps.cfg.processadora || '';
+  // sem modelo escolhido e 4 portas ou mais, o sistema põe a H2 sozinho (ps.proc_auto): a caixa continua em "sem modelo"
+  const pa = ps.sem_proc ? Cab.SEM_PROCESSADORA : ps.proc_auto ? '' : ps.cfg.processadora || '';
   const procIn = `<label class="campo" style="max-width:320px"><span>Processadora</span><select data-p="processadora" ${ro}>${Cab.opcoesProcessadora(pa)
-    .map(([v, t]) => `<option value="${B.esc(v)}" ${v === pa ? 'selected' : ''}>${B.esc(t)}</option>`).join('')}</select></label>`;
+    .map(([v, t]) => `<option value="${B.esc(v)}" ${v === pa ? 'selected' : ''}>${B.esc(v === '' && ps.proc_auto ? `— automática: ${ps.proc_auto} (${ps.portas} portas) —` : t)}</option>`).join('')}</select></label>`;
   const opCtrls = atual => lista.map(c => `<option value="${B.esc(c.id)}" ${c.id === atual ? 'selected' : ''}>${Cab.nomeCtrl(c)} · ${Cab.CONTROLADORAS[c.tipo].nome} · ${c.usadas}/${Cab.CONTROLADORAS[c.tipo].portas}</option>`).join('')
     + Object.entries(Cab.CONTROLADORAS).map(([t, C]) => `<option value="__nova:${t}">+ Nova ${C.nome}</option>`).join('');
   const sel = est.selP;
