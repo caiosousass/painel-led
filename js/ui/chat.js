@@ -30,6 +30,8 @@ function eu(ctx) {
 }
 const hora = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); };
 const diaLocal = iso => { const d = new Date(iso); return isNaN(d) ? '' : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+// o nome de agora (o administrador pode ter trocado o nome depois da mensagem): pela equipe, pelo id; senão, o gravado
+const nomeDe = (ctx, doc) => { const p = doc && doc.de_id && ctx.est.equipe && (ctx.est.equipe.pessoas || []).find(x => x.id === doc.de_id); return (p && p.nome) || (doc && doc.de) || '—'; };
 const ehMeu = (m, e) => !!e && (m.de_id ? m.de_id === e.id : m.de === e.nome);
 
 export function montar(ctx) {
@@ -228,7 +230,7 @@ function listaHtml(ctx, conv, e, cortou) {
     autorAnt = m.de_id || m.de; emAnt = t;
     const texto = B.esc(m.texto).replace(/\n/g, '<br>');
     if (m.tipo !== 'alerta') {
-      html += `<div class="chat-msg ${meu ? 'meu' : ''} ${m.fotos && m.fotos.length ? 'com-foto' : ''}">${mostraNome ? `<b class="chat-nome">${B.esc(m.de)}</b>` : ''}<div class="chat-balao">${fotosMsgHtml(ctx, m)}${texto}<span class="chat-hora">${hora(m.em)}</span></div></div>`;
+      html += `<div class="chat-msg ${meu ? 'meu' : ''} ${m.fotos && m.fotos.length ? 'com-foto' : ''}">${mostraNome ? `<b class="chat-nome">${B.esc(nomeDe(ctx, m))}</b>` : ''}<div class="chat-balao">${fotosMsgHtml(ctx, m)}${texto}<span class="chat-hora">${hora(m.em)}</span></div></div>`;
       continue;
     }
     // alerta: quem mandou (e o administrador) acompanha quem deu ciente; quem recebeu dá ciente aqui também
@@ -236,11 +238,11 @@ function listaHtml(ctx, conv, e, cortou) {
     let rodape = '';
     if (meu || ctx.admin()) {
       const falta = C.aguardandoCiente(m, ctx.est.equipe, ctx.est.chat);
-      rodape = `${m.cientes.length ? `<span class="ok">Ciente: ${m.cientes.map(c => B.esc(c.de) + ' ' + hora(c.em)).join(', ')}</span>` : ''}${falta.length ? `<span class="falta">${m.cientes.length ? ' · ' : ''}aguardando: ${falta.map(p => B.esc(p.nome)).join(', ')}</span>` : m.cientes.length ? '' : '<span class="falta">aguardando ciente</span>'}`;
+      rodape = `${m.cientes.length ? `<span class="ok">Ciente: ${m.cientes.map(c => B.esc(nomeDe(ctx, c)) + ' ' + hora(c.em)).join(', ')}</span>` : ''}${falta.length ? `<span class="falta">${m.cientes.length ? ' · ' : ''}aguardando: ${falta.map(p => B.esc(p.nome)).join(', ')}</span>` : m.cientes.length ? '' : '<span class="falta">aguardando ciente</span>'}`;
     } else if (paraMim) {
       rodape = meuCiente ? `<span class="ok">Você deu ciente às ${hora(meuCiente.em)}</span>` : `<button class="btn sm pri" data-ciente="${B.esc(m.id)}">Ciente</button>`;
     }
-    html += `<div class="chat-msg alerta ${meu ? 'meu' : ''}">${mostraNome ? `<b class="chat-nome">${B.esc(m.de)}</b>` : ''}<div class="chat-balao">
+    html += `<div class="chat-msg alerta ${meu ? 'meu' : ''}">${mostraNome ? `<b class="chat-nome">${B.esc(nomeDe(ctx, m))}</b>` : ''}<div class="chat-balao">
       <div class="chat-alerta-tit">${B.ico('sino')} Alerta para ${B.esc(m.para === 'todos' ? 'todos' : m.para_nome || '—')}</div>${texto}<span class="chat-hora">${hora(m.em)}</span>
       ${rodape ? `<div class="chat-ciente">${rodape}</div>` : ''}</div></div>`;
   }
@@ -318,7 +320,7 @@ function desenharAlerta(ctx, chat, e) {
   fundo.hidden = false;
   fundo.innerHTML = `<div class="chat-alerta-caixa" role="alertdialog" aria-labelledby="chat-alerta-t">
     <div class="chat-alerta-ico">${B.ico('sino')}</div>
-    <h3 id="chat-alerta-t">Alerta de ${B.esc(a.de)}</h3>
+    <h3 id="chat-alerta-t">Alerta de ${B.esc(nomeDe(ctx, a))}</h3>
     <p class="chat-alerta-txt">${B.esc(a.texto).replace(/\n/g, '<br>')}</p>
     <small>${a.para === 'todos' ? 'Para todos' : 'Para você'} · ${B.esc(B.dataSemana(diaLocal(a.em)))} às ${hora(a.em)}${pend.length > 1 ? ` · mais ${pend.length - 1} alerta${pend.length > 2 ? 's' : ''} depois deste` : ''}</small>
     <button class="btn pri grande cheio chat-ok">${B.ico('check')} Ciente</button>
@@ -328,7 +330,7 @@ function desenharAlerta(ctx, chat, e) {
   if (!tocados.has(a.id)) {
     tocados.add(a.id);
     tocar();
-    if (document.visibilityState === 'hidden') notificar(`Alerta de ${a.de}`, a.texto);
+    if (document.visibilityState === 'hidden') notificar(`Alerta de ${nomeDe(ctx, a)}`, a.texto);
   }
 }
 

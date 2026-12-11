@@ -80,3 +80,36 @@ test('chat: todo mundo da equipe grava; no banco, ninguém edita mensagem (só c
   assert.deepEqual(eq, [{ id: 'a', nome: 'Ana' }, { id: 'b', nome: 'Bia' }]);
   assert.equal(P.equipeChat([{ user_id: 'a', nome: 'Ana' }], { pessoas: [{ id: 'a', nome: 'Ana' }] }), null);
 });
+
+test('trocar o nome (Equipe): os registros antigos passam para o nome novo, só nos campos de pessoa', () => {
+  const e = 'caio@projetech.com.br', novo = 'Caio de Sousa Santos';
+  const estado = {
+    listas: [
+      { id: 'L1', criada_por: e, pronta_por: e, evento: e, sep: { por: e, itens: [{ quem: e, qtd: 3 }] }, responsavel_projeto: e },
+      { id: 'L2', criada_por: 'Ana' }
+    ],
+    manutlog: [{ id: 'm1', tecnico: e, obs: 'falar com ' + e }, { id: 'm2', tecnico: 'Bruno' }],
+    producao: [{ id: 'p1', tecnico: e }],
+    fotos: [{ id: 'f1', de: e, de_id: 'u-caio', legenda: e }],
+    atividade: [{ id: 'a1', por: e }],   // não se edita no banco: fica
+    chat: [{ id: 'c1', de: e }],          // idem (o chat mostra o nome atual pelo id)
+    equipeProducao: { pessoas: [{ nome: e, desde: '2026-11-01' }, { nome: 'Bruno', desde: '2026-12-01' }] }
+  };
+  const r = P.renomearPessoa(estado, e, novo);
+  const doc = (t, id) => (r.docs.find(([tt, d]) => tt === t && d.id === id) || [])[1];
+  assert.deepEqual(r.docs.map(([t, d]) => t + ':' + d.id), ['listas:L1', 'manutlog:m1', 'producao:p1', 'fotos:f1']);
+  const l1 = doc('listas', 'L1');
+  assert.deepEqual([l1.criada_por, l1.pronta_por, l1.sep.por, l1.sep.itens[0].quem, l1.responsavel_projeto], [novo, novo, novo, novo, novo]);
+  assert.equal(l1.evento, e);                              // não é campo de pessoa
+  assert.equal(doc('manutlog', 'm1').obs, 'falar com ' + e);
+  assert.equal(doc('fotos', 'f1').legenda, e);
+  assert.equal(estado.listas[0].criada_por, e);            // não mexe no original (só devolve o novo)
+  assert.deepEqual(r.equipeProducao.pessoas, [{ nome: novo, desde: '2026-11-01' }, { nome: 'Bruno', desde: '2026-12-01' }]);   // mantém o "desde"
+  assert.deepEqual(P.renomearPessoa(estado, e, e), { docs: [], equipeProducao: null });
+  assert.equal(P.renomearPessoa(estado, 'Zé', 'José').docs.length, 0);
+  // sem nome: o e-mail no lugar do nome
+  assert.equal(P.semNome({ nome: e, email: e }), true);
+  assert.equal(P.semNome({ nome: '', email: e }), true);
+  assert.equal(P.semNome({ nome: 'CAIO@projetech.com.br', email: e }), true);
+  assert.equal(P.semNome({ nome: 'Caio de Sousa Santos', email: e }), false);
+});

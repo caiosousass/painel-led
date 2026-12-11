@@ -89,6 +89,23 @@ const ctx = {
       if (todos) await D.salvar('catalogo', { id: ID_EQUIPE, nome: 'Equipe (chat)', cat: '_sistema', ativo: false, ordem: 999999, qtd: null, pessoas: todos }, { silencioso: true });
     } catch (e) { console.warn('Listas da equipe não atualizaram:', e); }
   },
+  /* Equipe → Trocar nome: o nome no banco (led_membros), nos registros antigos (permissoes.js renomearPessoa) e na
+   * lista da produção (mantém o "desde"); sendo eu, também o menu. Devolve quantos registros mudaram. */
+  renomearPessoa: async (membro, novo) => {
+    const antigo = membro.nome || membro.email;
+    await D.alterarMembro(membro.user_id, { nome: novo });
+    membro.nome = novo;
+    const eu = D.usuario && D.usuario.id === membro.user_id;
+    if (eu) { D.usuario.nome = novo; await D.setMeta('usuario', D.usuario); }
+    const r = Perm.renomearPessoa(D.estado, antigo, novo);
+    const porTabela = new Map();
+    for (const [t, d] of r.docs) { if (!porTabela.has(t)) porTabela.set(t, []); porTabela.get(t).push(d); }
+    for (const [t, ds] of porTabela) await D.salvar(t, ds, { silencioso: true });
+    if (r.equipeProducao) await D.salvar('catalogo', Object.assign({}, r.equipeProducao, { id: ID_EQUIPE_PRODUCAO }), { silencioso: true });
+    await D.registrar('equipe', `trocou o nome de ${antigo} para ${novo}${r.docs.length ? ` (${r.docs.length} registro${r.docs.length === 1 ? '' : 's'} antigo${r.docs.length === 1 ? '' : 's'} passaram para o nome novo)` : ''}`, membro.user_id);
+    if (eu) montarCasca();
+    return r.docs.length;
+  },
   estadoEstoque: () => ({ catalogo: D.estado.catalogo, listas: D.estado.listas, linhas: D.estado.linhas, movimentos: D.estado.movimentos, manutencoes: D.estado.manutencoes, manutlog: D.estado.manutlog }),
   /* "Costuma ir": compara com listas que usaram o mesmo painel (LiteVision leva cabo DC, P3.9 não);
    * com pouco histórico daquele painel, compara com todas as de painel no chão. */
@@ -365,7 +382,7 @@ function montarCasca() {
       <img class="logo logo-marca" src="logo-mark.png" alt="Projetech">
       <div class="sub">Painel de LED</div>
       ${navVisivel().map(([r, t, i]) => `<button data-r="${r}" title="${t}">${ico(i)}<span class="rot">${t}</span><span class="badge" data-badge="${r}" hidden></span></button>`).join('')}
-      <div class="rodape"><div class="quem">${esc(quem)}${D.usuario && D.usuario.papel ? ' · ' + (D.usuario.papel === 'supervisor' ? 'supervisor' : 'técnico') : ''}</div>
+      <div class="rodape"><div class="quem">${esc(quem)}${D.usuario && D.usuario.papel ? ' · ' + (Perm.ehAdmin(D.usuario) ? 'supervisor' : 'técnico') : ''}</div>
         <div class="versao" data-versao>${esc(textoVersao())}</div>
         <button class="recolher" title="Recolher menu" aria-label="Recolher ou abrir o menu">${ico('back')}</button></div>
     </nav>

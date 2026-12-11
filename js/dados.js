@@ -468,13 +468,13 @@ export async function abrirDados({ supabaseUrl, supabaseKey, supabase } = {}) {
   /* O administrador mudou o acesso de alguém: vale quando a pessoa volta ao app. */
   async function recarregarPerfil() {
     if (!D.sb || !D.usuario || !D.sync.online) return;
-    const antes = JSON.stringify([D.usuario.papel, D.usuario.permissoes]);
+    const antes = JSON.stringify([D.usuario.papel, D.usuario.permissoes, D.usuario.nome]);   // o nome também (o administrador pode trocar)
     try {
       const { data } = await D.sb.auth.getSession();
       if (!data || !data.session) return;
       await carregarMembro(data.session.user);
       if (!D.usuario) return location.reload(); // foi desativado
-      if (JSON.stringify([D.usuario.papel, D.usuario.permissoes]) !== antes) avisar('perfil', []);
+      if (JSON.stringify([D.usuario.papel, D.usuario.permissoes, D.usuario.nome]) !== antes) avisar('perfil', []);
     } catch (e) { /* sem sinal: segue com o que tem */ }
   }
   D.recarregarPerfil = recarregarPerfil;

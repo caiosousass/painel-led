@@ -106,3 +106,34 @@ export function equipeChat(membros, atual) {
     .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
   return atual && JSON.stringify(atual.pessoas || []) === JSON.stringify(pessoas) ? null : pessoas;
 }
+
+/* Trocar o nome de alguém (Equipe → Trocar nome). O app guarda QUEM fez pelo nome (criou a lista, separou, conferiu,
+ * o técnico da produção, quem tirou a foto…): sem levar o nome novo para os registros antigos, a pessoa perderia as
+ * listas dela (excluir), a produção se partiria em duas e o projeto sairia com o nome velho. Troca só os campos de
+ * pessoa (por, quem, tecnico, de, responsável, *_por) com o valor EXATO do nome antigo, em qualquer nível do documento.
+ * O registro de atividade e as mensagens do chat não se editam no banco: ficam como estavam (o chat mostra o nome
+ * atual pelo id). Devolve [[tabela, documento novo]] — só os que mudaram — e a lista da produção, se mudou. */
+export const TABELAS_COM_NOME = ['listas', 'linhas', 'manutlog', 'producao', 'manutencoes', 'movimentos', 'fotos'];
+const campoDePessoa = k => ['por', 'quem', 'tecnico', 'de', 'responsavel', 'responsavel_projeto'].includes(k) || /_por$/.test(k);
+export function renomearPessoa(estado, antigo, novo) {
+  const a = String(antigo || '').trim(), n = String(novo || '').trim();
+  if (!a || !n || a === n) return { docs: [], equipeProducao: null };
+  const trocar = v => {
+    if (Array.isArray(v)) { let mudou = false; const r = v.map(x => { const y = trocar(x); if (y !== x) mudou = true; return y; }); return mudou ? r : v; }
+    if (!v || typeof v !== 'object') return v;
+    let r = v;
+    for (const [k, x] of Object.entries(v)) {
+      const y = typeof x === 'string' ? (campoDePessoa(k) && x === a ? n : x) : trocar(x);
+      if (y !== x) { if (r === v) r = Object.assign({}, v); r[k] = y; }
+    }
+    return r;
+  };
+  const docs = [];
+  for (const t of TABELAS_COM_NOME) for (const d of (estado && estado[t]) || []) { const novoDoc = trocar(d); if (novoDoc !== d) docs.push([t, novoDoc]); }
+  const ep = estado && estado.equipeProducao;
+  const equipeProducao = ep && (ep.pessoas || []).some(p => p.nome === a) ? Object.assign({}, ep, { pessoas: ep.pessoas.map(p => (p.nome === a ? Object.assign({}, p, { nome: n }) : p)) }) : null;
+  return { docs, equipeProducao };
+}
+
+/* O nome está faltando (é o e-mail, ou vazio)? — a Equipe pede para pôr o nome */
+export const semNome = m => !m || !String(m.nome || '').trim() || String(m.nome).trim().toLowerCase() === String(m.email || '').trim().toLowerCase() || /^\S+@\S+\.\S+$/.test(String(m.nome).trim());

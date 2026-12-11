@@ -57,8 +57,10 @@ export function render(ctx) {
     const modelo = modeloDe(ctx, perm);
     const aberto = abertos.has(m.user_id);
     return `<div class="card membro" data-u="${B.esc(m.user_id)}" style="${m.ativo === false ? 'opacity:.6' : ''}">
-      <div class="linha-flex"><div class="cresce"><b style="font-size:15.5px">${B.esc(m.nome || m.email)}</b>${eu ? ' <span class="pill azul">você</span>' : ''}
-        <div class="peq muted">${B.esc(m.email || '')}</div></div>
+      <div class="linha-flex"><div class="cresce"><b style="font-size:15.5px">${B.esc(Perm.semNome(m) ? 'Sem nome' : m.nome)}</b>${eu ? ' <span class="pill azul">você</span>' : ''}
+        <button class="link trocar-nome" style="margin-left:6px">${Perm.semNome(m) ? 'pôr o nome' : 'trocar nome'}</button>
+        <div class="peq muted">${B.esc(m.email || '')}</div>
+        ${Perm.semNome(m) ? `<div class="peq amarelo" style="margin-top:2px">${B.ico('alerta')} Está aparecendo o e-mail no lugar do nome (no projeto, na produção, no chat). Toque em <b>pôr o nome</b>.</div>` : ''}</div>
         ${admin ? B.pill('Acesso total', 'verde') : `<label class="linha-flex peq"><input type="checkbox" class="ativo" ${m.ativo !== false ? 'checked' : ''} style="width:20px;height:20px"> ativo</label>`}</div>
       ${!eu && !admin ? `<div style="margin-top:8px"><button class="btn sm senha">${B.ico('lock')} Trocar senha</button></div>` : ''}
       ${admin ? `<p class="dica" style="margin:8px 0 0">Administrador: vê e edita tudo e gerencia a equipe.</p>` : `
@@ -170,6 +172,22 @@ export function ligar(el, ctx) {
         await ctx.D.registrar('equipe', `definiu uma senha provisória para ${nome}`, m.user_id);
         B.toast('Senha provisória definida.');
       } catch (e) { B.toast(e.message || String(e), { tipo: 'erro', tempo: 8000 }); }
+    };
+    const tn = card.querySelector('.trocar-nome');
+    if (tn) tn.onclick = async () => {
+      const novo = await B.pedirTexto(Perm.semNome(m) ? 'Pôr o nome' : 'Trocar o nome', {
+        rotulo: 'Nome completo', valor: Perm.semNome(m) ? '' : m.nome, obrigatorio: true,
+        dica: `Aparece no app, no chat, na produção e como <b>Responsável Técnico(a)</b> no projeto. As listas, registros e fotos com o nome antigo (${B.esc(m.nome || m.email || '')}) passam para o novo.`
+      });
+      if (!novo || novo === m.nome) return;
+      if (/^\S+@\S+\.\S+$/.test(novo)) return B.toast('Escreva o nome, não o e-mail.', { tipo: 'erro' });
+      if ((membros || []).some(x => x !== m && String(x.nome || '').trim().toLowerCase() === novo.toLowerCase())) return B.toast(`Já tem alguém chamado ${novo} na equipe: use o sobrenome.`, { tipo: 'erro', tempo: 6000 });
+      try {
+        const n = await ctx.renomearPessoa(m, novo);
+        ctx.atualizarEquipeProducao(membros);   // a lista do chat e a da produção com o nome novo
+        B.toast(`Nome trocado para ${novo}.${n ? ` ${n} registro${n === 1 ? '' : 's'} antigo${n === 1 ? '' : 's'} passaram para o nome novo.` : ''}`, { tempo: 6000 });
+      } catch (e) { B.toast('Não trocou: ' + (e.message || e), { tipo: 'erro' }); }
+      ctx.atualizar();
     };
     const at = card.querySelector('.ativo');
     if (at) at.onchange = () => salvar(ctx, m, { ativo: at.checked }, `${at.checked ? 'reativou' : 'desativou'} o acesso de ${nome}`);

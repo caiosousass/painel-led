@@ -14,8 +14,8 @@ Dois cliques em **`Abrir Painel de LED.bat`** (na pasta `pixel-map`) → abre em
 
 Fundo **escuro, claro ou automático** (igual ao aparelho): botão de sol/lua no topo ou em Ajustes → Aparência; vale por aparelho.
 
-**Versão à vista** (igual ao Calculator): "Painel de LED · v89" no rodapé do menu (no celular, em *Mais*). O número
-sai do `sw.js` (`painel-led-v89`) — suba ele a cada publicação. Quando sai versão nova com o app aberto, aparece
+**Versão à vista** (igual ao Calculator): "Painel de LED · v90" no rodapé do menu (no celular, em *Mais*). O número
+sai do `sw.js` (`painel-led-v90`) — suba ele a cada publicação. Quando sai versão nova com o app aberto, aparece
 **Atualizar para vNN** no topo; abrir o app de novo já traz a nova (sem Ctrl+F5).
 
 Sem configurar nada roda em **modo local**: os dados ficam só naquele aparelho. Serve para testar. Para a
@@ -576,6 +576,15 @@ com o modo online ligado.
 O registro de atividade não pode ser editado por ninguém (é a base da fiscalização). Nada é apagado do
 banco de verdade — exclusão vira marcação, para todos os aparelhos ficarem sabendo.
 
+
+**Trocar nome** (pedido do Caio, 11/12/2026): em cada pessoa da Equipe, *trocar nome* (ou *pôr o nome*, quando está
+aparecendo o e-mail no lugar do nome — vem assim de quem entrou pelo login do Calculator sem nome, com o aviso amarelo).
+O nome aparece no menu, no chat, na produção e como **Responsável Técnico(a)** no projeto. O app guarda quem fez cada
+coisa pelo nome, então a troca leva o nome novo para os registros antigos: listas (criou, separou, conferiu…),
+manutenção, bancada, fotos e a lista da produção (mantém o "desde"). O registro de atividade e as mensagens do chat
+não se editam no banco: ficam com o nome de antes (o chat mostra o nome atual pelo id). No aparelho da pessoa, o nome
+novo vale quando ela voltar ao app. Não muda o nome no Projetech Calculator.
+
 ## Arquivos
 
 | arquivo | o que é |
@@ -598,4 +607,4 @@ banco de verdade — exclusão vira marcação, para todos os aparelhos ficarem 
 | `js/ui/*.js` | as telas |
 | `js/permissoes.js` | quem pode o quê (módulos, níveis, modelos prontos) — o banco usa a mesma tabela |
 | `supabase-led.sql` | banco, permissões por pessoa (RLS), tempo real, o administrador e a pasta privada das fotos (Storage) |
-| `test/` | `node --test` dentro de `led/` — 137 testes (fotos, online / visto por último, chat, H2 automática, produção por pessoa, perdas, cabeamento, portas à mão, energia, processamento e projeto técnico, critérios de aceite, Honda 6 × 3,5 m, Syngenta, Borges e Costa, sincronização offline) |
+| `test/` | `node --test` dentro de `led/` — 138 testes (trocar nome, fotos, online / visto por último, chat, H2 automática, produção por pessoa, perdas, cabeamento, portas à mão, energia, processamento e projeto técnico, critérios de aceite, Honda 6 × 3,5 m, Syngenta, Borges e Costa, sincronização offline) |
