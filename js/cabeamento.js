@@ -2064,10 +2064,11 @@ export function ondeDoLote(lote, ps) {
   }).join('; ');
 }
 
-/* a sala tem folha de lotes? projeto.lotes: '1' = sempre, '0' = nunca; sem nada, só com 2+ lotes (modelos) */
+/* a sala tem folha de lotes? Só quando pedida: projeto.lotes === '1' ("Folha de lotes: Com" ou "Acrescentar
+ * folha › Lotes"). Por padrão não entra, nem com 2+ modelos de placa — nem todo evento manda o detalhamento dos
+ * lotes (pedido do Caio, 11/12/2026). */
 export function temFolhaDeLotes(ps) {
-  const v = ps.cfg && ps.cfg.lotes;
-  return v === '1' || (v !== '0' && lotesDaSala(ps).length > 1);
+  return !!(ps.cfg && ps.cfg.lotes === '1');
 }
 
 // colunas seguidas com as mesmas placas (os trechos da tela, para a cota de "onde" embaixo dela)

@@ -804,12 +804,14 @@ test('folha de lotes: onde, quantos e quais (NT Reto nas pontas, Flexível, Quin
   const C8 = l => l.repeat(8);
   const cols = [...Array(4).fill(C8('b')), ...Array(7).fill(C8('a')), ...Array(68).fill(C8('c')), ...Array(7).fill(C8('a')), ...Array(4).fill(C8('b'))];
   const t = { id: 'p1', nome: 'Plenária', painel: 'led-nt-flex', modo: 'medida', largura_m: 45, altura_m: 4, montagem: 'chao', mistura: { paineis: ['led-nt', 'led-nt-q'], colunas: cols } };
-  const ps = M.planoSala([t], cat, {});
+  const ps = M.planoSala([t], cat, { lotes: '1' });
   const lotes = Cab.lotesDaSala(ps);
   assert.deepEqual(lotes.map(l => [l.chave, l.placas, l.cases, l.m2]), [['led-nt-flex', 112, 14, 28], ['led-nt', 64, 8, 16], ['led-nt-q', 544, 68, 136]]);
   assert.deepEqual(lotes.map(l => Cab.ondeDoLote(l, ps)), ['2–5,5 m (col. 5–11) e 39,5–43 m (col. 80–86)', '0–2 m (col. 1–4) e 43–45 m (col. 87–90)', '5,5–39,5 m (col. 12–79)']);
   assert.deepEqual(lotes.map(l => l.cor), Cab.CORES_LOTE.slice(0, 3));
-  // a folha entra sozinha com 2+ lotes, logo depois do título; '0' tira, '1' põe mesmo com um lote só
+  // por padrão não entra, nem com 2+ lotes; '1' põe (logo depois do título), mesmo com um lote só
+  assert.equal(Cab.temFolhaDeLotes(M.planoSala([t], cat, {})), false);
+  assert.deepEqual(Cab.folhasTecnicas(M.planoSala([t], cat, {}), {}, { capa: true }).map(f => f.tipo), ['titulo', 'ac', 'sinal']);
   const fl = Cab.folhasTecnicas(ps, { sala: 'Plenária', os: '34333' }, { capa: true });
   assert.deepEqual(fl.map(f => f.tipo), ['titulo', 'lotes', 'ac', 'sinal']);
   const lt = fl[1], ac = fl[2];
@@ -831,10 +833,10 @@ test('folha de lotes: onde, quantos e quais (NT Reto nas pontas, Flexível, Quin
   assert.equal(Cab.ondeDoLote(Cab.lotesDaSala(ps1)[0], ps1), 'a tela inteira');
   assert.deepEqual(Cab.folhasTecnicas(ps1, {}, {}).map(f => f.tipo), ['lotes', 'ac', 'sinal']);
   // o zoom da folha de AC vale para a de lotes; sem a de AC, a escala é a da de Sinal
-  const psZ = M.planoSala([t], cat, { layout: { ac: { zoom: 0.6 } } });
+  const psZ = M.planoSala([t], cat, { lotes: '1', layout: { ac: { zoom: 0.6 } } });
   const [lz, az] = Cab.folhasTecnicas(psZ, {}, {});
   assert.ok(Math.abs(lz.escala - az.escala) < 1e-9 && lz.escala < lt.escala);
-  const psS = M.planoSala([t], cat, { ocultas: ['ac'] });
+  const psS = M.planoSala([t], cat, { lotes: '1', ocultas: ['ac'] });
   const fS = Cab.folhasTecnicas(psS, {}, {});
   assert.deepEqual(fS.map(f => f.tipo), ['lotes', 'sinal']);
   assert.equal(fS[0].ref, 'sinal');

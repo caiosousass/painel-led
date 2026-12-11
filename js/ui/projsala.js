@@ -969,7 +969,7 @@ export function render(ctx, [id]) {
       <label class="campo"><span>Folha do PDF</span>${sel('folha', Object.entries(FORMATOS).map(([k, F]) => [k, F.nome]), formatoDaLista(lista))}</label>
       <label class="campo"><span>Folhas</span>${sel('folhas', [['auto', 'Automático'], ['separadas', 'AC e Sinal separadas'], ['juntas', 'Uma folha só (AC e Sinal)']], sc.folhas)}</label>
       <label class="campo"><span>Folha de título</span>${sel('capa', [['1', 'Com (nome da sala)'], ['0', 'Sem']], sc.capa === '0' ? '0' : '1')}</label>
-      <label class="campo"><span>Folha de lotes</span>${sel('lotes', [['auto', 'Automático (com 2+ modelos de placa)'], ['1', 'Com'], ['0', 'Sem']], sc.lotes === '1' || sc.lotes === '0' ? sc.lotes : 'auto')}</label>
+      <label class="campo"><span>Folha de lotes</span>${sel('lotes', [['0', 'Sem (padrão)'], ['1', 'Com (onde vai cada modelo de placa)']], sc.lotes === '1' ? '1' : '0')}</label>
       <label class="campo"><span>Lista de material no PDF</span>${sel('listas_pdf', [['1', 'Com (para imprimir)'], ['0', 'Sem']], sc.listas_pdf === '0' ? '0' : '1')}</label>
     </div>
     <p class="dica">Cada bloco de porta é um circuito de powercon (dividido se passar do limite por cabo) e desce até uma régua; a régua junta circuitos até o limite dela; as réguas da sala inteira são repartidas nos racks. O PDF sai na prancha do Projetech Calculator (A3, 16:9 ou A4), com o desenho do projeto da Syngenta: folha de AC (réguas e rack de energia) e folha de Sinal (controladoras e processadora); no automático, sala com 1 tela e 1 régua sai numa folha só. Com 2 ou mais modelos de placa (lotes), a folha de lotes vem logo depois do título, na escala da folha de AC. A ordem das folhas muda em <b>Folhas do PDF → Ordem</b>.</p>
