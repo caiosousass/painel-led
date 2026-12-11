@@ -296,3 +296,32 @@ test('palco na OS: "sobre o palco de 0,60 m" já vem marcado na importação', a
   assert.equal(palcoDoTexto('Painel de LED Absen Indoor P2.9 mm - 15m x 2m'), null);
   assert.equal(palcoDoTexto('Painel de LED para fundo de palco 8 x 4 m'), null);   // "fundo de palco" não é "sobre o palco"
 });
+
+test('quantidade que não bate com a medida é a metragem de 1 tela — não vira 12 painéis de 4 × 4 (Align 2026)', async () => {
+  const { interpretarOS, lerQuantidade } = await import('../js/os.js');
+  const m = (w, h) => ({ largura_m: w, altura_m: h });
+  // antes: 12 × "4m x 4m" (16 m²) virava 12 telas de 4 × 4; agora 1, marcada para conferir
+  assert.deepEqual(lerQuantidade('Painel de LED P2 de 4m x 4m', 12, m(4, 4)), { n: 1, duvida: true });
+  assert.deepEqual(lerQuantidade('Painel de LED P2 de 4m x 4m', 18, m(4, 4)), { n: 1, duvida: true });
+  assert.deepEqual(lerQuantidade('Painel de LED Absen Indoor P2.9 mm - m² — 4 x 4 m', 12, m(4, 4)), { n: 1, duvida: true });
+  assert.equal(lerQuantidade('Painel de LED P2 de 4m x 4m', 16, m(4, 4)).n, 1);
+  // a metragem de 2 telas iguais ("itens já duplicados"): 32 m² de 4 × 4 = 2; 18 m² de 3 × 3 = 2 (antes: 1 e 18)
+  assert.deepEqual(lerQuantidade('Painel de LED P2 de 4m x 4m', 32, m(4, 4)), { n: 2, por: 'm2' });
+  assert.equal(lerQuantidade('Painel de LED P2 de 3m x 3m', 18, m(3, 3)).n, 2);
+  // continua: número de telas bem abaixo da metragem; totens contados um a um
+  assert.deepEqual(lerQuantidade('Painel de LED - P2 de 7m x 4m (0,50m x0,50m)', 2, m(7, 4)), { n: 2, por: 'qtd' });
+  assert.equal(lerQuantidade('Totem de LED 1m x 2m', 6, m(1, 2)).n, 6);
+  assert.equal(lerQuantidade('Balcão de LED na medida de ( 4,00m x 1,00m)', 3, m(4, 1)).n, 3);
+  // na importação: a linha diz de onde veio e quantas cópias gerou
+  const r = interpretarOS([{ nome: 'Proposta', linhas: [
+    { c: { A: 'Descrição de equipamentos' } },
+    { c: { A: 'PLENÁRIA' } }, { c: { A: 'Quantidade', B: 'Painel de LED' } },
+    { c: { A: '12', B: 'Painel de LED P2 de 4m x 4m (0,50m x 0,50m)' } },
+    { c: { A: '2', B: 'Painel de LED P2 de 7m x 4m' } }
+  ] }], catalogoInicial());
+  assert.deepEqual(r.telas.map(t => [t.nome, t.largura_m, t.altura_m, !!t.qtd_duvida, t.copia && t.copia.n]),
+    [['Plenária 1', 4, 4, true, null], ['Plenária 2', 7, 4, false, 2], ['Plenária 3', 7, 4, false, 2]]);
+  assert.equal(r.avisos.filter(a => a.tipo === 'qtd_duvida').length, 1);
+  assert.equal(r.telas[1].nome_base, 'Plenária');
+  assert.equal(r.telas[1].linha_os, r.telas[2].linha_os);
+});

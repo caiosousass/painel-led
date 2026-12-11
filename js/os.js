@@ -312,25 +312,32 @@ export function ehPainel(b, secao) {
   return SINAL_LED.test(t) || /led|painel/.test(sec);
 }
 
-/* Quantas telas iguais a linha da OS pede:
+/* Quantas telas iguais a linha da OS pede → { n, por, duvida }:
  *  - "(02 painéis)" escrito na linha → 2;
- *  - preço por m² ("Painel de LED … - m² — 2,5 x 4 m", formato novo): a quantidade é m² → 20 m² de 2,5 × 4 = 2 telas;
- *  - senão (formato antigo): "30 × Painel 15m × 2m" é 30 m² (uma tela); "2 × Painel 7m × 4m" / "6 Totens 1m x 2m"
- *    são 2 telas / 6 totens. */
-export function quantasTelas(b, qtd, med) {
+ *  - a quantidade é a metragem de n telas: "30 × Painel 15m × 2m" = 1 tela; "32 × Painel 4m x 4m" = 2 (itens já
+ *    duplicados); no formato novo ("Painel de LED … - m² — 2,5 x 4 m") a quantidade é sempre m²;
+ *  - totem, balcão, pórtico, coluna (ou tela pequena, < 4 m²) no formato antigo: a quantidade é o número deles
+ *    ("6 Totens 1m x 2m" = 6);
+ *  - painel: a quantidade só é o número de telas quando fica bem abaixo da metragem de uma ("2 × Painel 7m × 4m",
+ *    "3 × Painel … m² — 5 x 3,5 m" do Almoço VIP). Perto da metragem sem bater ("12 × Painel 4m x 4m" = 16 m²) é a
+ *    metragem com a medida arredondada — 1 tela, marcada para conferir. Antes virava 12 telas de 4 × 4 (Align 2026).
+ * por: 'qtd' quando o número de telas saiu da quantidade da OS (o importar mostra e deixa voltar para 1). */
+export function lerQuantidade(b, qtd, med) {
   const t = semAcento(b);
   const escrito = (t.match(/\(\s*0*(\d{1,2})\s*(paineis|telas|totens|unidades)\s*\)/) || [])[1];
-  if (escrito) return +escrito;
-  if (!med) return 1;
+  if (escrito) return { n: +escrito, por: 'escrito' };
+  if (!med) return { n: 1 };
   const area = med.largura_m * med.altura_m;
-  if (/\bm²|\bm2\b/.test(t)) {
-    const k = Math.round(qtd / area);
-    if (k >= 1 && k <= 20 && Math.abs(qtd - k * area) / (k * area) <= 0.05) return k;
-    // "3 × Painel … m² — 5 x 3,5 m" (Almoço VIP, 4 salas): 3 não é área de nada — são 3 painéis
-    return Number.isInteger(qtd) && qtd <= 20 && qtd < area ? qtd : 1;
-  }
-  return Math.abs(qtd - area) / area > 0.05 && Number.isInteger(qtd) && qtd <= 20 ? qtd : 1;
+  const m2 = /\bm²|\bm2\b/.test(t);
+  const inteiro = Number.isInteger(qtd) && qtd >= 1 && qtd <= 20;
+  const unidade = area < 4 || !['chao', 'aereo'].includes(montagemDoTexto(b));
+  if (!m2 && unidade) return inteiro && Math.abs(qtd - area) / area > 0.05 ? { n: qtd, por: 'qtd' } : { n: 1 };
+  const k = Math.round(qtd / area);
+  if (k >= 1 && k <= 20 && Math.abs(qtd - k * area) / (k * area) <= 0.05) return { n: k, por: k > 1 ? 'm2' : null };
+  if (inteiro && (unidade ? qtd < area : qtd <= area / 2)) return { n: qtd, por: qtd > 1 ? 'qtd' : null };
+  return { n: 1, duvida: true };
 }
+export const quantasTelas = (b, qtd, med) => lerQuantidade(b, qtd, med).n;
 
 /* "… 840 x 1.344 px (02 painéis) - verticais laterais (solicitado P3)" → "Verticais laterais" (o PDF/xlsx novo do
  * sistema descreve a função da tela depois da resolução) */
@@ -394,6 +401,7 @@ export function interpretarOS(abas, catalogo, opts = {}) {
   let sala = '';
   let secao = '';          // "Vídeo", "Iluminação", "Painel de LED"… (linha "Quantidade | <seção>")
   let cabecalhoAcabou = false;
+  let nLinha = 0;          // linhas de painel da OS (cada uma pode virar várias telas)
 
   // cada aba repete o cabeçalho e tem as suas salas (as datas valem as da primeira: no padrão novo são iguais)
   for (const aba of usadas) { sala = ''; secao = ''; cabecalhoAcabou = false; for (const { c } of aba.linhas) {
@@ -443,7 +451,9 @@ export function interpretarOS(abas, catalogo, opts = {}) {
       const pitch = painel ? null : ((b.replace(/\(\s*(solicitad|no lugar)[^)]*\)/gi, '').match(/\bp\s?(\d(?:[.,]\d{1,2})?)\b/i) || [])[1] || null);
       const montagem = montagemDoTexto(b);
       const palco = montagem === 'chao' ? palcoDoTexto(b) : null;
-      const copias = quantasTelas(b, qtd, med);
+      const q = lerQuantidade(b, qtd, med), copias = q.n;
+      const linhaOS = ++nLinha;
+      if (q.duvida) out.avisos.push({ tipo: 'qtd_duvida', texto: b, sala, qtd, area: +(med.largura_m * med.altura_m).toFixed(2) });
       for (let i = 0; i < copias; i++) {
         out.telas.push({
           nome: nomeSala(sala) + (descritorDoTexto(b) ? ' · ' + descritorDoTexto(b) : ''),
@@ -453,7 +463,10 @@ export function interpretarOS(abas, catalogo, opts = {}) {
           painel, montagem, palco, suposto, pitch_os: pitch ? 'P' + pitch.replace(',', '.') : null,
           modo: med ? 'medida' : 'gabinetes',
           largura_m: med ? med.largura_m : null, altura_m: med ? med.altura_m : null,
-          texto: b, qtd_os: qtd
+          texto: b, qtd_os: qtd,
+          // de qual linha da OS veio e quantas cópias ela gerou (o importar agrupa e deixa voltar para 1)
+          linha_os: linhaOS, copia: copias > 1 ? { i: i + 1, n: copias, por: q.por } : null,
+          qtd_duvida: q.duvida ? { qtd, area: +(med.largura_m * med.altura_m).toFixed(2) } : null
         });
       }
       if (!med) out.avisos.push({ tipo: 'sem_medida', texto: b, sala });
@@ -507,10 +520,11 @@ export function interpretarOS(abas, catalogo, opts = {}) {
   const vezes = {};
   for (const t of out.telas) vezes[t.nome] = (vezes[t.nome] || 0) + 1;
   const conta = {};
-  for (const t of out.telas) if (vezes[t.nome] > 1) { const base = t.nome; conta[base] = (conta[base] || 0) + 1; t.nome = base + ' ' + conta[base]; }
+  // (nome_base: se no importar sobrar uma só, ela volta ao nome sem número)
+  for (const t of out.telas) if (vezes[t.nome] > 1) { const base = t.nome; conta[base] = (conta[base] || 0) + 1; t.nome_base = base; t.nome = base + ' ' + conta[base]; }
   const vezesCurto = {}, contaCurto = {};
   for (const t of out.telas) { const k = t.sala + '|' + t.nome_curto; vezesCurto[k] = (vezesCurto[k] || 0) + 1; }
-  for (const t of out.telas) { const k = t.sala + '|' + t.nome_curto; if (vezesCurto[k] > 1) { contaCurto[k] = (contaCurto[k] || 0) + 1; t.nome_curto += ' ' + contaCurto[k]; } }
+  for (const t of out.telas) { const k = t.sala + '|' + t.nome_curto; if (vezesCurto[k] > 1) { contaCurto[k] = (contaCurto[k] || 0) + 1; t.nome_curto_base = t.nome_curto; t.nome_curto += ' ' + contaCurto[k]; } }
 
   Object.assign(out, clienteEAgencia(cab, out.evento));
   if (out.montagem) out.ida = somaDias(out.montagem, -DIAS_ANTES);

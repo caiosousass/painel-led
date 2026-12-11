@@ -200,9 +200,16 @@ async function importarOS(ctx, arquivo, { abasEscolhidas, abasLidas } = {}) {
   // Sem painel identificado: a primeira opção é "escolher" — nunca cair calado no primeiro case do catálogo
   const opc = sel => (sel ? '' : '<option value="" selected>— escolher o painel —</option>')
     + led.map(c => `<option value="${B.esc(c.id)}" ${c.id === sel ? 'selected' : ''}>${B.esc(c.nome.replace('Case de Led ', ''))}</option>`).join('');
-  const avisoTela = t => !t.painel
+  const avisoTela = t => (!t.painel
     ? `<div class="aviso-tela">${t.pitch_os ? `A OS pede <b>${B.esc(t.pitch_os)}</b> e a casa não tem esse painel (sublocado?).` : 'Não deu para saber o painel pela OS.'} Ficou de fora — se for nosso, marque e escolha o painel.</div>`
-    : t.suposto ? '<div class="aviso-tela">A OS não diz o pitch: supus P2.9 V10. Confira.</div>' : '';
+    : t.suposto ? '<div class="aviso-tela">A OS não diz o pitch: supus P2.9 V10. Confira.</div>' : '')
+    // quantidade da OS que não bate com a medida: entrou 1 tela (a quantidade é a metragem)
+    + (t.qtd_duvida ? `<div class="aviso-tela">A OS diz <b>${B.num(t.qtd_duvida.qtd)}</b> e a medida dá <b>${B.num(t.qtd_duvida.area)} m²</b> — não bate. Entrou 1 painel (a quantidade parece ser a metragem). Confira a medida; se forem ${B.num(t.qtd_duvida.qtd)} painéis iguais, acrescente na lista.</div>` : '')
+    // uma linha da OS que virou várias telas iguais: mostra de onde veio e deixa voltar para 1
+    + (t.copia && t.copia.i === 1 && t.copia.por !== 'escrito' ? `<div class="aviso-tela">${t.copia.por === 'm2'
+      ? `A OS diz <b>${B.num(t.qtd_os)} m²</b> e cada painel tem ${B.num(t.largura_m * t.altura_m)} m²`
+      : `A OS diz <b>${B.num(t.qtd_os)} ×</b> esta linha`}: entraram <b>${t.copia.n} painéis iguais</b>.
+      <button type="button" class="btn sm so-um" data-linha="${t.linha_os}" style="margin-left:6px">Ficar com 1</button></div>` : '');
   // Montagem na importação: no chão, a mão francesa sai do chão; sobre o palco, ela sai do chão (atrás do
   // palco, e a altura do palco entra na conta) ou apoia no palco — muda a altura da mão francesa e os pesos
   const MONT_OS = [['chao', 'No chão (mão francesa no chão)'], ['palco-chao', 'Sobre o palco · mão francesa no chão'], ['palco-palco', 'Sobre o palco · mão francesa no palco']]
@@ -265,6 +272,14 @@ async function importarOS(ctx, arquivo, { abasEscolhidas, abasLidas } = {}) {
         });
         alt.addEventListener('input', () => alt.classList.remove('erro'));
       });
+      // "Ficar com 1": desmarca as outras cópias da mesma linha da OS
+      el.querySelectorAll('.so-um').forEach(bt => { bt.onclick = () => {
+        el.querySelectorAll('.tela[data-i]').forEach(d => {
+          const t = info.telas[+d.dataset.i];
+          if (t.linha_os === +bt.dataset.linha && t.copia && t.copia.i > 1) d.querySelector('.f-usa').checked = false;
+        });
+        bt.disabled = true; bt.textContent = 'Ficou 1';
+      }; });
       const refazer = el.querySelector('.refazer-abas');
       if (refazer) refazer.onclick = () => {
         const marcadas = [...el.querySelectorAll('.f-aba:checked')].map(i => i.value);
@@ -302,6 +317,13 @@ async function importarOS(ctx, arquivo, { abasEscolhidas, abasLidas } = {}) {
   if (res.refazerAbas) return importarOS(ctx, arquivo, { abasEscolhidas: res.refazerAbas, abasLidas: abas });
   const { porSala, escolhidas } = res;
   delete res.porSala; delete res.escolhidas;
+  // cópias desmarcadas ("Ficar com 1"): a que sobrou sozinha volta ao nome sem número ("Plenária 2" → "Plenária")
+  const nomeDe = (e, campo) => {
+    const base = e.t[campo + '_base'];
+    if (!base) return e.t[campo];
+    const iguais = escolhidas.filter(x => x.t[campo + '_base'] === base && (campo === 'nome' || x.t.sala === e.t.sala));
+    return iguais.length === 1 ? base : e.t[campo];
+  };
   const tela = (e, nome) => novaTela(ctx, Object.assign({ nome, painel: e.painel, montagem: e.montagem, modo: e.t.modo, largura_m: e.t.largura_m, altura_m: e.t.altura_m }, e.palco ? { palco: e.palco } : {}));
   // anotações: outros itens de vídeo e o que a OS pede de painel e não entrou (P1 sublocado, desmarcado)
   const usadas = new Set(escolhidas.map(e => e.t));
@@ -314,14 +336,14 @@ async function importarOS(ctx, arquivo, { abasEscolhidas, abasLidas } = {}) {
   ].filter(Boolean).join('\n');
 
   if (!porSala) {
-    res.telas = escolhidas.length ? escolhidas.map(e => tela(e, e.t.nome)) : [novaTela(ctx)];
+    res.telas = escolhidas.length ? escolhidas.map(e => tela(e, nomeDe(e, 'nome'))) : [novaTela(ctx)];
     res.obs = obsDe(info.outros, fora, null);
     comProcessadora(res, processamentoDaOS(info.outros));
     // tudo numa sala só: ela vira o título do projeto ("Plenária"), e as telas ficam com o nome curto
     const salasEsc = [...new Set(escolhidas.map(e => normSala(e.t.sala)).filter(Boolean))];
     if (salasEsc.length === 1) {
       res.sala = escolhidas.find(e => e.t.sala).t.sala;
-      res.telas.forEach((t, i) => { if (escolhidas[i].t.nome_curto) t.nome = escolhidas[i].t.nome_curto; });
+      res.telas.forEach((t, i) => { if (escolhidas[i].t.nome_curto) t.nome = nomeDe(escolhidas[i], 'nome_curto'); });
     }
     return novaLista(ctx, res, { abrir: escolhidas.length ? 'projeto' : 'lista' });
   }
@@ -334,7 +356,7 @@ async function importarOS(ctx, arquivo, { abasEscolhidas, abasLidas } = {}) {
   const listas = comTela.map((sala, k) => ({
     id: ctx.novoId(), grupo, sala: sala || 'Sala sem nome', ordem_sala: k,
     os: res.os, evento: res.evento, cliente: res.cliente, agencia: res.agencia, local: res.local, ida: res.ida, volta: res.volta,
-    telas: escolhidas.filter(e => (e.t.sala || '') === sala).map(e => tela(e, e.t.nome_curto)),
+    telas: escolhidas.filter(e => (e.t.sala || '') === sala).map(e => tela(e, nomeDe(e, 'nome_curto'))),
     obs: obsDe(
       info.outros.filter(o => mesma(o.sala, sala) || (k === 0 && !comTela.some(s => mesma(s, o.sala)))),
       fora.filter(t => (t.sala || '') === sala || (k === 0 && !comTela.includes(t.sala || ''))), sala),
