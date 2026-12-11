@@ -951,6 +951,25 @@ export function lerPatrimonios(texto) {
   return out;
 }
 
+/* O que se digita para acrescentar patrimônio: um número, vários (vírgula, ponto e vírgula ou um por linha) ou uma
+ * FAIXA — "0012 a 0030", "R9-001 até R9-040", "LED 01 … 20", "100 - 120" (traço só com espaço dos dois lados:
+ * "R9-12" é um número só). Os zeros à esquerda são mantidos (001 a 040 → 001, 002 … 040). Faixa de mais de
+ * 2.000 números fica como texto (provável erro de digitação). */
+const FAIXA_PAT = /^(.*?)(\d+)(?:\s+(?:a|at[eé]|à)\s+|\s*(?:\.{2,3}|…|–|—)\s*|\s+-\s+)(.*?)(\d+)$/i;
+export function expandirPatrimonios(texto) {
+  const out = [];
+  for (const parte of lerPatrimonios(texto)) {
+    const m = parte.match(FAIXA_PAT);
+    const pre = m ? m[1] : '', a = m ? +m[2] : 0, b = m ? +m[4] : 0;
+    if (!m || (m[3] && m[3] !== pre) || b < a || b - a >= 2000) { if (!out.includes(parte)) out.push(parte); continue; }
+    const larg = m[2].length > 1 && (m[2][0] === '0' || m[2].length === m[4].length) ? m[2].length : 0;
+    for (let n = a; n <= b; n++) { const p = pre + String(n).padStart(larg, '0'); if (!out.includes(p)) out.push(p); }
+  }
+  return out;
+}
+/* Ordem natural: R9-2 antes de R9-10 */
+export const ordenarPatrimonios = ps => lerPatrimonios(ps).sort((x, y) => x.localeCompare(y, 'pt-BR', { numeric: true, sensitivity: 'base' }));
+
 /* Os patrimônios deste item que já estão em OUTRA lista no mesmo período (não cancelada nem retornada).
  * Lista sem as datas conta como "no mesmo período" — melhor avisar à toa do que mandar a mesma peça para dois lugares.
  * Devolve Map(número → [listas]). */

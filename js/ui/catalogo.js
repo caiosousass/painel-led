@@ -1,5 +1,6 @@
 /* Tela: Catálogo — os itens do setor (a "lista zerada"), com quantidade de inventário e dados do painel. */
 import { ID_CATEGORIAS } from '../dados.js';
+import { editorPatrimoniosHtml, ligarEditorPatrimonios } from './patrimonio.js';
 
 let busca = '';
 
@@ -92,8 +93,7 @@ async function editarItem(ctx, c) {
         <label class="campo"><span>Ativo</span><select class="f-at" ${ro}><option value="1" ${it.ativo !== false ? 'selected' : ''}>Sim</option><option value="0" ${it.ativo === false ? 'selected' : ''}>Não (some das listas novas)</option></select></label>
       </div>
       <label class="campo" style="margin-top:10px"><span>Observação</span><input class="f-obs" value="${B.esc(it.obs || '')}" ${ro}></label>
-      <label class="campo" style="margin-top:10px"><span>Números de patrimônio <small class="mut2">— só se o item tem; um por linha ou separados por vírgula</small></span>
-        <textarea class="f-pat" rows="2" placeholder="Ex.: 0012, 0015, 0021" ${ro}>${B.esc((it.patrimonios || []).join('\n'))}</textarea></label>
+      ${editorPatrimoniosHtml(ctx, it, !sup)}
       <div class="f-painel" ${it.cat === 'led' ? '' : 'hidden'}>
         <h3 style="font-size:14px;margin:16px 0 8px">Dados do painel (por gabinete)</h3>
         <div class="grade g4 m1">
@@ -130,7 +130,7 @@ async function editarItem(ctx, c) {
         return out;
       }
     }]) : [{ txt: 'Fechar', valor: null }, { txt: 'Ver no estoque', valor: 'estoque', cls: 'pri' }],
-    aoAbrir: el => { const s = el.querySelector('.f-cat'); s.onchange = () => { el.querySelector('.f-painel').hidden = s.value !== 'led'; }; }
+    aoAbrir: el => { const s = el.querySelector('.f-cat'); s.onchange = () => { el.querySelector('.f-painel').hidden = s.value !== 'led'; }; ligarEditorPatrimonios(el, ctx, it); }
   });
   if (!r) return;
   if (r === 'estoque') return ctx.ir('item/' + it.id);

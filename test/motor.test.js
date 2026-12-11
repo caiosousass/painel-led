@@ -1069,3 +1069,18 @@ test('levar uma lista pronta (os totens) para dentro de um evento: vira a últim
   assert.equal(M.listaNoEvento(ev[1], ev, { sala: 'Foyer' }).ordem_sala, 1);
   assert.throws(() => M.listaNoEvento(totens, []));
 });
+
+test('patrimônio: faixas ("R9-001 a R9-040"), vários de uma vez e ordem natural', () => {
+  assert.deepEqual(M.expandirPatrimonios('0012 a 0015'), ['0012', '0013', '0014', '0015']);
+  assert.equal(M.expandirPatrimonios('R9-001 a R9-040').length, 40);
+  assert.deepEqual(M.expandirPatrimonios('R9-001 até R9-003').slice(-1), ['R9-003']);
+  assert.deepEqual(M.expandirPatrimonios('LED 08 … 11'), ['LED 08', 'LED 09', 'LED 10', 'LED 11']);
+  assert.deepEqual(M.expandirPatrimonios('9 a 11'), ['9', '10', '11']);                        // sem zero à esquerda
+  assert.deepEqual(M.expandirPatrimonios('100 - 102, PJ-20; 0007\n0007'), ['100', '101', '102', 'PJ-20', '0007']);
+  // não é faixa: traço colado ("R9-12" é um número), fim menor que o começo, prefixos diferentes, faixa enorme
+  assert.deepEqual(M.expandirPatrimonios('R9-12'), ['R9-12']);
+  assert.deepEqual(M.expandirPatrimonios('20 a 10'), ['20 a 10']);
+  assert.deepEqual(M.expandirPatrimonios('A-01 a B-03'), ['A-01 a B-03']);
+  assert.deepEqual(M.expandirPatrimonios('1 a 99999'), ['1 a 99999']);
+  assert.deepEqual(M.ordenarPatrimonios(['R9-10', 'R9-2', 'r9-1', 'PJ-20']), ['PJ-20', 'r9-1', 'R9-2', 'R9-10']);
+});

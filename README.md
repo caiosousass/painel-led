@@ -524,8 +524,10 @@ item) e, em cada item, "atualizado dd/mm/aaaa hh:mm · quem". Dentro do item: *�
 alterações* campo a campo ("Inventário: 15 → 16; Patrimônio: + R9-001"), junto com as contagens do Estoque. Vem do
 registro de atividade (que não se apaga). Salvar sem mudar nada não vira histórico.
 
-**Patrimônio**: no item do Catálogo, os *Números de patrimônio* (só nos itens que têm; um por linha ou separados por
-vírgula). Na lista, a linha desses itens mostra "Patrimônio: …" e o botão *escolher / trocar*: toca nos números das
+**Patrimônio**: no item do Catálogo, os *Números de patrimônio* (só nos itens que têm): cada número é uma etiqueta
+com × para tirar (com *Desfazer*); para acrescentar, um número, vários (0012, 0015) ou uma faixa — "R9-001 a R9-040"
+vira 40 (também "até", "…" ou " - " com espaço; "R9-12" é um número só). Mostra quantos são × o inventário, procura
+quando passa de 24 e marca (●) os que estão agora em alguma lista. Na lista, a linha desses itens mostra "Patrimônio: …" e o botão *escolher / trocar*: toca nos números das
 peças que vão (ou digita um novo — quem pode mexer no catálogo já cadastra lá também). Avisa ⚠ se a peça já está em
 outra lista no mesmo período (lista sem data conta como o mesmo período). Aparece na impressão, na separação (⋯ →
 *Patrimônio*) e no retorno. A cópia de uma lista não leva os patrimônios.
