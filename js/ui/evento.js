@@ -270,8 +270,8 @@ export async function novaSala(ctx, grupo, { nome, abrir = 'lista' } = {}) {
 /* ---------- Levar uma lista pronta para dentro de um evento ----------
  * Ex.: a lista dos totens já está feita; o evento da John Deere foi criado (ou importado da OS) — a lista dos
  * totens entra como mais uma sala dele. Pelo menu da lista ("Pôr dentro de um evento") ou pelo evento
- * ("Trazer uma lista pronta"). Levar a própria lista (ela sai de onde estava) só antes de começar a separar;
- * depois disso (ou quando ela já voltou de outro evento) vai uma cópia e a original fica como está. */
+ * ("Trazer uma lista pronta"). O padrão é levar uma CÓPIA (a original fica — lista modelo). Levar a própria lista
+ * (ela sai de onde estava) só antes de começar a separar. */
 const normBusca = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 function escolherComBusca(ctx, { titulo, dica, itens, vazio }) {
@@ -354,11 +354,11 @@ export async function levarParaEvento(ctx, lista, grupo) {
     corpo: `<p class="modal-txt" style="margin-top:0"><b>${B.esc(B.nomeLista(lista))}</b> vira uma sala de <b>${B.esc(nomeEv)}</b>${l0.os ? ' (OS ' + B.esc(l0.os) + ')' : ''}.</p>
       <label class="campo"><span>Nome da sala no evento</span><input class="f-sala" value="${B.esc(lista.sala || (lista.evento || '').replace(/\s*\(cópia\)$/, ''))}" placeholder="Ex.: Totens, Foyer" autofocus></label>
       <div style="margin:12px 0 0">
-        <label class="linha-flex" style="margin:4px 0"><input type="radio" name="modo-levar" value="mover" ${podeMover ? 'checked' : 'disabled'} style="width:18px;height:18px;flex:none"> <span style="flex:1;min-width:0"><b>Levar esta lista</b> — ela sai de onde está${lista.grupo ? ' (do outro evento)' : ''}</span></label>
-        <label class="linha-flex" style="margin:4px 0"><input type="radio" name="modo-levar" value="copia" ${podeMover ? '' : 'checked'} style="width:18px;height:18px;flex:none"> <span style="flex:1;min-width:0"><b>Levar uma cópia</b> — a original continua como está (bom para uma lista modelo)</span></label>
-        ${podeMover ? '' : `<p class="dica" style="margin:4px 0 0">Esta lista já ${lista.status === 'retornada' ? 'voltou de um evento' : 'começou a ser separada'}: vai uma cópia, com a separação zerada.</p>`}
+        <label class="linha-flex" style="margin:4px 0"><input type="radio" name="modo-levar" value="copia" checked style="width:18px;height:18px;flex:none"> <span style="flex:1;min-width:0"><b>Levar uma cópia</b> — a original continua como está (bom para uma lista modelo); a cópia fica com a OS, o cliente e as datas do evento</span></label>
+        <label class="linha-flex" style="margin:4px 0"><input type="radio" name="modo-levar" value="mover" ${podeMover ? '' : 'disabled'} style="width:18px;height:18px;flex:none"> <span style="flex:1;min-width:0"><b>Levar esta lista</b> — ela sai de onde está${lista.grupo ? ' (do outro evento)' : ''}</span></label>
+        ${podeMover ? '' : `<p class="dica" style="margin:4px 0 0">Esta lista já ${lista.status === 'retornada' ? 'voltou de um evento' : 'começou a ser separada'}: só dá para levar uma cópia (com a separação zerada).</p>`}
       </div>
-      <label class="linha-flex f-dados-box" style="margin:12px 0 0" ${podeMover ? '' : 'hidden'}><input type="checkbox" class="f-dados" checked style="width:18px;height:18px;flex:none"> <span style="flex:1;min-width:0">Usar os dados do evento: OS, cliente, local e as datas (<b>${datas(l0)}</b>)${datasDiferem ? ` <span class="peq mut2">— a lista está em ${datas(lista)}</span>` : ''}</span></label>`,
+      <label class="linha-flex f-dados-box" style="margin:12px 0 0" hidden><input type="checkbox" class="f-dados" checked style="width:18px;height:18px;flex:none"> <span style="flex:1;min-width:0">Usar os dados do evento: OS, cliente, local e as datas (<b>${datas(l0)}</b>)${datasDiferem ? ` <span class="peq mut2">— a lista está em ${datas(lista)}</span>` : ''}</span></label>`,
     aoAbrir: el => {
       const box = el.querySelector('.f-dados-box');
       const nome = el.querySelector('.f-sala');
