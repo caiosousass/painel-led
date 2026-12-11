@@ -1052,3 +1052,20 @@ test('lista: ordem arrastada dos itens e categoria só da lista (Backup), por ci
   // linha com categoria escolhida não é "cópia pura" (não sai como repetida)
   assert.deepEqual([...M.repetidasQueSaem([L('a', 'pc'), L('b', 'pc', { cat: 'lc-1' })])], ['a']);
 });
+
+test('levar uma lista pronta (os totens) para dentro de um evento: vira a última sala, com os dados do evento', () => {
+  const ev = [
+    { id: 'p', grupo: 'jd', sala: 'Plenária', ordem_sala: 0, os: '34333-16', evento: 'John Deere - Dealer Meeting 2026', cliente: 'John Deere', agencia: 'Esfera', local: 'Royal Palm', ida: '2026-12-08', volta: '2026-12-13', responsavel_projeto: 'Caio' },
+    { id: 'f', grupo: 'jd', sala: 'Foyer', ordem_sala: 1, os: '34333-16', evento: 'John Deere - Dealer Meeting 2026' }
+  ];
+  const totens = { id: 't', grupo: null, sala: '', evento: 'Totens de LED', os: '', ida: '2026-11-01', volta: '2026-11-03', telas: [{ id: 'x' }] };
+  assert.deepEqual(M.listaNoEvento(totens, ev, { sala: ' Totens ' }), {
+    grupo: 'jd', sala: 'Totens', ordem_sala: 2, os: '34333-16', evento: 'John Deere - Dealer Meeting 2026', cliente: 'John Deere',
+    agencia: 'Esfera', local: 'Royal Palm', ida: '2026-12-08', volta: '2026-12-13', responsavel_projeto: 'Caio'
+  });
+  // sem os dados do evento: muda só o evento e a sala (fica com as datas dela)
+  assert.deepEqual(M.listaNoEvento(totens, ev, { sala: 'Totens', dadosDoEvento: false }), { grupo: 'jd', sala: 'Totens', ordem_sala: 2 });
+  // uma sala de outro evento que já está neste não conta a si mesma; evento vazio não recebe
+  assert.equal(M.listaNoEvento(ev[1], ev, { sala: 'Foyer' }).ordem_sala, 1);
+  assert.throws(() => M.listaNoEvento(totens, []));
+});

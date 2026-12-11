@@ -1691,6 +1691,19 @@ export function salasDoEvento(listas, grupo) {
     .sort((a, b) => (a.ordem_sala ?? 999) - (b.ordem_sala ?? 999) || String(a.criada_em || '').localeCompare(String(b.criada_em || '')) || String(a.sala || '').localeCompare(String(b.sala || '')));
 }
 
+/* Levar uma lista pronta (os totens, o foyer…) para dentro de um evento: ela vira a última sala dele.
+ * dadosDoEvento: a OS, o nome, o cliente, o local e as datas passam a ser os do evento (a sala reserva o
+ * material nas datas do evento). Devolve só os campos que mudam na lista. */
+export const CAMPOS_DO_EVENTO = ['os', 'evento', 'cliente', 'agencia', 'local', 'ida', 'volta', 'responsavel_projeto'];
+export function listaNoEvento(lista, salas, { sala, dadosDoEvento = true } = {}) {
+  const outras = (salas || []).filter(l => l.id !== lista.id);
+  if (!outras.length) throw new Error('Evento sem salas.');
+  const l0 = outras[0];
+  const m = { grupo: l0.grupo, sala: String(sala || lista.sala || 'Sala sem nome').trim(), ordem_sala: Math.max(-1, ...outras.map(l => l.ordem_sala ?? -1)) + 1 };
+  if (dadosDoEvento) for (const k of CAMPOS_DO_EVENTO) m[k] = k === 'ida' || k === 'volta' ? l0[k] || null : l0[k] || (k === 'responsavel_projeto' ? lista[k] || '' : '');
+  return m;
+}
+
 /* Excluir o evento inteiro (todas as salas de uma vez, as canceladas também): o que some e se quem pede pode.
  * Pode quem pode excluir cada sala — admin, ou quem criou a sala e mexe em listas; uma sala criada por outra
  * pessoa trava o evento inteiro (aí só um admin apaga). andamento: as salas que já têm separação, estão no evento

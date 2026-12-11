@@ -1,7 +1,7 @@
 /* Tela: montar a lista de um evento — telas (painéis) em cima, itens sugeridos embaixo. */
 import { novaTela } from './listas.js';
 import { imprimirLista } from './imprimir.js';
-import { novaSala, barraSalas, ligarBarraSalas } from './evento.js';
+import { novaSala, barraSalas, ligarBarraSalas, levarParaOutroEvento } from './evento.js';
 import { abrir3D } from './tres.js';
 import { HISTORICO } from '../historico.js';
 import { exportarProjeto } from './projeto.js';
@@ -880,6 +880,7 @@ export async function menuLista(ctx, lista, { fora } = {}) {
     if (podeMexerTelas && (lista.telas || []).length) ops.push(['mover', 'Mover painéis para outra sala']);
     if (ctx.pode('listas')) ops.push(['sair-evento', 'Tirar esta sala do evento']);
   } else if (podeMexerTelas && (lista.telas || []).length) ops.push(['mover', 'Dividir em salas (uma lista por sala)']);
+  if (ctx.pode('listas') && lista.status !== 'cancelada') ops.push(['levar-evento', lista.grupo ? 'Levar para outro evento' : 'Pôr dentro de um evento (vira uma sala dele)']);
   if (ctx.pode('listas')) ops.push(['duplicar', 'Duplicar esta lista']);
   if (ctx.pode('listas') && !['retornada', 'cancelada'].includes(lista.status)) ops.push(['cancelar', 'Cancelar lista']);
   if (ctx.admin() || (lista.criada_por === ctx.quem() && ctx.pode('listas'))) ops.push(['excluir', 'Excluir lista']);
@@ -905,6 +906,7 @@ export async function menuLista(ctx, lista, { fora } = {}) {
   if (v === 'evento') ctx.ir('evento/' + lista.grupo);
   if (v === 'nova-sala') novaSala(ctx, lista.grupo);
   if (v === 'mover') moverTelas(ctx, lista);
+  if (v === 'levar-evento') levarParaOutroEvento(ctx, lista);
   if (v === 'sair-evento' && await B.confirmar('Tirar esta sala do evento?', `"${B.esc(lista.sala || 'Esta sala')}" vira uma lista solta (continua com os painéis e os itens).`, { sim: 'Tirar do evento' })) {
     const grupo = lista.grupo;
     lista.grupo = null;
