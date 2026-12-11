@@ -61,3 +61,40 @@ test('destinatários: a equipe + quem já escreveu, sem mim, por nome', () => {
   assert.deepEqual(C.destinatarios(equipe, chat, ana).map(p => p.nome), ['Bruno', 'Caio', 'Zé']);
   assert.deepEqual(C.destinatarios(null, chat, ana).map(p => p.nome), ['Zé']);
 });
+
+test('mensagem com foto: texto pode ficar vazio, leva as fotos e o evento', () => {
+  const m = C.novaMensagem({ texto: '  ', eu: ana, agora: '2026-12-11T14:00:00.000Z', novoId: () => 'm9', fotos: ['f1', 'f2'], evento: { chave: 'G', lista_id: 'L1', nome: 'Syngenta · Plenária' } });
+  assert.deepEqual([m.texto, m.fotos, m.evento.nome], ['', ['f1', 'f2'], 'Syngenta · Plenária']);
+  assert.equal(C.novaMensagem({ texto: '', eu: ana, agora: 't', novoId: () => 'x', fotos: [] }), null);
+  const sem = C.novaMensagem({ texto: 'oi', eu: ana, agora: 't', novoId: () => 'y', evento: { chave: 'G' } });
+  assert.equal('evento' in sem, false);   // sem foto, sem evento
+  assert.deepEqual(C.conversa([m, { id: 'v', tipo: 'msg', texto: '', de: 'Ana', em: 't2' }]).map(x => x.id), ['m9']);   // vazia sem foto não aparece
+  assert.equal(C.naoLidas([m], bruno, ''), 1);
+});
+
+test('online e visto por último (igual no WhatsApp)', () => {
+  const agora = '2026-12-11T15:00:00';
+  assert.equal(C.textoVisto({ ativo_em: '2026-12-11T14:58:00' }, agora), 'online');
+  assert.equal(C.textoVisto({ ativo_em: '2026-12-11T14:54:00' }, agora), 'visto por último hoje às 14:54');   // sem pulso há 6 min: fechou sem avisar
+  assert.equal(C.textoVisto({ ativo_em: '2026-12-11T14:30:00', saiu_em: '2026-12-11T14:32:00' }, agora), 'visto por último hoje às 14:32');
+  assert.equal(C.textoVisto({ ativo_em: '2026-12-11T14:59:00', saiu_em: '2026-12-11T14:32:00' }, agora), 'online');   // voltou depois de sair
+  assert.equal(C.textoVisto({ ativo_em: '2026-12-10T18:05:00' }, agora), 'visto por último ontem às 18:05');
+  assert.equal(C.textoVisto({ ativo_em: '2026-12-08T10:00:00' }, agora), 'visto por último ter. às 10:00');
+  assert.equal(C.textoVisto({ ativo_em: '2026-11-28T09:12:00' }, agora), 'visto por último em 28/11 às 09:12');
+  assert.equal(C.textoVisto({ ativo_em: '2025-11-28T09:12:00' }, agora), 'visto por último em 28/11/2025');
+  assert.equal(C.textoVisto(null, agora), 'ainda não apareceu');
+  // a equipe: online primeiro, depois quem foi visto há menos tempo, sem mim; quem só tem presença também entra
+  const pres = [
+    { id: 'u-ana', nome: 'Ana', ativo_em: '2026-12-11T14:59:00' },
+    { id: 'u-bruno', nome: 'Bruno', ativo_em: '2026-12-11T10:00:00', saiu_em: '2026-12-11T12:00:00' },
+    { id: 'u-caio', nome: 'Caio', ativo_em: '2026-12-11T14:59:30' },
+    { id: 'u-zeca', nome: 'Zeca', ativo_em: '2026-12-11T14:58:00' }
+  ];
+  const st = C.statusEquipe(equipe, pres, [], ana, agora);
+  assert.deepEqual(st.map(p => [p.nome, p.online]), [['Caio', true], ['Zeca', true], ['Bruno', false]]);
+  assert.equal(st[2].texto, 'visto por último hoje às 12:00');
+  // o pulso e a saída mantêm o resto do documento
+  const p1 = C.pulso(ana, '2026-12-11T15:00:00', { id: 'u-ana', saiu_em: '2026-12-11T14:00:00' });
+  assert.deepEqual(p1, { id: 'u-ana', nome: 'Ana', saiu_em: '2026-12-11T14:00:00', ativo_em: '2026-12-11T15:00:00' });
+  assert.equal(C.estaOnline(C.saida(ana, '2026-12-11T15:01:00', p1), '2026-12-11T15:01:30'), false);
+});

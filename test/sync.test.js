@@ -10,6 +10,10 @@ function servidorFalso() {
   const ordem = (x, y) => x.atualizado_em.localeCompare(y.atualizado_em) || x.tabela.localeCompare(y.tabela) || x.id.localeCompare(y.id);
   const srv = {
     online: true, linhas,
+    arquivos: new Map(),    // o Storage: caminho → Blob
+    pasta: true,            // false = a pasta das fotos ainda não existe (supabase-led.sql antigo)
+    recusar: new Set(),     // tabelas que o banco ainda recusa (supabase-led.sql antigo)
+    subidas: [],            // caminhos na ordem em que subiram
     aoServirPagina: null,   // gancho: algo grava no servidor entre uma página e outra do download
     // o servidor regrava um doc (outro aparelho, ou o próprio, gravou de novo): ele vai para o fim da fila
     regravar(k) { relogio += 1000; const row = Object.assign({}, linhas.get(k), { atualizado_em: new Date(relogio).toISOString() }); linhas.set(k, row); },
@@ -32,6 +36,7 @@ function servidorFalso() {
           return {
             upsert: async (rows, opc) => {
               if (!srv.online) return { error: { message: 'offline', code: 'net' } };
+              if (rows.some(r => srv.recusar.has(r.tabela))) return { error: { message: 'new row violates row-level security policy', code: '42501' } };
               for (const r of rows) {
                 const k = r.tabela + ':' + r.id;
                 if (opc && opc.ignoreDuplicates && linhas.has(k)) continue;
@@ -59,7 +64,20 @@ function servidorFalso() {
             }
           };
         },
-        channel: () => ({ on: (_e, _f, fn) => { canais.push(row => fn({ new: row })); return { subscribe: () => ({}) }; } })
+        channel: () => ({ on: (_e, _f, fn) => { canais.push(row => fn({ new: row })); return { subscribe: () => ({}) }; } }),
+        storage: {
+          from: () => ({
+            upload: async (caminho, blob) => {
+              if (!srv.online) return { error: { message: 'Failed to fetch' } };
+              if (!srv.pasta) return { error: { message: 'Bucket not found', statusCode: '404' } };
+              if (srv.arquivos.has(caminho)) return { error: { message: 'The resource already exists', statusCode: '409' } };
+              srv.arquivos.set(caminho, blob); srv.subidas.push(caminho);
+              return { data: { path: caminho }, error: null };
+            },
+            download: async caminho => (srv.online && srv.arquivos.has(caminho) ? { data: srv.arquivos.get(caminho), error: null } : { data: null, error: { message: 'Object not found' } }),
+            remove: async cs => { for (const c of cs) srv.arquivos.delete(c); return { error: null }; }
+          })
+        }
       };
       return { createClient: () => cliente };
     }
@@ -162,4 +180,71 @@ test('categorias do catálogo: documento à parte (estado.categorias), fora da l
   await D2.importar(backup);
   assert.deepEqual(D2.estado.categorias.categorias.map(c => c.nome), ['Energia', 'Nova']);
   assert.deepEqual(D2.estado.catalogo.map(c => c.id), ['pc']);
+});
+
+test('foto: o arquivo sobe antes do documento (e a mensagem do chat espera a foto); pasta que não existe segura tudo sem perder nada', async () => {
+  const srv = servidorFalso();
+  srv.pasta = false;   // o supabase-led.sql com as fotos ainda não foi rodado
+  const tec = await abrirDados({ supabaseUrl: 'x', supabaseKey: 'y', supabase: srv.criar('tecnico') });
+  const sup = await abrirDados({ supabaseUrl: 'x', supabaseKey: 'y', supabase: srv.criar('supervisor') });
+  await tec.conectar(); await sup.conectar();
+  await tec.iniciarSync(); await sup.iniciarSync();
+
+  const blob = t => new Blob([t], { type: 'image/jpeg' });
+  await tec.guardarArquivo('fotos/2026-12/f1.jpg', blob('grande'));
+  await tec.guardarArquivo('fotos/2026-12/f1-p.jpg', blob('mini'));
+  await tec.salvar('fotos', { id: 'f1', origem: 'chat', caminho: 'fotos/2026-12/f1.jpg', mini: 'fotos/2026-12/f1-p.jpg', de: 'tecnico', de_id: 'tecnico', em: '2026-12-11T14:00:00Z' });
+  await tec.salvar('chat', { id: 'm1', tipo: 'msg', texto: '', fotos: ['f1'], de: 'tecnico', de_id: 'tecnico', em: '2026-12-11T14:00:00Z' });
+  await tec.salvar('listas', { id: 'L1', evento: 'Honda' });   // o resto não espera a foto
+  await espera(600);
+  assert.ok(sup.estado.listas.some(l => l.id === 'L1'));
+  assert.equal(sup.estado.fotos.length, 0);
+  assert.equal(sup.estado.chat.length, 0);                       // a mensagem não chega sem a foto
+  assert.match(tec.sync.erro, /supabase-led\.sql/);
+  assert.equal(tec.pendentes(), 4);                               // 2 arquivos + foto + mensagem
+
+  // rodou o SQL: sobe primeiro o arquivo, depois o documento e a mensagem
+  srv.pasta = true;
+  await tec.enviarAgora();
+  await espera(100);
+  assert.deepEqual(srv.subidas, ['fotos/2026-12/f1.jpg', 'fotos/2026-12/f1-p.jpg']);
+  assert.equal(tec.pendentes(), 0);
+  assert.equal(tec.sync.erro, null);
+  assert.equal(sup.estado.fotos[0].id, 'f1');
+  assert.deepEqual(sup.estado.chat[0].fotos, ['f1']);
+
+  // o supervisor abre a foto: baixa uma vez e guarda no aparelho
+  const url = await sup.urlArquivo('fotos/2026-12/f1-p.jpg');
+  assert.match(url, /^blob:/);
+  srv.online = false;
+  assert.equal(await sup.urlArquivo('fotos/2026-12/f1-p.jpg'), url);   // sem sinal: vem do aparelho
+  assert.equal(await sup.urlArquivo('fotos/2026-12/nao-tem.jpg'), null);
+  srv.online = true;
+
+  // apagar: some o documento nos outros e o arquivo do Storage
+  await sup.excluir('fotos', 'f1');
+  await sup.apagarArquivos(['fotos/2026-12/f1.jpg', 'fotos/2026-12/f1-p.jpg']);
+  await espera(600);
+  assert.equal(tec.estado.fotos.length, 0);
+  assert.equal(srv.arquivos.size, 0);
+});
+
+test('banco que ainda recusa a presença (SQL antigo): a recusa não leva junto o resto, e a presença não trava a saída', async () => {
+  const srv = servidorFalso();
+  srv.recusar = new Set(['presenca']);
+  const tec = await abrirDados({ supabaseUrl: 'x', supabaseKey: 'y', supabase: srv.criar('tecnico') });
+  await tec.conectar(); await tec.iniciarSync();
+  await tec.salvar('presenca', { id: 'tecnico', nome: 'tecnico', ativo_em: '2026-12-11T14:00:00Z' }, { silencioso: true });
+  await tec.salvar('linhas', { id: 'x', lista: 'L1', item: 'pc-1m', qtd: 4 });
+  await espera(600);
+  assert.ok(srv.linhas.has('linhas:x'));
+  assert.equal(srv.linhas.has('presenca:tecnico'), false);
+  assert.match(tec.sync.erro, /presenca.*supabase-led\.sql/);
+  assert.equal(tec.pendentes(), 0);
+  // a presença guardada sem sinal não conta como "alteração para enviar"
+  srv.online = false;
+  await tec.salvar('presenca', { id: 'tecnico', nome: 'tecnico', ativo_em: '2026-12-11T14:02:00Z' }, { silencioso: true });
+  await espera(100);
+  assert.equal(tec.pendentes(), 0);
+  await tec.sair();
 });

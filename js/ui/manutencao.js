@@ -2,13 +2,16 @@
  * Em abas: Registrar (o registro rápido e o que você já registrou hoje) · Acompanhamento (dia, semana ou mês: os
  * números da equipe, cada técnico numa linha, o quadro pessoas × dias, módulos por dia, por painel, defeitos e os
  * registros) · Por técnico (a ficha de uma pessoa: os números dela vs o período anterior, dia a dia, o que fez e os
- * registros) · Aguardando conserto (o que voltou com avaria dos eventos). A produção soma manutenção e bancada, mas
+ * registros) · Aguardando conserto (o que voltou com avaria dos eventos) · Fotos (do que chegou ou foi consertado,
+ * ligadas ao evento de onde o material voltou — aparecem também no evento). A produção soma manutenção e bancada, mas
  * nunca coisas diferentes entre si (módulo, case, peça de bancada): cada uma na sua coluna. */
 import { abrirRelatorio } from './relatorio.js';
 import { COR, colunas, barras, legenda, n } from './graficos.js';
 import { tabelaPessoas, quadroPessoas, partes } from './producao.js';
+import * as Fotos from './fotos.js';
+import * as F from '../fotos.js';
 
-let aba = null;           // 'registrar' | 'acompanhar' | 'tecnico' | 'fila' (null = automático)
+let aba = null;           // 'registrar' | 'acompanhar' | 'tecnico' | 'fila' | 'fotos' (null = automático)
 let pessoaSel = null;     // a ficha aberta em "Por técnico"
 let escala = 'semana';    // o acompanhamento: 'dia' | 'semana' | 'mes'
 let ref = null;           // a data do período mostrado (null = hoje)
@@ -208,7 +211,7 @@ export function render(ctx, params = []) {
   const abertas = ctx.est.manutencoes.filter(m => M.STATUS_MANUT_ABERTA.includes(m.status)).sort((a, b) => String(a.aberta_em).localeCompare(String(b.aberta_em)));
   const concluidas = ctx.est.manutencoes.filter(m => !M.STATUS_MANUT_ABERTA.includes(m.status)).sort((a, b) => String(b.concluida_em || '').localeCompare(String(a.concluida_em || ''))).slice(0, 30);
 
-  const abas = [ctx.pode('manutencao') ? ['registrar', 'Registrar'] : null, ['acompanhar', 'Acompanhamento'], ['tecnico', ctx.admin() ? 'Por técnico' : 'Minha produção'], ['fila', 'Conserto' + (abertas.length ? ` (${abertas.length})` : '')]].filter(Boolean);
+  const abas = [ctx.pode('manutencao') ? ['registrar', 'Registrar'] : null, ['acompanhar', 'Acompanhamento'], ['tecnico', ctx.admin() ? 'Por técnico' : 'Minha produção'], ['fila', 'Conserto' + (abertas.length ? ` (${abertas.length})` : '')], ['fotos', 'Fotos']].filter(Boolean);
   const cab = `<div class="cab"><div class="cresce"><h1>Manutenção</h1><div class="sub">O que foi feito nos módulos dos painéis, e quanto cada um produziu (manutenção e bancada) por dia, semana e mês.</div></div>
     <div class="acoes"><button class="btn relatorio">${B.ico('print')} Gerar relatório</button></div></div>
   <div class="abas mn-abas">${abas.map(([k, t]) => `<button data-aba="${k}" class="${aba === k ? 'on' : ''}">${B.esc(t)}</button>`).join('')}</div>`;
@@ -250,6 +253,16 @@ export function render(ctx, params = []) {
     ${abertas.length ? abertas.map(m => cartaoPendencia(ctx, m)).join('') : '<p class="muted" style="margin:0">Nada esperando conserto.</p>'}
     ${concluidas.length ? `<button class="link ver-concl" style="margin-top:8px">${verConcluidas ? 'Esconder' : 'Ver'} consertos concluídos (${concluidas.length})</button>
       ${verConcluidas ? concluidas.map(m => cartaoPendencia(ctx, m)).join('') : ''}` : ''}
+  </div>`;
+  }
+
+  if (aba === 'fotos') {
+    const fotos = F.fotosDe(ctx.est.fotos, 'manutencao');
+    const semEv = fotos.filter(f => !f.evento).length;
+    return cab + `<div class="card ft-cartao"><h2>${B.ico('foto')} Fotos da manutenção <span class="conta">${fotos.length}</span>
+      <span class="dir"><button class="btn sm ft-novo">${B.ico('add')} Foto</button></span></h2>
+    <p class="dica" style="margin:0 0 10px">Do que voltou com avaria, do conserto, do defeito. Ligue ao <b>evento de onde o material voltou</b>: a foto aparece também no evento.${semEv ? ` ${semEv} sem evento.` : ''}</p>
+    ${Fotos.galeriaHtml(ctx, fotos, { legenda: 'evento', vazio: 'Nenhuma foto ainda. Toque em <b>+ Foto</b> para tirar ou escolher.' })}
   </div>`;
   }
 
@@ -329,6 +342,16 @@ export function ligar(el, ctx) {
   el.querySelectorAll('[data-pessoa-chip]').forEach(b => { b.onclick = () => { pessoaSel = b.dataset.pessoaChip; ctx.atualizar(); }; });
   if (q('.ir-ficha')) q('.ir-ficha').onclick = () => { pessoaSel = ctx.quem(); aba = 'tecnico'; ctx.atualizar(); };
   q('.relatorio').onclick = () => escolherRelatorio(ctx);
+  if (aba === 'fotos' && q('.ft-cartao')) {
+    Fotos.ligarGaleria(q('.ft-cartao'), ctx, () => F.fotosDe(ctx.est.fotos, 'manutencao'));
+    q('.ft-novo').onclick = async () => {
+      const r = await Fotos.adicionarFotos(ctx, { origem: 'manutencao', pedirEvento: true, rotuloEvento: 'De qual evento voltou? (opcional)', rotuloLegenda: 'O que é (opcional)' });
+      if (!r) return;
+      await ctx.D.registrar('fotos', `pôs ${r.fotos.length === 1 ? 'uma foto' : r.fotos.length + ' fotos'} na manutenção${r.evento ? ' (' + r.evento.nome + ')' : ''}${r.legenda ? ': "' + r.legenda + '"' : ''}`);
+      B.toast(r.fotos.length === 1 ? 'Foto guardada.' : r.fotos.length + ' fotos guardadas.');
+      ctx.atualizar();
+    };
+  }
   el.querySelectorAll('[data-e] .apagar').forEach(b => {
     b.onclick = async () => {
       const id = b.closest('[data-e]').dataset.e;

@@ -65,6 +65,8 @@ returns boolean language sql stable security definer set search_path = '' as $$
     when 'movimentos'  then public.led_pode('estoque') or public.led_pode('retorno') or public.led_pode('manutencao')
     when 'atividade'   then public.led_membro()
     when 'chat'        then public.led_membro()   -- o chat da equipe é de todos
+    when 'fotos'       then public.led_membro()   -- fotos de evento, do chat e da manutenção: todos mandam
+    when 'presenca'    then public.led_membro()   -- online / visto por último (cada um só a sua, abaixo)
     else public.led_admin()
   end
 $$;
@@ -130,18 +132,26 @@ create policy led_docs_ler on public.led_docs
   for select to authenticated using (public.led_membro());
 
 -- Gravar: só o que o administrador liberou para a pessoa (por módulo).
+-- Foto: em nome de quem mandou (o administrador pode restaurar backup). Presença: cada um só a sua.
 drop policy if exists led_docs_criar on public.led_docs;
 create policy led_docs_criar on public.led_docs
   for insert to authenticated
-  with check (public.led_membro() and public.led_pode_gravar(tabela));
+  with check (public.led_membro() and public.led_pode_gravar(tabela)
+    and (tabela <> 'fotos' or public.led_admin() or dados->>'de_id' = auth.uid()::text)
+    and (tabela <> 'presenca' or id = auth.uid()::text));
 
 -- Registro de atividade não se edita (é o que o administrador usa para fiscalizar); mensagem do chat também não
--- (ninguém muda nem apaga o que o outro escreveu).
+-- (ninguém muda nem apaga o que o outro escreveu). Foto: só quem mandou ou o administrador muda / apaga.
+-- Presença: cada um só a sua.
 drop policy if exists led_docs_alterar on public.led_docs;
 create policy led_docs_alterar on public.led_docs
   for update to authenticated
-  using (public.led_membro() and tabela not in ('atividade', 'chat') and public.led_pode_gravar(tabela))
-  with check (public.led_membro() and tabela not in ('atividade', 'chat') and public.led_pode_gravar(tabela));
+  using (public.led_membro() and tabela not in ('atividade', 'chat') and public.led_pode_gravar(tabela)
+    and (tabela <> 'fotos' or public.led_admin() or dados->>'de_id' = auth.uid()::text)
+    and (tabela <> 'presenca' or id = auth.uid()::text))
+  with check (public.led_membro() and tabela not in ('atividade', 'chat') and public.led_pode_gravar(tabela)
+    and (tabela <> 'fotos' or public.led_admin() or dados->>'de_id' = auth.uid()::text)
+    and (tabela <> 'presenca' or id = auth.uid()::text));
 -- Nada é apagado de verdade: exclusão vira excluido = true (os outros aparelhos ficam sabendo).
 
 -- Tempo real: o que o técnico tica no galpão aparece na hora no celular do administrador.
@@ -251,4 +261,25 @@ end $$;
 revoke all on function public.led_definir_senha(uuid, text) from public, anon;
 grant execute on function public.led_definir_senha(uuid, text) to authenticated;
 
+-- ============================================================
+-- 6. Fotos (lista / evento, chat, manutenção) — v89
+-- ============================================================
+-- Os arquivos ficam numa pasta PRIVADA do Storage: só quem é da equipe vê (o app baixa com o login).
+-- A foto já sobe reduzida do celular (≈ 300 KB); o limite de 5 MB por arquivo é só uma trava.
+-- Quem apaga: quem mandou, ou o administrador.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('led-fotos', 'led-fotos', false, 5242880, array['image/jpeg', 'image/png', 'image/webp'])
+on conflict (id) do update set public = false, file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists led_fotos_ler on storage.objects;
+create policy led_fotos_ler on storage.objects
+  for select to authenticated using (bucket_id = 'led-fotos' and public.led_membro());
+drop policy if exists led_fotos_subir on storage.objects;
+create policy led_fotos_subir on storage.objects
+  for insert to authenticated with check (bucket_id = 'led-fotos' and public.led_membro());
+drop policy if exists led_fotos_apagar on storage.objects;
+create policy led_fotos_apagar on storage.objects
+  for delete to authenticated using (bucket_id = 'led-fotos' and (public.led_admin() or owner_id = auth.uid()::text));
+
 -- Para conferir:  select nome, email, papel, permissoes, ativo from public.led_membros;
+--                 select count(*), pg_size_pretty(sum((metadata->>'size')::bigint)) from storage.objects where bucket_id = 'led-fotos';

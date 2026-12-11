@@ -18,9 +18,16 @@ export const ID_EQUIPE_PRODUCAO = '_equipe_producao';
 /* A equipe toda (id e nome de quem está ativo), para o chat mandar alerta a uma pessoa: outro documento da tabela do
  * catálogo, mantido pelo app do administrador. Fica em estado.equipe. */
 export const ID_EQUIPE = '_equipe';
-export const TABELAS = ['catalogo', 'regras', 'listas', 'linhas', 'manutencoes', 'manutlog', 'producao', 'movimentos', 'atividade', 'chat'];
+export const TABELAS = ['catalogo', 'regras', 'listas', 'linhas', 'manutencoes', 'manutlog', 'producao', 'movimentos', 'atividade', 'chat', 'fotos', 'presenca'];
 // Só se criam no banco (ninguém edita): o registro de atividade e as mensagens do chat
 const SO_INSERIR = ['atividade', 'chat'];
+/* Fotos: o documento fica na tabela "fotos" e o arquivo no Storage do Supabase (pasta privada, js/fotos.js). O arquivo
+ * sobe ANTES do documento: quem recebe a foto já encontra o arquivo lá. No aparelho, os arquivos ficam na loja
+ * "arquivos" (os que tirei e os que já abri), para abrir sem sinal e sem baixar de novo. */
+const BUCKET = 'led-fotos';
+/* Presença (online / visto por último): um documento por pessoa (id = o id do login), regravado de tempos em tempos
+ * com o app aberto. Não trava a saída nem conta como "alteração para enviar". */
+const SEM_CONTAR = ['presenca'];
 
 // Banco do aparelho separado por modo: dados de teste do modo local nunca se misturam com os da equipe.
 const NOME_DB_LOCAL = 'projetech-led';
@@ -29,16 +36,26 @@ const ESPERA_REENVIO = 15000;
 
 /* ---------------- IndexedDB mínimo ---------------- */
 
+const LOJAS = ['docs', 'fila', 'meta', 'arquivos'];
+
 function idbAbrir(nome) {
   return new Promise((ok, erro) => {
-    const r = indexedDB.open(nome, 1);
+    const r = indexedDB.open(nome, 2);   // 2 (v89): + arquivos (as fotos)
     r.onupgradeneeded = () => {
       const db = r.result;
-      if (!db.objectStoreNames.contains('docs')) db.createObjectStore('docs', { keyPath: 'k' });
-      if (!db.objectStoreNames.contains('fila')) db.createObjectStore('fila', { keyPath: 'k' });
-      if (!db.objectStoreNames.contains('meta')) db.createObjectStore('meta', { keyPath: 'k' });
+      for (const l of LOJAS) if (!db.objectStoreNames.contains(l)) db.createObjectStore(l, { keyPath: 'k' });
     };
-    r.onsuccess = () => ok(r.result);
+    // outra aba ainda com a versão antiga aberta segura a troca: avisa em vez de ficar em branco
+    r.onblocked = () => {
+      const el = typeof document !== 'undefined' && document.getElementById('raiz');
+      if (el) el.innerHTML = '<div class="login"><div class="caixa card"><h1>Quase pronto</h1><p>Feche as outras abas ou janelas do <b>Painel de LED</b> (estão na versão antiga) para terminar a atualização. Esta abre sozinha em seguida.</p></div></div>';
+    };
+    r.onsuccess = () => {
+      const db = r.result;
+      // a próxima versão precisa trocar o banco: esta aba solta e recarrega (não segura as outras)
+      db.onversionchange = () => { db.close(); if (typeof location !== 'undefined') location.reload(); };
+      ok(db);
+    };
     r.onerror = () => erro(r.error);
   });
 }
@@ -56,12 +73,13 @@ function tx(db, lojas, modo, fn) {
 
 /* Fallback para navegador sem IndexedDB (modo privado antigo): memória pura. */
 function lojaMemoria() {
-  const m = { docs: new Map(), fila: new Map(), meta: new Map() };
+  const m = Object.fromEntries(LOJAS.map(l => [l, new Map()]));
   return {
     async todos(l) { return [...m[l].values()]; },
+    async um(l, k) { return m[l].get(k) || null; },
     async gravar(l, vs) { for (const v of vs) m[l].set(v.k, v); },
     async apagar(l, ks) { for (const k of ks) m[l].delete(k); },
-    async limpar() { m.docs.clear(); m.fila.clear(); m.meta.clear(); },
+    async limpar() { for (const l of LOJAS) m[l].clear(); },
     persistente: false
   };
 }
@@ -69,9 +87,10 @@ async function lojaIdb(nome) {
   const db = await idbAbrir(nome);
   return {
     async todos(l) { return tx(db, [l], 'readonly', t => req(t.objectStore(l).getAll())); },
+    async um(l, k) { return tx(db, [l], 'readonly', t => req(t.objectStore(l).get(k))).then(v => v || null); },
     async gravar(l, vs) { return tx(db, [l], 'readwrite', t => { const s = t.objectStore(l); for (const v of vs) s.put(v); }); },
     async apagar(l, ks) { return tx(db, [l], 'readwrite', t => { const s = t.objectStore(l); for (const k of ks) s.delete(k); }); },
-    async limpar() { return tx(db, ['docs', 'fila', 'meta'], 'readwrite', t => { for (const l of ['docs', 'fila', 'meta']) t.objectStore(l).clear(); }); },
+    async limpar() { return tx(db, LOJAS, 'readwrite', t => { for (const l of LOJAS) t.objectStore(l).clear(); }); },
     persistente: true
   };
 }
@@ -134,6 +153,8 @@ export async function abrirDados({ supabaseUrl, supabaseKey, supabase } = {}) {
   for (const r of await loja.todos('docs')) if (!r.del) aplicarNaMemoria(r.t, r.d, false);
   for (const r of await loja.todos('fila')) pendentes.set(r.k, r);
   for (const r of await loja.todos('meta')) meta.set(r.k, r.v);
+  const subir = new Set();   // caminhos de arquivos que ainda não subiram para o Storage
+  try { for (const r of await loja.todos('arquivos')) if (r.subir) subir.add(r.k); } catch (e) { /* aparelho sem a loja: nada pendente */ }
 
   D.meta = key => meta.get(key);
   D.setMeta = async (key, v) => { meta.set(key, v); await loja.gravar('meta', [{ k: key, v }]); };
@@ -189,13 +210,84 @@ export async function abrirDados({ supabaseUrl, supabaseKey, supabase } = {}) {
     return doc;
   };
 
-  D.pendentes = () => pendentes.size;
+  // o que ainda vai subir (a presença não conta: é regravada sozinha); arquivos de foto contam
+  D.pendentes = () => [...pendentes.values()].filter(r => !SEM_CONTAR.includes(r.t)).length + subir.size;
+
+  /* ---------------- arquivos (fotos) ---------------- */
+  const urls = new Map();          // caminho → object URL (vale enquanto o app está aberto)
+  const falhou = new Map();        // caminho → quando o download falhou (tenta de novo depois de 20 s)
+  const baixando = new Map();      // caminho → Promise
+  const temURL = typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function';
+  const paraURL = (caminho, blob) => { if (!temURL || !blob) return null; if (!urls.has(caminho)) urls.set(caminho, URL.createObjectURL(blob)); return urls.get(caminho); };
+  /* Guarda um arquivo no aparelho; com a nuvem, entra na fila para subir (sobe antes do documento que aponta para ele) */
+  D.guardarArquivo = async (caminho, blob, { tipo = 'image/jpeg' } = {}) => {
+    const sobe = D.modo === 'nuvem';
+    await loja.gravar('arquivos', [{ k: caminho, blob, tipo, subir: sobe, em: agora() }]);
+    if (sobe) { subir.add(caminho); agendarEnvio(); }
+    paraURL(caminho, blob);
+    return caminho;
+  };
+  /* O endereço para mostrar o arquivo: da memória, do aparelho ou baixado do Storage. null = ainda não dá (subindo
+   * no aparelho de quem tirou, sem sinal, ou apagado). */
+  D.urlArquivo = caminho => {
+    if (!caminho) return Promise.resolve(null);
+    if (urls.has(caminho)) return Promise.resolve(urls.get(caminho));
+    if (baixando.has(caminho)) return baixando.get(caminho);
+    const p = (async () => {
+      const r = await loja.um('arquivos', caminho).catch(() => null);
+      if (r && r.blob) return paraURL(caminho, r.blob);
+      if (D.modo !== 'nuvem' || !D.sb || !D.sync.online) return null;
+      if (falhou.has(caminho) && Date.now() - falhou.get(caminho) < 20000) return null;
+      try {
+        const { data, error } = await D.sb.storage.from(BUCKET).download(caminho);
+        if (error || !data) throw error || new Error('sem arquivo');
+        await loja.gravar('arquivos', [{ k: caminho, blob: data, tipo: data.type || 'image/jpeg', subir: false, em: agora() }]).catch(() => {});
+        falhou.delete(caminho);
+        return paraURL(caminho, data);
+      } catch (e) { falhou.set(caminho, Date.now()); return null; }
+    })().finally(() => baixando.delete(caminho));
+    baixando.set(caminho, p);
+    return p;
+  };
+  D.urlArquivoJa = caminho => urls.get(caminho) || null;   // sem esperar (para desenhar a tela de uma vez)
+  /* Apaga os arquivos do aparelho e (na nuvem, se der) do Storage — o documento é excluído à parte */
+  D.apagarArquivos = async caminhos => {
+    const cs = (caminhos || []).filter(Boolean);
+    for (const c of cs) { subir.delete(c); if (urls.has(c) && temURL) URL.revokeObjectURL(urls.get(c)); urls.delete(c); }
+    await loja.apagar('arquivos', cs).catch(() => {});
+    if (D.modo === 'nuvem' && D.sb && D.sync.online) { try { await D.sb.storage.from(BUCKET).remove(cs); } catch (e) { /* fica no Storage: não atrapalha */ } }
+  };
+  // um documento de foto só sobe depois dos arquivos dele; a mensagem do chat com foto, depois das fotos dela
+  const fotoEspera = r => r.t === 'fotos' && !r.del && r.d && (subir.has(r.d.caminho) || subir.has(r.d.mini));
+  const esperaArquivo = r => fotoEspera(r) || (r.t === 'chat' && r.d && Array.isArray(r.d.fotos) && r.d.fotos.some(id => { const f = pendentes.get(k('fotos', id)); return !!f && fotoEspera(f); }));
+
+  async function subirArquivos() {
+    if (!subir.size) return null;
+    let erro = null;
+    for (const caminho of [...subir]) {
+      const r = await loja.um('arquivos', caminho).catch(() => null);
+      if (!r || !r.blob) { subir.delete(caminho); continue; }
+      const { error } = await D.sb.storage.from(BUCKET).upload(caminho, r.blob, { contentType: r.tipo || 'image/jpeg', upsert: false });
+      // já está lá (a resposta se perdeu no galpão e tentou de novo): conta como subido
+      if (error && !/exist|duplicate|409/i.test(String(error.message || '') + ' ' + String(error.statusCode || error.status || ''))) {
+        erro = /bucket not found|not found/i.test(error.message || '') ? 'O Supabase ainda não tem a pasta das fotos: rode o supabase-led.sql de novo (fotos).'
+          : /row-level|security|policy|unauthorized|403/i.test(String(error.message || '') + ' ' + String(error.statusCode || '')) ? 'Sem permissão para subir fotos: rode o supabase-led.sql de novo (fotos).'
+          : 'Fotos: ' + (error.message || String(error));
+        if (/rode o supabase/.test(erro)) break;
+        continue;
+      }
+      subir.delete(caminho);
+      await loja.gravar('arquivos', [Object.assign({}, r, { subir: false })]).catch(() => {});
+    }
+    return erro;
+  }
 
   D.exportar = () => ({ app: 'projetech-led', versao: 1, exportado_em: agora(), dados: estado });
   D.importar = async (json, { substituir } = {}) => {
     const dados = json && json.dados;
     if (!dados) throw new Error('Arquivo não é um backup do Painel de LED.');
     for (const t of TABELAS) {
+      if (t === 'presenca') continue;   // quem está online não se restaura
       const docs = Array.isArray(dados[t]) ? dados[t] : [];
       if (substituir) await D.excluir(t, estado[t].map(x => x.id).filter(id => !docs.some(d => d.id === id)), { silencioso: true });
       await D.salvar(t, docs.map(d => Object.assign({}, d)), { silencioso: true });
@@ -216,7 +308,8 @@ export async function abrirDados({ supabaseUrl, supabaseKey, supabase } = {}) {
         if (!dbs.some(d => d.name === NOME_DB_LOCAL)) return null;
       }
       const antiga = await lojaIdb(NOME_DB_LOCAL);
-      const dados = Object.fromEntries(TABELAS.map(t => [t, []]));
+      // fotos (os arquivos ficaram só naquele aparelho) e presença não vão para a nuvem
+      const dados = Object.fromEntries(TABELAS.filter(t => !['fotos', 'presenca'].includes(t)).map(t => [t, []]));
       for (const r of await antiga.todos('docs')) if (!r.del && r.d && dados[r.t]) dados[r.t].push(r.d);
       return dados;
     } catch (e) { return null; }
@@ -232,17 +325,20 @@ export async function abrirDados({ supabaseUrl, supabaseKey, supabase } = {}) {
   }
 
   async function enviar() {
-    if (!D.sb || !D.usuario || D.sync.enviando || !pendentes.size) return;
+    if (!D.sb || !D.usuario || D.sync.enviando || (!pendentes.size && !subir.size)) return;
     if (!D.sync.online) return;
     D.sync.enviando = true; avisar('sync', []);
+    let erroArq = null;
     try {
-      const lote = [...pendentes.values()].slice(0, 400);
+      erroArq = await subirArquivos();
+      const lote = [...pendentes.values()].filter(r => !esperaArquivo(r)).slice(0, 400);
       const linha = r => ({ tabela: r.t, id: r.id, dados: r.d, excluido: !!r.del });
-      // atividade e chat são só-inserção no banco: reenviar o mesmo (resposta perdida no galpão) não pode travar a fila
-      const grupos = [
-        [lote.filter(r => SO_INSERIR.includes(r.t)), { onConflict: 'tabela,id', ignoreDuplicates: true }],
-        [lote.filter(r => !SO_INSERIR.includes(r.t)), { onConflict: 'tabela,id' }]
-      ];
+      // atividade e chat são só-inserção no banco: reenviar o mesmo (resposta perdida no galpão) não pode travar a fila.
+      // As tabelas que dependem do supabase-led.sql mais novo (chat, fotos, presença) vão cada uma no seu envio: se o
+      // banco ainda recusa uma delas, a recusa não leva junto o resto (o lote é um insert só no banco).
+      const SEPARADAS = ['atividade', 'fotos', 'chat', 'presenca'];   // a foto antes da mensagem que aponta para ela
+      const grupos = SEPARADAS.map(t => [lote.filter(r => r.t === t), { onConflict: 'tabela,id', ignoreDuplicates: SO_INSERIR.includes(t) }])
+        .concat([[lote.filter(r => !SEPARADAS.includes(r.t)), { onConflict: 'tabela,id' }]]);
       const tirar = [];
       let negado = null;
       for (const [regs, opc] of grupos) {
@@ -256,9 +352,11 @@ export async function abrirDados({ supabaseUrl, supabaseKey, supabase } = {}) {
       const enviados = tirar.filter(r => pendentes.get(r.k) === r).map(r => r.k);
       await loja.apagar('fila', enviados);
       for (const kk of enviados) pendentes.delete(kk);
-      D.sync.erro = negado ? 'Sem permissão para gravar ' + [...new Set(negado.map(r => r.t))].join(', ') + ' (só o supervisor).' : null;
+      D.sync.erro = negado ? 'Sem permissão para gravar ' + [...new Set(negado.map(r => r.t))].join(', ') + (negado.some(r => ['fotos', 'presenca'].includes(r.t)) ? ' (rode o supabase-led.sql de novo).' : ' (só o supervisor).') : erroArq;
       D.sync.ultima = agora();
-      if (pendentes.size) agendarEnvio(50);
+      // o que ficou esperando arquivo tenta de novo mais tarde (o Storage recusou ou caiu: não gira à toa)
+      if ([...pendentes.values()].some(r => !esperaArquivo(r))) agendarEnvio(50);
+      else if (pendentes.size || subir.size) agendarEnvio(ESPERA_REENVIO);
     } catch (e) {
       D.sync.erro = e.message || String(e);
       agendarEnvio(ESPERA_REENVIO);
@@ -388,7 +486,9 @@ export async function abrirDados({ supabaseUrl, supabaseKey, supabase } = {}) {
   };
 
   D.sair = async () => {
-    if (pendentes.size) throw new Error(`Há ${pendentes.size} alteração(ões) deste aparelho que ainda não subiram. Conecte à internet e espere "Sincronizado" antes de sair.`);
+    if (D.pendentes()) throw new Error(`Há ${D.pendentes()} alteração(ões) deste aparelho que ainda não subiram. Conecte à internet e espere "Sincronizado" antes de sair.`);
+    clearTimeout(timerEnvio);
+    pendentes.clear();
     if (D.sb) { try { await D.sb.auth.signOut(); } catch (e) { /* offline: sai local */ } }
     D.usuario = null;
     // quem sai não deixa os dados do setor no aparelho

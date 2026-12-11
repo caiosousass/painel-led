@@ -6,6 +6,8 @@ import { abrir3D } from './tres.js';
 import { HISTORICO } from '../historico.js';
 import { exportarProjeto } from './projeto.js';
 import { escolherPatrimonios, temPatrimonio, textoPatrimonio } from './patrimonio.js';
+import * as Fotos from './fotos.js';
+import * as F from '../fotos.js';
 
 const abertos = new Set();   // "por quê?" abertos
 const NOME_CTRL = { 'send-660': 'MCTRL660', 'taurus-tb60': 'Taurus TB60', 'taurus-tb1': 'Taurus TB1' };
@@ -255,6 +257,8 @@ export function render(ctx, [id]) {
 
   ${barraSalas(ctx, lista, 'lista')}
 
+  ${Fotos.cartaoHtml(ctx, F.fotosDaLista(ctx.est.fotos, lista, irmas), { titulo: irmas.length > 1 ? 'Fotos desta sala e do evento' : 'Fotos do evento', salas: irmas })}
+
   <div class="card"><h2>Painéis de LED <span class="conta">${(lista.telas || []).length}</span><span class="dir"><button class="btn sm ir-projeto">${B.ico('painel')} Projeto da sala</button></span></h2>
     ${telasHtml || '<p class="muted">Nenhum painel — lista de complemento: ponha os itens em <b>Adicionar item à mão</b> (rack posto à mão já traz os camlocks; régua, as prolongas). Vai mandar painel? Adicione o modelo e a medida e o sistema monta a lista.</p>'}
     ${pode ? `<button class="btn add-tela">${B.ico('add')} Adicionar painel</button>` : ''}
@@ -341,6 +345,7 @@ export function ligar(el, ctx, [id]) {
   el.querySelectorAll('[data-ir]').forEach(b => { b.onclick = () => ctx.ir(b.dataset.ir); });
   if (!lista) return;
   ligarBarraSalas(el, ctx, lista, 'lista');
+  ligarFotos(el, ctx, lista);
 
   // lista sem nada separado acompanha regras novas sozinha — quantidades e a sugestão das fixadas à mão
   // (na nuvem, só com o aparelho em dia: recalcSozinho)
@@ -988,4 +993,19 @@ async function moverTelas(ctx, lista) {
   await ctx.D.registrar('lista_sala', `${solta ? 'dividiu a lista em salas' : 'moveu painéis de sala'}: ${res.ids.length} pain${res.ids.length === 1 ? 'el' : 'éis'} de ${lista.sala || ''} para ${r.destino.sala || ''} (${lista.evento || ''})`, lista.id);
   B.toast(`${res.ids.length} pain${res.ids.length === 1 ? 'el foi' : 'éis foram'} para ${r.destino.sala}.`);
   ctx.ir('evento/' + lista.grupo);
+}
+
+/* Fotos da lista: as desta sala e as do evento todo (de qualquer lugar: lista, chat, manutenção) */
+function ligarFotos(el, ctx, lista) {
+  const card = el.querySelector('.ft-cartao');
+  if (!card) return;
+  const salas = () => (lista.grupo ? ctx.M.salasDoEvento(ctx.est.listas, lista.grupo) : [lista]);
+  Fotos.ligarGaleria(card, ctx, () => F.fotosDaLista(ctx.est.fotos, lista, salas()));
+  card.querySelector('.ft-novo').onclick = async () => {
+    const r = await Fotos.adicionarFotos(ctx, { origem: 'lista', evento: F.refEvento(lista) });
+    if (!r) return;
+    await ctx.D.registrar('fotos', `pôs ${r.fotos.length === 1 ? 'uma foto' : r.fotos.length + ' fotos'} em ${ctx.B.nomeLista(lista)}${r.legenda ? ': "' + r.legenda + '"' : ''}`, lista.id);
+    ctx.B.toast(r.fotos.length === 1 ? 'Foto guardada.' : r.fotos.length + ' fotos guardadas.');
+    ctx.atualizar();
+  };
 }

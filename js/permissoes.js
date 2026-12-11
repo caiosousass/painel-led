@@ -81,7 +81,8 @@ export const GRAVA = {
 };
 export function podeGravar(u, tabela) {
   if (ehAdmin(u)) return true;
-  if (tabela === 'atividade' || tabela === 'chat') return !!u;   // o chat é de todos
+  // o chat, as fotos (de eventos, do chat, da manutenção) e o "online" são de todos
+  if (['atividade', 'chat', 'fotos', 'presenca'].includes(tabela)) return !!u;
   return (GRAVA[tabela] || []).some(m => podeEditar(u, m));
 }
 

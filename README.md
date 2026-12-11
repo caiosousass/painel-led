@@ -14,8 +14,8 @@ Dois cliques em **`Abrir Painel de LED.bat`** (na pasta `pixel-map`) → abre em
 
 Fundo **escuro, claro ou automático** (igual ao aparelho): botão de sol/lua no topo ou em Ajustes → Aparência; vale por aparelho.
 
-**Versão à vista** (igual ao Calculator): "Painel de LED · v88" no rodapé do menu (no celular, em *Mais*). O número
-sai do `sw.js` (`painel-led-v88`) — suba ele a cada publicação. Quando sai versão nova com o app aberto, aparece
+**Versão à vista** (igual ao Calculator): "Painel de LED · v89" no rodapé do menu (no celular, em *Mais*). O número
+sai do `sw.js` (`painel-led-v89`) — suba ele a cada publicação. Quando sai versão nova com o app aberto, aparece
 **Atualizar para vNN** no topo; abrir o app de novo já traz a nova (sem Ctrl+F5).
 
 Sem configurar nada roda em **modo local**: os dados ficam só naquele aparelho. Serve para testar. Para a
@@ -376,8 +376,9 @@ reserva por lista) e o cabo USB AB. Mão francesa e pesos vêm da estrutura (pal
 
 ## Manutenção (acompanhamento por dia, semana e mês)
 
-A tela tem quatro abas: **Registrar** · **Acompanhamento** · **Por técnico** (para quem não é administrador: *Minha
-produção*) · **Conserto** (a fila do que espera conserto, com a quantidade na aba). O técnico abre direto em *Registrar*; o administrador, em *Acompanhamento*.
+A tela tem cinco abas: **Registrar** · **Acompanhamento** · **Por técnico** (para quem não é administrador: *Minha
+produção*) · **Conserto** (a fila do que espera conserto, com a quantidade na aba) · **Fotos** (do que voltou com
+avaria, do conserto, ligadas ao evento de onde o material voltou — veja *Fotos*). O técnico abre direto em *Registrar*; o administrador, em *Acompanhamento*.
 
 **Registrar**: o técnico registra o que fez nos painéis: **painel, case (opcional), o que foi feito** (troca de módulo,
 reparo, fonte, receiving card, cabo interno, calibração, limpeza, revisão de case), **defeito**, **quantidade** e,
@@ -450,6 +451,51 @@ vibração até a pessoa tocar na tela uma vez.
 rodar quantas vezes quiser, não apaga nada). Ele libera a "tabela" `chat` para todo mundo da equipe e trava a edição
 das mensagens. Antes disso, o banco recusa as mensagens e o chat avisa ("o banco ainda não aceita o chat").
 A lista de pessoas para o alerta é um documento interno (`_equipe`) que o app do administrador atualiza sozinho.
+
+**Foto no chat** (pedido do Caio, 11/12/2026): a **câmera** ao lado do sino tira ou escolhe fotos (até 10 de uma vez).
+O que estava escrito vira a mensagem. Dá para **ligar a um evento** (opcional): os eventos de agora vêm em cima, e há
+busca por nome, OS ou sala. Num evento com várias salas, escolhe-se o evento todo ou uma sala. A foto aparece na
+mensagem, com o nome do evento (toque leva ao evento), e **também nas fotos do evento**. A mensagem com foto só sai do
+aparelho depois que a foto subiu: ninguém recebe a mensagem sem a foto.
+
+**Online e visto por último** (igual no WhatsApp, só no modo online): no topo do chat, quem está online agora ("Ana,
+Bruno online"). Tocando no topo, a equipe toda: **online** (bolinha verde) ou **"visto por último hoje às 14:32"**,
+"ontem às 18:05", "ter. às 10:00", "em 28/11 às 09:12". Online = app aberto e na frente: o app avisa a cada 2
+minutos e, ao ir para segundo plano ou fechar, grava a saída; quem fechou sem avisar (bateria, sem sinal) sai do
+online em até 5 minutos. No alerta, a escolha da pessoa mostra quem está online. Quem ainda não abriu a v89 aparece
+como "ainda não apareceu". Cada um só grava a própria presença (o banco confere), e ela não conta como "alteração
+para enviar" (não trava o *Sair*).
+
+## Fotos (lista / evento, chat e manutenção)
+
+Pedido do Caio, 11/12/2026: fotos ligadas ao evento, de qualquer lugar do app. **Vídeo fica para depois.**
+
+- **Na lista (sala)**: cartão **Fotos do evento** (num evento com várias salas: *Fotos desta sala e do evento*), com
+  **+ Foto** (*Tirar foto* abre a câmera do celular; *Da galeria* escolhe até 10). A foto vai para aquela sala. Aparecem
+  as fotos da sala e as do evento todo, de onde vierem (lista, chat, manutenção — com a etiqueta "chat" / "manut.").
+- **No evento (várias salas)**: cartão **Fotos do evento** com todas as fotos de todas as salas e filtro por sala
+  (*Todas · Evento todo · Plenária · Foyer…*). O **+ Foto** pergunta *De qual sala?* (ou o evento todo).
+- **No chat**: a câmera ao lado do sino (veja *Chat da equipe*), com a ligação ao evento opcional.
+- **Na Manutenção**: aba **Fotos**, com **+ Foto** e *De qual evento voltou?* (opcional). A foto aparece na aba e
+  também no evento de onde o material voltou. Os eventos que voltaram há até 10 dias ainda contam como "agora".
+- **Ver**: toque na miniatura: tela cheia, setas (ou arrastar para o lado, ou ← →), legenda, quem tirou, quando, de
+  onde veio e o link do evento. **Baixar** salva a foto no aparelho.
+- **Apagar**: só **quem mandou** ou o **administrador** (o banco confere). Some para todo mundo, inclusive da mensagem
+  do chat, e fica no registro de atividade quem apagou.
+- **Tamanho**: a foto é reduzida no próprio celular antes de subir (lado maior até 1600 px, JPG, cerca de 200–400 KB),
+  mais uma miniatura (360 px). No plano grátis do Supabase (1 GB) cabem umas 3 mil fotos. Para ver quanto já foi usado,
+  rode no SQL Editor a consulta que está no fim do `supabase-led.sql`.
+- **Sem sinal**: a foto fica no aparelho ("Enviando…" no topo) e sobe sozinha quando a internet volta. O arquivo
+  sobe **antes** do registro, então quem recebe já encontra a foto. Foto aberta uma vez fica guardada no aparelho (abre
+  sem sinal). No modo local, as fotos ficam só no aparelho.
+- **Onde fica**: o registro na "tabela" `fotos` (`js/fotos.js`) e o arquivo no **Storage do Supabase**, numa pasta
+  **privada** `led-fotos` (só quem é da equipe vê; o app baixa com o login).
+
+**Para ligar as fotos e o "online" no modo online: rode o `supabase-led.sql` de novo** (Supabase → SQL Editor → cole
+→ Run). Ele cria a pasta `led-fotos` no Storage (privada, até 5 MB por arquivo), libera as "tabelas" `fotos` e
+`presenca` para a equipe, deixa só quem mandou (ou o administrador) apagar a foto e cada um gravar só a própria
+presença. Antes disso, as fotos ficam esperando no aparelho (nada se perde) e o topo avisa "rode o supabase-led.sql
+de novo"; a presença é recusada sem atrapalhar o resto (cada "tabela" nova sobe no seu próprio envio).
 
 ## De onde vieram os números
 
@@ -544,10 +590,12 @@ banco de verdade — exclusão vira marcação, para todos os aparelhos ficarem 
 | `js/ui/receber.js` | recebe a sala do Calculator ("Gerar lista no Painel de LED") |
 | `js/ui/projsala.js` | a tela Projeto da sala (começar pelo projeto) |
 | `js/ui/montagem.js` | o editor da sala: Painéis, Sinal (portas à mão), Energia (réguas e racks) e Processamento |
-| `js/chat.js` | as contas do chat (conversa, alertas pendentes, ciente, não lidas) — puro, testado |
-| `js/ui/chat.js` | o chat da equipe: botão, painel recolhível e o alerta por cima de tudo |
+| `js/chat.js` | as contas do chat (conversa, alertas pendentes, ciente, não lidas, mensagem com foto, online / visto por último) — puro, testado |
+| `js/ui/chat.js` | o chat da equipe: botão, painel recolhível, o alerta por cima de tudo, foto na mensagem, online / visto por último |
+| `js/fotos.js` | as contas das fotos (ligação com o evento e as salas, escolha do evento, quem apaga) — puro, testado |
+| `js/ui/fotos.js` | tirar / escolher fotos (reduzidas no aparelho), galeria, visor em tela cheia, cartão de fotos |
 | `js/ui/producao.js` | a produção por pessoa: a tabela por técnico e o quadro pessoas × dias (Manutenção e relatório) |
 | `js/ui/*.js` | as telas |
 | `js/permissoes.js` | quem pode o quê (módulos, níveis, modelos prontos) — o banco usa a mesma tabela |
-| `supabase-led.sql` | banco, permissões por pessoa (RLS), tempo real e o administrador |
-| `test/` | `node --test` dentro de `led/` — 128 testes (chat, H2 automática, produção por pessoa, perdas, cabeamento, portas à mão, energia, processamento e projeto técnico, critérios de aceite, Honda 6 × 3,5 m, Syngenta, Borges e Costa, sincronização offline) |
+| `supabase-led.sql` | banco, permissões por pessoa (RLS), tempo real, o administrador e a pasta privada das fotos (Storage) |
+| `test/` | `node --test` dentro de `led/` — 137 testes (fotos, online / visto por último, chat, H2 automática, produção por pessoa, perdas, cabeamento, portas à mão, energia, processamento e projeto técnico, critérios de aceite, Honda 6 × 3,5 m, Syngenta, Borges e Costa, sincronização offline) |

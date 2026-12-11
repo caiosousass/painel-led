@@ -4,6 +4,18 @@
 import { cartaoLista, ligarCartoes, novaTela } from './listas.js';
 import { imprimirEvento } from './imprimir.js';
 import { exportarProjetoEvento } from './projeto.js';
+import * as Fotos from './fotos.js';
+import * as F from '../fotos.js';
+
+const filtroFotos = new Map();   // grupo → '' (todas) | 'evento' (do evento todo) | id da sala
+
+/* As fotos do evento, com o filtro por sala */
+function fotosFiltradas(ctx, salas, filtro) {
+  const todas = F.fotosDoEvento(ctx.est.fotos, salas);
+  if (!filtro) return todas;
+  if (filtro === 'evento') return todas.filter(f => !F.salaDaFoto(f, salas));
+  return todas.filter(f => f.evento.lista_id === filtro);
+}
 
 export function render(ctx, [grupo]) {
   const { B, M } = ctx;
@@ -63,6 +75,13 @@ export function render(ctx, [grupo]) {
     ${datasDiferentes ? '<p class="dica">As salas têm datas diferentes (cada uma no seu editor). Mudar aqui coloca a mesma data em todas.</p>' : ''}
   </details>
 
+  ${(() => {
+    const filtro = filtroFotos.get(grupo) || '';
+    const todas = F.fotosDoEvento(ctx.est.fotos, salas);
+    const filtros = salas.length > 1 && todas.length ? [['', 'Todas'], ['evento', 'Evento todo']].concat(salas.map(l => [l.id, nomeSala(l)])) : null;
+    return Fotos.cartaoHtml(ctx, fotosFiltradas(ctx, salas, filtro), { titulo: 'Fotos do evento', salas, filtro, filtros });
+  })()}
+
   <div class="card"><h2>Total do evento <span class="conta">${itens.length}</span><span class="dir peq mut2">o que sai do galpão somando as salas</span></h2>
     ${tabela}
   </div>`;
@@ -79,6 +98,24 @@ export function ligar(el, ctx, [grupo]) {
   el.querySelectorAll('.imprimir-todas').forEach(b => { b.onclick = () => imprimirEvento(ctx, vivas()); });
   el.querySelector('.projeto-evento').onclick = e => pdfDoEvento(ctx, grupo, e.currentTarget);
   el.querySelector('.menu-evento').onclick = () => menuEvento(ctx, grupo);
+
+  // fotos: todo mundo põe e vê (também quem só separa ou confere o retorno)
+  const card = el.querySelector('.ft-cartao');
+  if (card) {
+    const salasAgora = () => M.salasDoEvento(ctx.est.listas, grupo);
+    Fotos.ligarGaleria(card, ctx, () => fotosFiltradas(ctx, salasAgora(), filtroFotos.get(grupo) || ''));
+    card.querySelectorAll('[data-ft-filtro]').forEach(b => { b.onclick = () => { filtroFotos.set(grupo, b.dataset.ftFiltro); ctx.atualizar(); }; });
+    card.querySelector('.ft-novo').onclick = async () => {
+      const ss = salasAgora(), l0 = ss[0];
+      const filtro = filtroFotos.get(grupo) || '';
+      const sala = ss.find(l => l.id === filtro);
+      const r = await Fotos.adicionarFotos(ctx, { origem: 'lista', evento: sala ? F.refEvento(sala) : F.refEvento(l0, { soEvento: true }), soEste: F.chaveEvento(l0), rotuloEvento: 'De qual sala?' });
+      if (!r) return;
+      await ctx.D.registrar('fotos', `pôs ${r.fotos.length === 1 ? 'uma foto' : r.fotos.length + ' fotos'} no evento ${(r.evento && r.evento.nome) || l0.evento || ''}${r.legenda ? ': "' + r.legenda + '"' : ''}`, l0.id);
+      ctx.B.toast(r.fotos.length === 1 ? 'Foto guardada.' : r.fotos.length + ' fotos guardadas.');
+      ctx.atualizar();
+    };
+  }
 
   if (!ctx.pode('listas')) return;
   el.querySelectorAll('[data-ec]').forEach(inp => {

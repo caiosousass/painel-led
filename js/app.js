@@ -326,8 +326,10 @@ async function entrarNoApp() {
   // do aparelho, a troca das regras era refeita à toa ("atualizou as regras padrão" de novo, 3 dias depois)
   if (D.modo !== 'nuvem') { await atualizarCatalogo(); await atualizarRegrasPadrao(); }
   montarCasca();
-  D.aoMudar((origem) => {
+  D.aoMudar((origem, tabelas) => {
     Chat.mudou(ctx, origem);   // o chat vive fora das telas: redesenha sozinho (e mostra o alerta que chegou)
+    // só a presença mudou (alguém entrou, saiu ou deu o pulso de "online"): nenhuma tela muda, só o chat
+    if (origem === 'outro' && tabelas && tabelas.length && tabelas.every(t => t === 'presenca')) return;
     if (origem === 'sync') return atualizarSync();
     if (origem === 'perfil') { montarCasca(); return renderizar(); }
     if (origem === 'pronto') return aposSincronizar();
