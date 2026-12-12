@@ -803,3 +803,11 @@ button.chat-ev{text-decoration:underline;text-underline-offset:2px}
 .pat-x{border:0;background:none;color:var(--mut2);font-size:16px;line-height:1;cursor:pointer;width:22px;height:22px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center}
 .pat-x:hover{color:var(--danger);background:rgba(239,68,68,.12)}
 .pat-uso-txt{color:var(--warn)}
+
+/* Quantidade da lista com setas ▲ ▼ ao lado (de 1 em 1) */
+.qtd-box{display:inline-flex;align-items:stretch;gap:3px}
+.qtd-setas{display:flex;flex-direction:column;gap:2px}
+.qtd-setas button{flex:1;width:26px;min-height:20px;padding:0;border:1px solid var(--line);background:var(--bg2);color:var(--mut);border-radius:7px;font-size:9px;line-height:1;cursor:pointer}
+.qtd-setas button:hover{color:var(--txt);border-color:var(--acc)}
+.qtd-setas button:active{background:var(--acc);color:#fff}
+@media (max-width:600px){.qtd-setas button{width:30px}.lin .qtd{width:64px}}

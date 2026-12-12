@@ -267,7 +267,7 @@ export function render(ctx, [id]) {
   ${avisos.join('')}
 
   <div class="card"><h2>Itens da lista <span class="conta">${ativas.length}</span>
-    <span class="dir peq mut2">${pode ? 'mude a quantidade e ela fica fixa ' : ''}${verSep ? `<button class="btn sm ver-sep ${sepOn ? 'on' : ''}" title="Mostrar a coluna para ir ticando o que já foi separado">${B.ico('check')} Separado</button>` : ''}</span></h2>
+    <span class="dir peq mut2">${pode ? `<button class="btn sm ghost add-item" title="Adicionar item à mão (do catálogo ou fora dele)">${B.ico('add')} Item</button> mude a quantidade e ela fica fixa ` : ''}${verSep ? `<button class="btn sm ver-sep ${sepOn ? 'on' : ''}" title="Mostrar a coluna para ir ticando o que já foi separado">${B.ico('check')} Separado</button>` : ''}</span></h2>
     ${sepOn ? `<div class="prog-txt"><span>${prog.parcial ? `<span class="amarelo">${prog.parcial} parcia${prog.parcial === 1 ? 'l' : 'is'}</span>` : 'Separado'}${prog.faltou ? ` · <span class="vermelho">${prog.faltou} faltaram</span>` : ''}${s === 'rascunho' && prog.resolvidos ? ' <span class="mut2">· lista ainda em rascunho</span>' : ''}</span><b>${prog.resolvidos} de ${prog.total} · ${prog.pct}%</b></div>
       ${B.barra(prog.pct, prog.pct === 100 ? 'verde' : '')}
       <p class="dica" style="margin:6px 0 10px">${sep && sep.pode ? 'Toque no quadrado quando o item estiver separado. Separou só uma parte? Toque no número e diga quantos.' : 'Só para ver — a separação desta lista está fechada ou você não tem acesso à separação.'}</p>
@@ -332,7 +332,7 @@ function linhaHtml(ctx, l, cat, regraIdx, pode, sep, podeObs) {
     ${sep ? `<button class="sep-btn" aria-label="${st === 'ok' ? 'Desmarcar separado' : 'Marcar como separado'}" ${sep.pode ? '' : 'disabled'}>${B.ico('check')}</button>` : ''}
     <div class="nome">${B.esc(c ? c.nome : '(item removido do catálogo)')}<small>${sub.join(' · ')}</small></div>
     ${sep ? `<button class="sep-q num" title="Quantos foram separados" ${sep.pode ? '' : 'disabled'}>${l.sep_qtd != null ? B.num(l.sep_qtd) : '0'}<small>/${B.num(l.qtd)}</small></button>` : ''}
-    <input class="qtd num" inputmode="decimal" data-k="q-${B.esc(l.id)}" value="${String(l.qtd).replace('.', ',')}" ${pode ? '' : 'disabled'} aria-label="Quantidade">
+    <span class="qtd-box"><input class="qtd num" inputmode="decimal" data-k="q-${B.esc(l.id)}" value="${String(l.qtd).replace('.', ',')}" ${pode ? '' : 'disabled'} aria-label="Quantidade">${pode ? `<span class="qtd-setas"><button type="button" class="qtd-mais" tabindex="-1" title="Mais 1" aria-label="Mais 1">▲</button><button type="button" class="qtd-menos" tabindex="-1" title="Menos 1" aria-label="Menos 1">▼</button></span>` : ''}</span>
     <div class="acoes-lin">${podeObs ? `<button class="icon-btn sm obs-btn ${String(l.obs || '').trim() ? 'on' : ''}" title="${c && c.avulso && pode ? 'Nome, categoria e observação' : 'Observação'}" aria-label="Observação">${B.ico('nota')}</button>` : ''}${pode ? `<button class="icon-btn sm rm" title="Tirar da lista">${B.ico('x')}</button>` : ''}</div>
     ${porque}
   </div>`;
@@ -449,6 +449,23 @@ export function ligar(el, ctx, [id]) {
       ctx.atualizar();
     });
     q.addEventListener('keydown', e => { if (e.key === 'Enter') q.blur(); });
+    // setas ▲ ▼: de 1 em 1; vários toques seguidos gravam uma vez só (0 tira o item da lista)
+    let timerSeta = null;
+    const passo = d => {
+      const atual = B.lerNum(q.value) || 0;
+      const v = Math.max(0, Math.round(atual) === atual ? atual + d : (d > 0 ? Math.ceil(atual) : Math.floor(atual)));
+      q.value = String(v).replace('.', ',');
+      clearTimeout(timerSeta);
+      timerSeta = setTimeout(async () => {
+        if (v === +l.qtd) return;
+        if (v === 0) return tirar(l);
+        await ctx.D.salvar('linhas', M.editarQuantidade(l, v), { silencioso: true });
+        ctx.atualizar();
+      }, 700);
+    };
+    const mais = row.querySelector('.qtd-mais'), menos = row.querySelector('.qtd-menos');
+    if (mais) mais.onclick = () => passo(1);
+    if (menos) menos.onclick = () => passo(-1);
     const rm = row.querySelector('.rm');
     if (rm) rm.onclick = () => tirar(l);
     const ob = row.querySelector('.obs-btn');
@@ -658,8 +675,8 @@ export function ligar(el, ctx, [id]) {
   const verRem = el.querySelector('.ver-removidos');
   if (verRem) verRem.onclick = () => { mostrarRemovidos = !mostrarRemovidos; ctx.atualizar(); };
   el.querySelectorAll('.add-esq').forEach(b => { b.onclick = () => adicionarManual(ctx, lista, b.dataset.item, qtdTipica(b.dataset.item)); });
-  const addItem = el.querySelector('.add-item');
-  if (addItem) addItem.onclick = async () => {
+  // "+ Item" em cima (no título dos itens) e "Adicionar item à mão" embaixo: o mesmo
+  const addItem = async () => {
     const item = await B.escolherItem(ctx.est.catalogo, { titulo: 'Adicionar item', categorias: ctx.CATEGORIAS, avulso: true });
     if (!item) return;
     if (typeof item === 'object') {
@@ -677,6 +694,7 @@ export function ligar(el, ctx, [id]) {
     if (!q) return;
     await adicionarManual(ctx, lista, item, q, true);
   };
+  el.querySelectorAll('.add-item').forEach(b => { b.onclick = addItem; });
   const aplicar = el.querySelector('.aplicar-diff');
   if (aplicar) aplicar.onclick = async () => { await recalcularLista(ctx, lista, { forcar: true }); await ctx.D.registrar('lista_recalculada', `aplicou mudanças na lista ${B.nomeLista(lista)} durante a separação`, lista.id); ctx.atualizar(); };
 

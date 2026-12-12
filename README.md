@@ -14,8 +14,8 @@ Dois cliques em **`Abrir Painel de LED.bat`** (na pasta `pixel-map`) → abre em
 
 Fundo **escuro, claro ou automático** (igual ao aparelho): botão de sol/lua no topo ou em Ajustes → Aparência; vale por aparelho.
 
-**Versão à vista** (igual ao Calculator): "Painel de LED · v90" no rodapé do menu (no celular, em *Mais*). O número
-sai do `sw.js` (`painel-led-v90`) — suba ele a cada publicação. Quando sai versão nova com o app aberto, aparece
+**Versão à vista** (igual ao Calculator): "Painel de LED · v91" no rodapé do menu (no celular, em *Mais*). O número
+sai do `sw.js` (`painel-led-v91`) — suba ele a cada publicação. Quando sai versão nova com o app aberto, aparece
 **Atualizar para vNN** no topo; abrir o app de novo já traz a nova (sem Ctrl+F5).
 
 Sem configurar nada roda em **modo local**: os dados ficam só naquele aparelho. Serve para testar. Para a
@@ -26,7 +26,9 @@ equipe usar junto — e o administrador ver de qualquer lugar — ligue o modo o
 1. **Projeto ou lista** — pelo *Projetech Calculator*, *Novo projeto*, *Nova lista*, *Importar OS (.xlsx ou .pdf)* ou *Duplicar uma anterior* (veja "Projeto e lista: quatro portas"). Informe o painel e a medida de
    cada tela (Plenária 12 × 4 m, Foyer 3 × 2 m…). O sistema monta a lista inteira. Cada item mostra o
    **por quê** ("84 gabinetes + 5% = 88,2 → 90"). Mudou a quantidade? Ela fica **fixa** e o recálculo não
-   mexe mais. Tirou um item? Ele não volta sozinho.
+   mexe mais. Ao lado de cada quantidade, as **setas ▲ ▼** sobem e descem de 1 em 1 (vários toques seguidos gravam
+   uma vez só; chegar a 0 tira o item). **+ Item** fica também no título *Itens da lista* (em cima), além do
+   *Adicionar item à mão* embaixo — não precisa rolar até o fim. Tirou um item? Ele não volta sozinho.
    - **O que você põe à mão também puxa os acessórios**, pelas mesmas regras: rack posto à mão (ou a mais, mudando
      a quantidade) traz os **camlocks** (5 por rack de 9 / 12, 3 por rack de 5); régua posta à mão traz as
      **prolongas** (1,5 por régua + 2; 1 longa a cada 4). O *por quê?* mostra "Itens postos à mão: …".
