@@ -898,7 +898,7 @@ export async function menuLista(ctx, lista, { fora } = {}) {
     if (podeMexerTelas && (lista.telas || []).length) ops.push(['mover', 'Mover painéis para outra sala']);
     if (ctx.pode('listas')) ops.push(['sair-evento', 'Tirar esta sala do evento']);
   } else if (podeMexerTelas && (lista.telas || []).length) ops.push(['mover', 'Dividir em salas (uma lista por sala)']);
-  if (ctx.pode('listas') && lista.status !== 'cancelada') ops.push(['levar-evento', lista.grupo ? 'Levar para outro evento' : 'Pôr dentro de um evento (vira uma sala dele)']);
+  if (ctx.pode('listas') && lista.status !== 'cancelada') ops.push(['levar-evento', lista.grupo ? 'Levar para outro evento ou lista' : 'Pôr em outra lista ou num evento (vira uma sala)']);
   if (ctx.pode('listas')) ops.push(['duplicar', 'Duplicar esta lista']);
   if (ctx.pode('listas') && !['retornada', 'cancelada'].includes(lista.status)) ops.push(['cancelar', 'Cancelar lista']);
   if (ctx.admin() || (lista.criada_por === ctx.quem() && ctx.pode('listas'))) ops.push(['excluir', 'Excluir lista']);

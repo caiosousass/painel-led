@@ -14,8 +14,8 @@ Dois cliques em **`Abrir Painel de LED.bat`** (na pasta `pixel-map`) → abre em
 
 Fundo **escuro, claro ou automático** (igual ao aparelho): botão de sol/lua no topo ou em Ajustes → Aparência; vale por aparelho.
 
-**Versão à vista** (igual ao Calculator): "Painel de LED · v91" no rodapé do menu (no celular, em *Mais*). O número
-sai do `sw.js` (`painel-led-v91`) — suba ele a cada publicação. Quando sai versão nova com o app aberto, aparece
+**Versão à vista** (igual ao Calculator): "Painel de LED · v92" no rodapé do menu (no celular, em *Mais*). O número
+sai do `sw.js` (`painel-led-v92`) — suba ele a cada publicação. Quando sai versão nova com o app aberto, aparece
 **Atualizar para vNN** no topo; abrir o app de novo já traz a nova (sem Ctrl+F5).
 
 Sem configurar nada roda em **modo local**: os dados ficam só naquele aparelho. Serve para testar. Para a
@@ -76,7 +76,10 @@ equipe usar junto — e o administrador ver de qualquer lugar — ligue o modo o
      salas (uma por página) e exporta o projeto do evento inteiro num PDF. **Barra das salas** em cima dos painéis
      (na lista e no Projeto da sala): lista solta → *Outra sala / local* (pede o nome desta e da nova; vira evento);
      no evento → botões de cada sala (com o nº de painéis) e *+ Sala / local*. Cada sala pode ter vários painéis.
-     No ⋯: *Mover painéis para outra sala*, *Dividir em salas*. OS, nome, cliente e agência mudam em todas
+     No ⋯: *Mover painéis para outra sala*, *Dividir em salas* e *Pôr em outra lista ou num evento* (*Levar
+     para outro evento ou lista*, se já é sala): o destino pode ser um evento com salas, uma **lista solteira**
+     (as duas viram um evento na hora; o app pede o nome da sala de cada uma) ou **Num evento novo** (cria o
+     evento ali, sem precisar de nada criado antes). Leva a própria lista (só antes de separar) ou uma cópia. OS, nome, cliente e agência mudam em todas
      as salas; datas e local podem ser diferentes por sala (o app pergunta). Itens "por lista" (ferramentas,
      fita, cinta, rack 5…) vão para **cada sala**, porque cada uma é carregada à parte.
      **⋯ do evento** (no cabeçalho do evento em Listas e na tela do evento): abrir o evento, projeto inteiro,

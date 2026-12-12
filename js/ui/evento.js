@@ -296,23 +296,37 @@ function escolherComBusca(ctx, { titulo, dica, itens, vazio }) {
 
 const dataDe = l => l.ida || String(l.criada_em || '').slice(0, 10);
 
-/* Pelo menu da lista: em qual evento ela entra */
+/* Pelo menu da lista: para onde ela vai — um evento que já tem salas, uma lista solteira (as duas viram um
+ * evento na hora) ou um evento novo (sem precisar ter nada criado antes) */
 export async function levarParaOutroEvento(ctx, lista) {
   const { B, M } = ctx;
   const grupos = [...new Set(ctx.est.listas.filter(l => l.grupo && l.grupo !== lista.grupo).map(l => l.grupo))]
-    .map(g => M.salasDoEvento(ctx.est.listas, g)).filter(ss => ss.some(l => l.status !== 'cancelada'))
-    .sort((a, b) => dataDe(b[0]).localeCompare(dataDe(a[0]))).slice(0, 80);
-  const grupo = await escolherComBusca(ctx, {
-    titulo: 'Em qual evento?',
-    dica: `<b>${B.esc(B.nomeLista(lista))}</b> entra como mais uma sala do evento — separa, confere e carrega à parte, e o evento soma tudo.`,
-    vazio: 'Ainda não há evento com salas. Crie o evento (ou importe a OS) e depois traga esta lista.',
-    itens: grupos.map(ss => {
-      const l0 = ss[0];
-      return { id: l0.grupo, txt: [l0.evento, l0.os, l0.cliente, l0.agencia, ...ss.map(l => l.sala)].join(' '),
-        html: `<b>${B.esc(l0.evento || 'Evento sem nome')}</b><small>${l0.os ? 'OS ' + B.esc(l0.os) + ' · ' : ''}${l0.ida ? B.dataBR(l0.ida, true) : 'sem data'} · ${ss.length} sala${ss.length === 1 ? '' : 's'}: ${ss.map(l => B.esc(l.sala || 'sem nome')).join(', ')}</small>` };
-    })
+    .map(g => M.salasDoEvento(ctx.est.listas, g)).filter(ss => ss.some(l => l.status !== 'cancelada'));
+  const soltas = ctx.est.listas.filter(l => !l.grupo && l.id !== lista.id && l.status !== 'cancelada');
+  const opcoes = [
+    ...grupos.map(ss => ({ data: dataDe(ss[0]), ss })),
+    ...soltas.map(l => ({ data: dataDe(l), l }))
+  ].sort((a, b) => b.data.localeCompare(a.data)).slice(0, 120);
+  const escolha = await escolherComBusca(ctx, {
+    titulo: 'Para onde vai?',
+    dica: `<b>${B.esc(B.nomeLista(lista))}</b> entra como mais uma sala — separa, confere e carrega à parte, e o evento soma tudo. Escolhendo uma <b>lista solteira</b>, as duas viram um evento.`,
+    vazio: '',
+    itens: [{ id: 'novo', txt: 'evento novo criar', html: `<b>${B.ico('add')} Num evento novo</b><small>Cria o evento agora, com esta lista como sala</small>` },
+      ...opcoes.map(o => {
+        if (o.l) {
+          const l = o.l, nt = (l.telas || []).length;
+          return { id: 'l:' + l.id, txt: [l.evento, l.sala, l.os, l.cliente, l.agencia, 'solteira solta'].join(' '),
+            html: `<b>${B.esc(B.nomeLista(l))}</b> ${B.pillStatus(l.status)}<small>lista solteira${l.os ? ' · OS ' + B.esc(l.os) : ''} · ${l.ida ? B.dataBR(l.ida, true) : 'sem data'} · ${nt} ${nt === 1 ? 'painel' : 'painéis'}</small>` };
+        }
+        const ss = o.ss, l0 = ss[0];
+        return { id: 'g:' + l0.grupo, txt: [l0.evento, l0.os, l0.cliente, l0.agencia, ...ss.map(l => l.sala)].join(' '),
+          html: `<b>${B.esc(l0.evento || 'Evento sem nome')}</b><small>evento · ${l0.os ? 'OS ' + B.esc(l0.os) + ' · ' : ''}${l0.ida ? B.dataBR(l0.ida, true) : 'sem data'} · ${ss.length} sala${ss.length === 1 ? '' : 's'}: ${ss.map(l => B.esc(l.sala || 'sem nome')).join(', ')}</small>` };
+      })]
   });
-  if (grupo) return levarParaEvento(ctx, lista, grupo);
+  if (!escolha) return;
+  if (escolha === 'novo') return levarParaEvento(ctx, lista, ctx.novoId(), { novo: true });
+  if (escolha.startsWith('l:')) { const alvo = ctx.lista(escolha.slice(2)); return alvo && levarParaEvento(ctx, lista, ctx.novoId(), { alvo }); }
+  return levarParaEvento(ctx, lista, escolha.slice(2));
 }
 
 /* Pela página do evento: qual lista pronta entra */
@@ -338,12 +352,14 @@ export async function trazerLista(ctx, grupo) {
 }
 
 /* Confirma o nome da sala, se leva a lista ou uma cópia e se ela fica com os dados (datas) do evento */
-export async function levarParaEvento(ctx, lista, grupo) {
+export async function levarParaEvento(ctx, lista, grupo, { alvo, novo } = {}) {
   const { B, M } = ctx;
-  const salas = M.salasDoEvento(ctx.est.listas, grupo).filter(l => l.id !== lista.id);
-  if (!salas.length) return;
-  const l0 = salas[0];
-  const nomeEv = l0.evento || 'o evento';
+  // alvo: lista solteira que vira a primeira sala do evento novo; novo: evento criado agora, só com esta lista
+  const salaDoAlvo = alvo ? (alvo.sala || (alvo.evento || '').replace(/\s*\(cópia\)$/, '') || 'Sala 1') : '';
+  const salas = novo ? [] : alvo ? [{ ...alvo, grupo, sala: salaDoAlvo, ordem_sala: 0 }] : M.salasDoEvento(ctx.est.listas, grupo).filter(l => l.id !== lista.id);
+  if (!salas.length && !novo) return;
+  const l0 = salas[0] || lista;
+  const nomeEv = novo ? 'um evento novo' : alvo ? (alvo.evento || B.nomeLista(alvo)) : l0.evento || 'o evento';
   // a própria lista só antes de separar; depois, ou se já voltou de outro evento, vai uma cópia
   const podeMover = ['rascunho', 'pronta'].includes(lista.status) && !ctx.linhasDa(lista.id).some(M.temSeparacao);
   const datas = l => (l.ida || l.volta) ? `${l.ida ? B.dataBR(l.ida, true) : '?'} → ${l.volta ? B.dataBR(l.volta, true) : '?'}` : 'sem data';
@@ -351,14 +367,16 @@ export async function levarParaEvento(ctx, lista, grupo) {
   const nomes = new Set(salas.map(l => normBusca(l.sala).trim()));
   const res = await B.modal({
     titulo: 'Levar para o evento',
-    corpo: `<p class="modal-txt" style="margin-top:0"><b>${B.esc(B.nomeLista(lista))}</b> vira uma sala de <b>${B.esc(nomeEv)}</b>${l0.os ? ' (OS ' + B.esc(l0.os) + ')' : ''}.</p>
-      <label class="campo"><span>Nome da sala no evento</span><input class="f-sala" value="${B.esc(lista.sala || (lista.evento || '').replace(/\s*\(cópia\)$/, ''))}" placeholder="Ex.: Totens, Foyer" autofocus></label>
+    corpo: `<p class="modal-txt" style="margin-top:0"><b>${B.esc(B.nomeLista(lista))}</b> vira uma sala de <b>${B.esc(nomeEv)}</b>${!novo && l0.os ? ' (OS ' + B.esc(l0.os) + ')' : ''}.${alvo ? ' A lista solteira vira a primeira sala desse evento.' : ''}</p>
+      ${novo ? `<label class="campo"><span>Nome do evento</span><input class="f-evento" value="${B.esc((lista.evento || '').replace(/\s*\(cópia\)$/, ''))}" placeholder="Ex.: Convenção John Deere"></label>` : ''}
+      ${alvo ? `<label class="campo"><span>Nome da sala de ${B.esc(B.nomeLista(alvo))}</span><input class="f-alvo" value="${B.esc(salaDoAlvo)}" placeholder="Ex.: Plenária"></label>` : ''}
+      <label class="campo"><span>Nome da sala ${novo ? 'desta lista' : 'no evento'}</span><input class="f-sala" value="${B.esc(lista.sala || (lista.evento || '').replace(/\s*\(cópia\)$/, ''))}" placeholder="Ex.: Totens, Foyer" autofocus></label>
       <div style="margin:12px 0 0">
-        <label class="linha-flex" style="margin:4px 0"><input type="radio" name="modo-levar" value="copia" checked style="width:18px;height:18px;flex:none"> <span style="flex:1;min-width:0"><b>Levar uma cópia</b> — a original continua como está (bom para uma lista modelo); a cópia fica com a OS, o cliente e as datas do evento</span></label>
+        <label class="linha-flex" style="margin:4px 0"><input type="radio" name="modo-levar" value="copia" checked style="width:18px;height:18px;flex:none"> <span style="flex:1;min-width:0"><b>Levar uma cópia</b> — a original continua como está (bom para uma lista modelo)${novo ? '' : '; a cópia fica com a OS, o cliente e as datas do evento'}</span></label>
         <label class="linha-flex" style="margin:4px 0"><input type="radio" name="modo-levar" value="mover" ${podeMover ? '' : 'disabled'} style="width:18px;height:18px;flex:none"> <span style="flex:1;min-width:0"><b>Levar esta lista</b> — ela sai de onde está${lista.grupo ? ' (do outro evento)' : ''}</span></label>
         ${podeMover ? '' : `<p class="dica" style="margin:4px 0 0">Esta lista já ${lista.status === 'retornada' ? 'voltou de um evento' : 'começou a ser separada'}: só dá para levar uma cópia (com a separação zerada).</p>`}
       </div>
-      <label class="linha-flex f-dados-box" style="margin:12px 0 0" hidden><input type="checkbox" class="f-dados" checked style="width:18px;height:18px;flex:none"> <span style="flex:1;min-width:0">Usar os dados do evento: OS, cliente, local e as datas (<b>${datas(l0)}</b>)${datasDiferem ? ` <span class="peq mut2">— a lista está em ${datas(lista)}</span>` : ''}</span></label>`,
+      <label class="linha-flex f-dados-box" style="margin:12px 0 0;${novo ? 'display:none' : ''}" hidden><input type="checkbox" class="f-dados" checked style="width:18px;height:18px;flex:none"> <span style="flex:1;min-width:0">Usar os dados do evento: OS, cliente, local e as datas (<b>${datas(l0)}</b>)${datasDiferem ? ` <span class="peq mut2">— a lista está em ${datas(lista)}</span>` : ''}</span></label>`,
     aoAbrir: el => {
       const box = el.querySelector('.f-dados-box');
       const nome = el.querySelector('.f-sala');
@@ -370,29 +388,43 @@ export async function levarParaEvento(ctx, lista, grupo) {
       validar: el => {
         const i = el.querySelector('.f-sala'), v = i.value.trim();
         if (!v) { i.classList.add('erro'); i.focus(); B.toast('Dê um nome à sala.'); return false; }
-        if (nomes.has(normBusca(v))) { i.classList.add('erro'); i.focus(); B.toast('O evento já tem uma sala com esse nome.'); return false; }
+        const ia = el.querySelector('.f-alvo');
+        if (ia && !ia.value.trim()) { ia.classList.add('erro'); ia.focus(); B.toast('Dê um nome à sala da lista solteira.'); return false; }
+        if (ia && normBusca(ia.value).trim() === normBusca(v).trim()) { i.classList.add('erro'); i.focus(); B.toast('As duas salas estão com o mesmo nome.'); return false; }
+        if (!ia && nomes.has(normBusca(v).trim())) { i.classList.add('erro'); i.focus(); B.toast('O evento já tem uma sala com esse nome.'); return false; }
+        const ie = el.querySelector('.f-evento');
+        if (ie && !ie.value.trim()) { ie.classList.add('erro'); ie.focus(); B.toast('Dê um nome ao evento.'); return false; }
         return true;
       },
       valor: el => {
         const modo = el.querySelector('[name="modo-levar"]:checked').value;
-        return { sala: el.querySelector('.f-sala').value.trim(), modo, dados: modo === 'copia' || el.querySelector('.f-dados').checked };
+        return { sala: el.querySelector('.f-sala').value.trim(), modo, dados: !novo && (modo === 'copia' || el.querySelector('.f-dados').checked),
+          salaAlvo: el.querySelector('.f-alvo')?.value.trim(), evento: el.querySelector('.f-evento')?.value.trim() };
       }
     }]
   });
   if (!res) return;
+  if (alvo) {
+    // a lista solteira vira a primeira sala do evento (fica com os dados dela)
+    Object.assign(alvo, { grupo, sala: res.salaAlvo, ordem_sala: 0 });
+    await ctx.D.salvar('listas', alvo, { silencioso: true });
+    await ctx.D.registrar('lista_sala', `juntou ${B.nomeLista(lista)} com ${alvo.evento || 'a lista'} — viraram o evento (salas ${res.salaAlvo} e ${res.sala})`, alvo.id);
+  }
+  // evento novo: a lista (ou a cópia) é a primeira sala, com os dados dela e o nome do evento
+  const noEvento = l => novo ? { grupo, sala: res.sala, ordem_sala: 0, evento: res.evento } : M.listaNoEvento(l, M.salasDoEvento(ctx.est.listas, grupo), { sala: res.sala, dadosDoEvento: res.dados });
   const todas = M.salasDoEvento(ctx.est.listas, grupo);
   if (res.modo === 'copia') {
     const r = M.duplicarLista(lista, ctx.linhasDa(lista.id), { novoId: ctx.novoId, hoje: ctx.agora(), por: ctx.quem() });
-    Object.assign(r.lista, M.listaNoEvento(r.lista, todas, { sala: res.sala, dadosDoEvento: true }), { fixada: false, fixada_por: null });
+    Object.assign(r.lista, novo ? noEvento(r.lista) : M.listaNoEvento(r.lista, todas, { sala: res.sala, dadosDoEvento: true }), { fixada: false, fixada_por: null });
     await ctx.D.salvar('listas', r.lista, { silencioso: true });
     await ctx.D.salvar('linhas', r.linhas, { silencioso: true });
-    await ctx.D.registrar('lista_sala', `levou uma cópia de ${B.nomeLista(lista)} para o evento ${nomeEv} (sala ${res.sala})`, r.lista.id);
+    await ctx.D.registrar('lista_sala', `levou uma cópia de ${B.nomeLista(lista)} para o evento ${res.evento || nomeEv} (sala ${res.sala})`, r.lista.id);
     B.toast(`A cópia virou a sala ${res.sala} do evento.`);
   } else {
     const antes = lista.grupo, nomeAntes = B.nomeLista(lista);
-    Object.assign(lista, M.listaNoEvento(lista, todas, { sala: res.sala, dadosDoEvento: res.dados }));
+    Object.assign(lista, noEvento(lista));
     await ctx.D.salvar('listas', lista, { silencioso: true });
-    await ctx.D.registrar('lista_sala', `levou ${nomeAntes} para o evento ${nomeEv} (sala ${res.sala})`, lista.id);
+    await ctx.D.registrar('lista_sala', `levou ${nomeAntes} para o evento ${res.evento || nomeEv} (sala ${res.sala})`, lista.id);
     B.toast(antes && !M.salasDoEvento(ctx.est.listas, antes).length ? `Virou a sala ${res.sala}. O evento de onde ela saiu ficou sem salas.` : `Virou a sala ${res.sala} do evento.`);
   }
   ctx.ir('evento/' + grupo);
