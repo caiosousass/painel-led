@@ -10,6 +10,7 @@ import { COR, colunas, barras, legenda, n } from './graficos.js';
 import { tabelaPessoas, quadroPessoas, partes } from './producao.js';
 import * as Fotos from './fotos.js';
 import * as F from '../fotos.js';
+import * as Tarefas from './tarefas.js';
 
 let aba = null;           // 'registrar' | 'acompanhar' | 'tecnico' | 'fila' | 'fotos' (null = automático)
 let pessoaSel = null;     // a ficha aberta em "Por técnico"
@@ -240,6 +241,7 @@ export function render(ctx, params = []) {
       <div class="campo"><span>&nbsp;</span><button class="btn pri grande registrar">${B.ico('check')} Registrar</button></div>
     </div>
   </div>
+  ${Tarefas.cartaoHtml(ctx, { areas: ['manutencao'], titulo: 'Tarefas de manutenção' })}
   <div class="card"><h2>Hoje você registrou <span class="dir"><button class="link ir-ficha">ver minha produção</button></span></h2>
     ${meusHoje.length + bancHoje.length ? `<p class="peq" style="margin:0 0 4px"><b>${partes(qh).join(' · ') || qh.registros + ' registro(s)'}</b>${qh.minutos ? ' · ' + n(qh.minutos / 60) + ' h' : ''}</p>${registrosHtml(ctx, meusHoje, bancHoje, { comNome: false })}`
       : '<p class="muted" style="margin:0">Nada ainda hoje. O que você registrar aqui (e na Bancada) aparece no acompanhamento da equipe.</p>'}
@@ -247,7 +249,7 @@ export function render(ctx, params = []) {
   }
 
   if (aba === 'fila') {
-    return cab + `<div class="card ${abertas.length ? 'aviso' : ''}"><h2>Aguardando conserto <span class="conta">${abertas.length}</span>
+    return cab + Tarefas.cartaoHtml(ctx, { areas: ['manutencao'], titulo: 'Tarefas de manutenção' }) + `<div class="card ${abertas.length ? 'aviso' : ''}"><h2>Aguardando conserto <span class="conta">${abertas.length}</span>
     ${ctx.pode('manutencao') ? `<span class="dir"><button class="btn sm nova-pend">${B.ico('add')} Peça para consertar</button></span>` : ''}</h2>
     <p class="dica" style="margin:0 0 8px">O que voltou com avaria dos eventos cai aqui sozinho. Enquanto está aqui, a peça fica fora do estoque.</p>
     ${abertas.length ? abertas.map(m => cartaoPendencia(ctx, m)).join('') : '<p class="muted" style="margin:0">Nada esperando conserto.</p>'}
@@ -278,7 +280,7 @@ export function render(ctx, params = []) {
   // Acompanhamento
   const abreRegs = verRegistros == null ? escala !== 'mes' : verRegistros;
   const regs = ctx.est.manutlog.filter(e => e.data >= de && e.data <= ate);
-  return cab + `<div class="card mn-acomp">${barraPeriodo(ctx, p, tituloPeriodo(ctx, p), 'Relatório geral deste período (imprimir ou PDF)')}
+  return cab + Tarefas.cartaoHtml(ctx, { areas: ['manutencao'], titulo: 'Tarefas de manutenção' }) + `<div class="card mn-acomp">${barraPeriodo(ctx, p, tituloPeriodo(ctx, p), 'Relatório geral deste período (imprimir ou PDF)')}
     ${acompanhamentoHtml(ctx, p)}
     <section class="mn-sec"><h3>Registros de manutenção <small>${regs.length}</small> ${regs.length && escala === 'mes' ? `<button class="link ver-regs">${abreRegs ? 'esconder' : 'mostrar'}</button>` : ''}</h3>
     ${!regs.length ? '<p class="muted" style="margin:0">Nenhuma manutenção registrada no período.</p>' : abreRegs ? registrosHtml(ctx, regs, []) : ''}</section>
@@ -342,6 +344,7 @@ export function ligar(el, ctx) {
   el.querySelectorAll('[data-pessoa-chip]').forEach(b => { b.onclick = () => { pessoaSel = b.dataset.pessoaChip; ctx.atualizar(); }; });
   if (q('.ir-ficha')) q('.ir-ficha').onclick = () => { pessoaSel = ctx.quem(); aba = 'tecnico'; ctx.atualizar(); };
   q('.relatorio').onclick = () => escolherRelatorio(ctx);
+  Tarefas.ligarCartao(el, ctx);
   if (aba === 'fotos' && q('.ft-cartao')) {
     Fotos.ligarGaleria(q('.ft-cartao'), ctx, () => F.fotosDe(ctx.est.fotos, 'manutencao'));
     q('.ft-novo').onclick = async () => {

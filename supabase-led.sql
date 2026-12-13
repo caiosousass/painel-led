@@ -67,6 +67,7 @@ returns boolean language sql stable security definer set search_path = '' as $$
     when 'chat'        then public.led_membro()   -- o chat da equipe é de todos
     when 'fotos'       then public.led_membro()   -- fotos de evento, do chat e da manutenção: todos mandam
     when 'presenca'    then public.led_membro()   -- online / visto por último (cada um só a sua, abaixo)
+    when 'tarefas'     then public.led_membro()   -- tarefas agendadas: qualquer um da equipe cria e conclui
     else public.led_admin()
   end
 $$;

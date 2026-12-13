@@ -81,8 +81,8 @@ export const GRAVA = {
 };
 export function podeGravar(u, tabela) {
   if (ehAdmin(u)) return true;
-  // o chat, as fotos (de eventos, do chat, da manutenção) e o "online" são de todos
-  if (['atividade', 'chat', 'fotos', 'presenca'].includes(tabela)) return !!u;
+  // o chat, as fotos (de eventos, do chat, da manutenção), o "online" e as tarefas são de todos
+  if (['atividade', 'chat', 'fotos', 'presenca', 'tarefas'].includes(tabela)) return !!u;
   return (GRAVA[tabela] || []).some(m => podeEditar(u, m));
 }
 
@@ -113,8 +113,8 @@ export function equipeChat(membros, atual) {
  * pessoa (por, quem, tecnico, de, responsável, *_por) com o valor EXATO do nome antigo, em qualquer nível do documento.
  * O registro de atividade e as mensagens do chat não se editam no banco: ficam como estavam (o chat mostra o nome
  * atual pelo id). Devolve [[tabela, documento novo]] — só os que mudaram — e a lista da produção, se mudou. */
-export const TABELAS_COM_NOME = ['listas', 'linhas', 'manutlog', 'producao', 'manutencoes', 'movimentos', 'fotos'];
-const campoDePessoa = k => ['por', 'quem', 'tecnico', 'de', 'responsavel', 'responsavel_projeto'].includes(k) || /_por$/.test(k);
+export const TABELAS_COM_NOME = ['listas', 'linhas', 'manutlog', 'producao', 'manutencoes', 'movimentos', 'fotos', 'tarefas'];
+const campoDePessoa = k => ['por', 'quem', 'tecnico', 'de', 'para', 'responsavel', 'responsavel_projeto'].includes(k) || /_por$/.test(k);
 export function renomearPessoa(estado, antigo, novo) {
   const a = String(antigo || '').trim(), n = String(novo || '').trim();
   if (!a || !n || a === n) return { docs: [], equipeProducao: null };

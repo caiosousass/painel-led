@@ -14,8 +14,8 @@ Dois cliques em **`Abrir Painel de LED.bat`** (na pasta `pixel-map`) → abre em
 
 Fundo **escuro, claro ou automático** (igual ao aparelho): botão de sol/lua no topo ou em Ajustes → Aparência; vale por aparelho.
 
-**Versão à vista** (igual ao Calculator): "Painel de LED · v96" no rodapé do menu (no celular, em *Mais*). O número
-sai do `sw.js` (`painel-led-v96`) — suba ele a cada publicação. Quando sai versão nova com o app aberto, aparece
+**Versão à vista** (igual ao Calculator): "Painel de LED · v97" no rodapé do menu (no celular, em *Mais*). O número
+sai do `sw.js` (`painel-led-v97`) — suba ele a cada publicação. Quando sai versão nova com o app aberto, aparece
 **Atualizar para vNN** no topo; abrir o app de novo já traz a nova (sem Ctrl+F5).
 
 Sem configurar nada roda em **modo local**: os dados ficam só naquele aparelho. Serve para testar. Para a
@@ -437,6 +437,32 @@ Mês**, peças e tarefas comparadas com o período anterior (o mesmo trecho, se 
 bancada por dia e por técnico, por técnico e por tipo de trabalho, e os dias úteis sem registro em vermelho. A
 bancada também entra na Manutenção (coluna *Bancada* do *Por técnico*, o quadro dia a dia e a ficha de cada um) e no
 relatório geral.
+
+## Tarefas (agendar o que tem que ser feito)
+
+Pedido do Caio (13/12/2026). Menu **Tarefas** (no celular, na barra de baixo, no lugar do Estoque, que foi para *Mais*),
+com o número das **minhas tarefas atrasadas ou de hoje**.
+
+- **Qualquer um cria tarefa**, para si, para outra pessoa ou para **qualquer um da equipe**: o que tem que ser feito, a
+  **área** (Bancada, Manutenção, Teste, Galpão, Outro), o **dia**, uma observação e, se quiser, o **evento** ligado
+  (a mesma escolha de evento das fotos). Passando para outra pessoa, o app manda uma mensagem no chat avisando
+  ("📋 Tarefa para Ana: …"), se a caixa *Avisar a pessoa no chat* ficar marcada.
+- **Repetição (opcional)**: não repete · todo dia útil (seg a sex) · toda semana, nos dias marcados (ex.: seg e qui) ·
+  todo mês, no mesmo dia (dia 31 vira o último dia nos meses curtos, sem escorregar). Ao concluir ou **pular** uma vez,
+  aquela vai para o histórico e nasce a próxima. Tarefa repetida esquecida não acumula: a próxima é a primeira data a
+  partir de hoje. No ⋯: *Editar*, *Pular esta vez*, *Parar de repetir*, *Excluir* (pode quem criou, a pessoa da tarefa
+  ou o administrador). Concluir, qualquer um pode.
+- **Concluir vira registro de produção**: o ✓ abre o registro já preenchido — **Manutenção** (área Manutenção: painel,
+  o que foi feito, quantidade, defeito) ou **Bancada** (as outras áreas; Teste entra como o tipo novo *Teste de
+  material*, Galpão como *Limpeza / organização*). Conta na produção de quem concluiu, no dia de hoje. Dá para tocar
+  em *Só marcar como feita*. Quem não registra produção só marca como feita. A tarefa guarda o registro que gerou.
+- A tela mostra **Minhas** (as minhas e as de qualquer um) ou **Todas**, filtro por área, e os grupos **Atrasadas**
+  (vermelho), **Hoje**, **Próximos 7 dias**, **Mais para frente** e as **feitas nos últimos 14 dias** (com quem fez).
+- A **Bancada** tem o cartão *Tarefas da bancada* (Bancada, Teste e Galpão) e a **Manutenção** o *Tarefas de
+  manutenção* (em Registrar, Acompanhamento e Conserto): as dos próximos 7 dias, com **+ Tarefa** já na área certa.
+- **Início → Atenção**: as minhas tarefas atrasadas (até 5, uma por linha) e "N tarefas para hoje".
+- **Para funcionar online, rode o `supabase-led.sql` de novo** (libera a tabela `tarefas` para todos da equipe). Antes
+  disso o banco recusa as tarefas e o app avisa.
 
 ## Chat da equipe
 

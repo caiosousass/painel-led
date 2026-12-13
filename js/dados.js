@@ -18,7 +18,7 @@ export const ID_EQUIPE_PRODUCAO = '_equipe_producao';
 /* A equipe toda (id e nome de quem está ativo), para o chat mandar alerta a uma pessoa: outro documento da tabela do
  * catálogo, mantido pelo app do administrador. Fica em estado.equipe. */
 export const ID_EQUIPE = '_equipe';
-export const TABELAS = ['catalogo', 'regras', 'listas', 'linhas', 'manutencoes', 'manutlog', 'producao', 'movimentos', 'atividade', 'chat', 'fotos', 'presenca'];
+export const TABELAS = ['catalogo', 'regras', 'listas', 'linhas', 'manutencoes', 'manutlog', 'producao', 'movimentos', 'atividade', 'chat', 'fotos', 'presenca', 'tarefas'];
 // Só se criam no banco (ninguém edita): o registro de atividade e as mensagens do chat
 const SO_INSERIR = ['atividade', 'chat'];
 /* Fotos: o documento fica na tabela "fotos" e o arquivo no Storage do Supabase (pasta privada, js/fotos.js). O arquivo
@@ -336,7 +336,7 @@ export async function abrirDados({ supabaseUrl, supabaseKey, supabase } = {}) {
       // atividade e chat são só-inserção no banco: reenviar o mesmo (resposta perdida no galpão) não pode travar a fila.
       // As tabelas que dependem do supabase-led.sql mais novo (chat, fotos, presença) vão cada uma no seu envio: se o
       // banco ainda recusa uma delas, a recusa não leva junto o resto (o lote é um insert só no banco).
-      const SEPARADAS = ['atividade', 'fotos', 'chat', 'presenca'];   // a foto antes da mensagem que aponta para ela
+      const SEPARADAS = ['atividade', 'fotos', 'chat', 'presenca', 'tarefas'];   // a foto antes da mensagem que aponta para ela
       const grupos = SEPARADAS.map(t => [lote.filter(r => r.t === t), { onConflict: 'tabela,id', ignoreDuplicates: SO_INSERIR.includes(t) }])
         .concat([[lote.filter(r => !SEPARADAS.includes(r.t)), { onConflict: 'tabela,id' }]]);
       const tirar = [];
@@ -352,7 +352,7 @@ export async function abrirDados({ supabaseUrl, supabaseKey, supabase } = {}) {
       const enviados = tirar.filter(r => pendentes.get(r.k) === r).map(r => r.k);
       await loja.apagar('fila', enviados);
       for (const kk of enviados) pendentes.delete(kk);
-      D.sync.erro = negado ? 'Sem permissão para gravar ' + [...new Set(negado.map(r => r.t))].join(', ') + (negado.some(r => ['fotos', 'presenca'].includes(r.t)) ? ' (rode o supabase-led.sql de novo).' : ' (só o supervisor).') : erroArq;
+      D.sync.erro = negado ? 'Sem permissão para gravar ' + [...new Set(negado.map(r => r.t))].join(', ') + (negado.some(r => ['fotos', 'presenca', 'tarefas'].includes(r.t)) ? ' (rode o supabase-led.sql de novo).' : ' (só o supervisor).') : erroArq;
       D.sync.ultima = agora();
       // o que ficou esperando arquivo tenta de novo mais tarde (o Storage recusou ou caiu: não gira à toa)
       if ([...pendentes.values()].some(r => !esperaArquivo(r))) agendarEnvio(50);

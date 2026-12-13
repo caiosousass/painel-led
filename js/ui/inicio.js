@@ -1,5 +1,7 @@
 /* Tela: Início — o painel do supervisor. O que precisa de atenção, o que sai, o que voltou, quem fez o quê. */
 import { cartaoLista, ligarCartoes } from './listas.js';
+import * as T from '../tarefas.js';
+import { eu as euTarefa } from './tarefas.js';
 
 export function render(ctx) {
   const { B, M } = ctx;
@@ -25,6 +27,13 @@ export function render(ctx) {
   for (const l of prox) {
     for (const f of M.faltasDeEstoque(l, ctx.linhasDa(l.id), ctx.estadoEstoque(), { hoje })) alertas.push({ tipo: 'falta_estoque', nivel: 'alto', lista: l.id, f });
   }
+  // tarefas minhas (e de qualquer um) atrasadas — uma por linha, até 5 — e as de hoje num aviso só
+  const minhasAbertas = (est.tarefas || []).filter(t => T.aberta(t) && T.ehMinha(t, euTarefa(ctx)) && t.data <= hoje).sort(T.ordem);
+  const atrasadas = minhasAbertas.filter(t => t.data < hoje);
+  for (const t of atrasadas.slice(0, 5)) alertas.push({ tipo: 'tarefa_atrasada', nivel: 'medio', t });
+  if (atrasadas.length > 5) alertas.push({ tipo: 'tarefas_mais', nivel: 'medio', n: atrasadas.length - 5 });
+  const deHoje = minhasAbertas.filter(t => t.data === hoje);
+  if (deHoje.length) alertas.push({ tipo: 'tarefas_hoje', nivel: 'baixo', ts: deHoje });
   const nl = id => (ctx.lista(id) ? B.esc(B.nomeLista(ctx.lista(id))) : 'lista');
   const frase = a => {
     switch (a.tipo) {
@@ -37,6 +46,9 @@ export function render(ctx) {
       case 'manutencao_semana_vazia': return ['Nenhuma manutenção de módulos registrada nesta semana', `Desde segunda ${B.dataBR(a.desde)} — cobre o registro`, 'manutencao'];
       case 'perda': return [`${B.num(a.qtd)} × ${B.esc(ctx.nomeItem(a.item))} não voltaram`, `${a.lista ? nl(a.lista) + ' · ' : ''}${B.dataBR(a.data)}`, a.lista ? 'retorno/' + a.lista : 'estoque'];
       case 'falta_estoque': return [`Falta no estoque: ${B.esc(ctx.nomeItem(a.f.item))}`, `${nl(a.lista)} precisa ${B.num(a.f.precisa)}, livres ${B.num(a.f.livre)} em ${B.dataSemana(a.f.dia)}`, 'lista/' + a.lista];
+      case 'tarefa_atrasada': return [`Tarefa atrasada: ${B.esc(a.t.titulo)}`, `Era ${B.dataSemana(a.t.data)} · ${B.esc(T.NOME_AREA[a.t.area] || '')}${a.t.para ? '' : ' · para qualquer um'}`, 'tarefas'];
+      case 'tarefas_mais': return [`Mais ${a.n} tarefa${a.n === 1 ? '' : 's'} atrasada${a.n === 1 ? '' : 's'}`, 'Abra Tarefas', 'tarefas'];
+      case 'tarefas_hoje': return [`${a.ts.length === 1 ? 'Tarefa' : a.ts.length + ' tarefas'} para hoje`, a.ts.slice(0, 3).map(t => B.esc(t.titulo)).join(' · ') + (a.ts.length > 3 ? '…' : ''), 'tarefas'];
       default: return [a.tipo, '', 'inicio'];
     }
   };

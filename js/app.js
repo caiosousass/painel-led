@@ -23,6 +23,7 @@ import * as Regras from './ui/regras.js';
 import * as Catalogo from './ui/catalogo.js';
 import * as Ajustes from './ui/ajustes.js';
 import * as Equipe from './ui/equipe.js';
+import * as Tarefas from './ui/tarefas.js';
 import * as Perm from './permissoes.js';
 
 const { esc, ico } = B;
@@ -30,15 +31,15 @@ const raiz = document.getElementById('raiz');
 
 const ROTAS = {
   inicio: Inicio, listas: Listas, lista: Lista, evento: Evento, projevento: Projevento, projeto: Projsala, receber: Receber, separar: Separar, retorno: Retorno,
-  estoque: Estoque, item: Estoque, perdas: Perdas, manutencao: Manutencao, bancada: Bancada,
+  estoque: Estoque, item: Estoque, perdas: Perdas, manutencao: Manutencao, bancada: Bancada, tarefas: Tarefas,
   regras: Regras, catalogo: Catalogo, ajustes: Ajustes, equipe: Equipe
 };
 const NAV = [
-  ['inicio', 'Início', 'inicio'], ['listas', 'Listas', 'listas'], ['estoque', 'Estoque', 'estoque'],
+  ['inicio', 'Início', 'inicio'], ['listas', 'Listas', 'listas'], ['tarefas', 'Tarefas', 'tarefas'], ['estoque', 'Estoque', 'estoque'],
   ['manutencao', 'Manutenção', 'manut'], ['bancada', 'Bancada', 'bancada'],
   ['regras', 'Regras', 'regras'], ['catalogo', 'Catálogo', 'catalogo'], ['equipe', 'Equipe', 'equipe'], ['ajustes', 'Ajustes', 'ajustes']
 ];
-const NAV_BAIXO = ['inicio', 'listas', 'estoque', 'manutencao', 'bancada'];
+const NAV_BAIXO = ['inicio', 'listas', 'tarefas', 'manutencao', 'bancada'];
 
 /* ---------------- carregar o supabase só quando a nuvem está ligada ---------------- */
 function carregarScript(src) {
@@ -452,6 +453,7 @@ function atualizarBadges() {
   const set = (r, n) => raiz.querySelectorAll(`[data-badge="${r}"]`).forEach(b => { b.hidden = !n; b.textContent = n; });
   set('manutencao', ab);
   set('listas', urg);
+  set('tarefas', Tarefas.pendentes(ctx));   // minhas (e as de qualquer um) atrasadas ou de hoje
 }
 
 /* ---------------- roteador ---------------- */

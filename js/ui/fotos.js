@@ -117,7 +117,7 @@ export async function adicionarFotos(ctx, { origem, evento = null, pedirEvento =
 
 /* Escolher o evento: os de agora em cima, busca por nome, OS ou sala; num evento com várias salas, o evento todo
  * ou uma sala. Devolve a função que lê a escolha ({ chave, lista_id, nome } ou null). */
-function seletorEvento(box, ctx, { inicial, soEste }) {
+export function seletorEvento(box, ctx, { inicial, soEste, oque = 'a foto' }) {
   const { B } = ctx;
   const todos = F.eventosParaFoto(ctx.est.listas, ctx.hoje());
   const eventos = soEste ? todos.filter(e => e.chave === soEste) : todos;
@@ -132,7 +132,7 @@ function seletorEvento(box, ctx, { inicial, soEste }) {
     if (escolhido) lista = [escolhido].concat(lista.filter(x => x !== escolhido));
     const mostra = lista.slice(0, q ? 25 : 8);
     const datas = e => (e.ida ? B.dataBR(e.ida) + (e.volta && e.volta !== e.ida ? ' → ' + B.dataBR(e.volta) : '') : 'sem data');
-    box.querySelector('.ft-ev-lista').innerHTML = (sel ? '' : '<p class="peq mut2" style="margin:2px 0 6px">Sem evento — toque num evento para ligar a foto a ele.</p>')
+    box.querySelector('.ft-ev-lista').innerHTML = (sel ? '' : `<p class="peq mut2" style="margin:2px 0 6px">Sem evento — toque num evento para ligar ${B.esc(oque)} a ele.</p>`)
       + mostra.map(e => {
         const on = sel && sel.chave === e.chave;
         const salas = e.grupo && e.salas.length > 1 ? `<div class="chips ft-ev-salas">${[{ id: '', sala: 'Evento todo' }].concat(e.salas).map(s => `<button class="chip ${on && (sel.lista_id || '') === s.id ? 'on' : ''}" data-ev="${B.esc(e.chave)}" data-sala="${B.esc(s.id)}">${B.esc(s.sala || 'Sem sala')}</button>`).join('')}</div>` : '';

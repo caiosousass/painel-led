@@ -2,6 +2,7 @@
  * mês: os números comparados com o período anterior, a produção dia a dia por técnico, por técnico, por tipo de
  * trabalho, os dias sem registro e os registros. */
 import { COR, colunas, barras, legenda, n } from './graficos.js';
+import * as Tarefas from './tarefas.js';
 
 let tipoSel = 'cabo_montado';
 let escala = 'semana';   // 'dia' | 'semana' | 'mes'
@@ -92,6 +93,7 @@ export function render(ctx) {
       <div class="campo"><span>&nbsp;</span><button class="btn pri grande salvar">${B.ico('check')} Registrar</button></div></div>
   </div>
 ` : ''}
+  ${Tarefas.cartaoHtml(ctx, { areas: ['bancada', 'teste', 'galpao'], titulo: 'Tarefas da bancada' })}
   <div class="card mn-acomp"><h2>${B.esc(ac.titulo)}
     <span class="dir"><span class="abas mn-esc">${['dia', 'semana', 'mes'].map(k => `<button data-esc="${k}" class="${escala === k ? 'on' : ''}">${NOME_ESC[k]}</button>`).join('')}</span>
       <button class="btn sm vista-nav" data-d="-1" title="Anterior">‹</button>${ac.naoPassa ? '' : '<button class="btn sm vista-nav" data-d="1" title="Próximo">›</button>'}
@@ -110,6 +112,7 @@ export function render(ctx) {
 
 export function ligar(el, ctx) {
   const { B } = ctx;
+  Tarefas.ligarCartao(el, ctx);
   el.querySelectorAll('[data-tipo]').forEach(b => { b.onclick = () => { tipoSel = b.dataset.tipo; el.querySelectorAll('[data-tipo]').forEach(x => x.classList.toggle('on', x === b)); }; });
   el.querySelectorAll('[data-esc]').forEach(b => { b.onclick = () => { escala = b.dataset.esc; ctx.atualizar(); }; });
   el.querySelectorAll('.vista-nav').forEach(b => { b.onclick = () => { ref = ctx.M.deslocarVista(escala, ref || ctx.hoje(), +b.dataset.d); if (ref > ctx.hoje()) ref = null; ctx.atualizar(); }; });

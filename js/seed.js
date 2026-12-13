@@ -264,7 +264,7 @@ export function regrasIniciais() {
 /* Tipos de trabalho de bancada (produção) — o que NÃO é manutenção de painel. */
 export const TIPOS_PRODUCAO = [
   ['cabo_montado', 'Montagem de cabo'], ['cabo_reparo', 'Reparo de cabo'], ['case_organizado', 'Organização de case'],
-  ['estrutura', 'Estrutura / mão francesa'], ['limpeza', 'Limpeza / organização do galpão'], ['contagem', 'Contagem / inventário'], ['outro', 'Outro']
+  ['estrutura', 'Estrutura / mão francesa'], ['limpeza', 'Limpeza / organização do galpão'], ['contagem', 'Contagem / inventário'], ['teste', 'Teste de material'], ['outro', 'Outro']
 ];
 
 /* Manutenção semanal de módulos: o que foi feito (ação), em quê (unidade) e por quê (defeito). */
