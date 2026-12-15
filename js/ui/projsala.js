@@ -21,15 +21,38 @@ export function abrirNaFolha(ctx, id, i, { nova } = {}) {
   ctx.ir('projeto/' + id);
 }
 const nomeDaFolha = f => f.nome || NOME_FOLHA[f.tipo] || 'Folha';
-/* Excluir uma folha da sala (pergunta antes). fs0 = as folhas da sala; grava(projeto) salva. */
+/* As folhas excluídas da sala (que dá para pôr de volta): os nomes, na ordem padrão */
+export function folhasExcluidas(lista) {
+  const pj = lista.projeto || {};
+  const out = [];
+  if (pj.capa === '0') out.push('Título');
+  for (const m of pj.ocultas || []) if (NOME_FOLHA[m]) out.push(NOME_FOLHA[m]);
+  if (pj.listas_pdf === '0') out.push('Lista');
+  return out;
+}
+/* Restaurar o projeto da sala: todas as folhas excluídas voltam (título, AC, Sinal, lista). O resto fica: lugares,
+ * textos, folhas acrescentadas e a ordem. A lista de material nunca muda: excluir folha só tira do PDF. */
+export async function restaurarFolhas(ctx, lista, grava) {
+  const { B } = ctx;
+  const fora = folhasExcluidas(lista);
+  if (!fora.length) return B.toast('Nenhuma folha excluída nesta sala.');
+  if (!(await B.confirmar('Restaurar as folhas' + (lista.sala ? ' de ' + lista.sala : '') + '?', `Voltam para o projeto: <b>${fora.map(B.esc).join(', ')}</b>. O que você mexeu nas outras folhas continua.`, { sim: 'Restaurar' }))) return;
+  const pj = Object.assign({}, lista.projeto || {});
+  delete pj.capa; delete pj.ocultas; delete pj.listas_pdf;
+  await grava(pj);
+  await ctx.D.registrar('projeto', `restaurou as folhas do projeto de ${B.nomeLista(lista)} (${fora.join(', ')})`, lista.id);
+  B.toast('Folhas restauradas.');
+}
+/* Excluir uma folha da sala (pergunta antes). fs0 = as folhas da sala; grava(projeto) salva. Qualquer folha pode
+ * sair, até todas (Caio, 15/12/2026: sala que fica só com a lista); para voltar: Restaurar folhas, ou + Folha. */
 export async function tirarFolha(ctx, lista, folha, fs0, grava, { desfaz = true } = {}) {
   const { B } = ctx;
-  const key = folha.tipo, pj = lista.projeto || {}, desenho = f => f.tipo !== 'titulo' && f.tipo !== 'lista' && f.tipo !== 'lotes';
+  const key = folha.tipo, pj = lista.projeto || {};
   const proj = extra => Object.assign({}, pj, extra);
-  if (desenho(folha) && !fs0.some(f => desenho(f) && f.tipo !== key)) return B.toast('O projeto precisa de pelo menos uma folha de desenho — acrescente outra antes de excluir esta.');
+  const ultima = fs0.every(f => f.tipo === key);
   const sala = lista.sala ? ' (' + lista.sala + ')' : '';
   const ok = await B.confirmar(`Excluir a folha "${nomeDaFolha(folha)}"${sala}?`, folha.extra ? (desfaz ? 'Ela sai do projeto (Ctrl+Z desfaz).' : 'Ela sai do projeto (no projeto da sala, Ctrl+Z desfaz).')
-    : key === 'lista' ? 'A lista sai do PDF (a lista da sala continua igual). Para voltar: <b>+ Folha</b>.' : 'Ela sai do PDF. Para voltar: <b>+ Folha</b> → pôr de volta.', { sim: 'Excluir', perigo: true });
+    : (key === 'lista' ? 'A lista sai do PDF (a lista da sala continua igual).' : 'Ela sai do PDF; a lista da sala continua igual.') + (ultima ? ' <b>É a última folha desta sala</b>: o projeto dela fica vazio.' : '') + ' Para voltar: <b>Restaurar folhas</b>.', { sim: 'Excluir', perigo: true });
   if (!ok) return;
   if (key === 'titulo') return grava(proj({ capa: '0' }));
   if (key === 'lista') return grava(proj({ listas_pdf: '0' }));
@@ -336,6 +359,7 @@ function ligarPrancha(el, ctx, lista, id) {
     ctx.atualizar();
   };
   const bt = (q, fn) => { const b = el.querySelector(q); if (b) b.onclick = fn; };
+  bt('.pj-restaurar', () => restaurarFolhas(ctx, lista, pj => { folhaVista.set(id, 0); return gravar(pj, { sel: null }); }));
   bt('.pj-desf', () => voltar('desfazer'));
   bt('.pj-ref', () => voltar('refazer'));
   atalhoPrancha = { id, voltar, temSel: () => false };   // sem prancha: só Ctrl+Z / Ctrl+Y
@@ -920,7 +944,7 @@ export function render(ctx, [id]) {
   ${htmlMontagem(ctx, lista, ps, pode)}
 
   <div class="card pj-folhas"><h2>Folhas do PDF <span class="conta">${folhas.length}</span>
-      <span class="dir">${folhas.length ? (() => { const on = document.body.classList.contains('cheio-pj'); return `<button class="btn sm tela-cheia-btn" data-cheio="pj" title="${on ? 'Sair da tela cheia (Esc)' : 'Tela cheia'}">${B.ico(on ? 'cheia_sair' : 'cheia')} ${on ? 'Sair' : 'Tela cheia'}</button> `; })() : ''}${folhas.map((f, i) => `<button class="btn sm folha-tab ${i === fi ? 'on' : ''}" data-i="${i}">${String(i + 1).padStart(2, '0')} · ${B.esc(f.nome || NOME_FOLHA[f.tipo])}${f.partes > 1 ? ' ' + f.parte : ''}</button>`).join(' ')}${pode && folhas.length > 1 ? ' <button class="btn sm pj-ordem" title="Mudar a ordem das folhas no PDF">⇅ Ordem</button>' : ''}${pode && folhas.length ? ' <button class="btn sm pj-folha-nova" title="Acrescentar uma folha (em branco, com imagem, cópia ou lotes) — ou pôr de volta uma excluída">+ Folha</button>' : ''}</span></h2>
+      <span class="dir">${folhas.length ? (() => { const on = document.body.classList.contains('cheio-pj'); return `<button class="btn sm tela-cheia-btn" data-cheio="pj" title="${on ? 'Sair da tela cheia (Esc)' : 'Tela cheia'}">${B.ico(on ? 'cheia_sair' : 'cheia')} ${on ? 'Sair' : 'Tela cheia'}</button> `; })() : ''}${folhas.map((f, i) => `<button class="btn sm folha-tab ${i === fi ? 'on' : ''}" data-i="${i}">${String(i + 1).padStart(2, '0')} · ${B.esc(f.nome || NOME_FOLHA[f.tipo])}${f.partes > 1 ? ' ' + f.parte : ''}</button>`).join(' ')}${pode && folhas.length > 1 ? ' <button class="btn sm pj-ordem" title="Mudar a ordem das folhas no PDF">⇅ Ordem</button>' : ''}${pode && folhas.length ? ' <button class="btn sm pj-folha-nova" title="Acrescentar uma folha (em branco, com imagem, cópia ou lotes) — ou pôr de volta uma excluída">+ Folha</button>' : ''}${pode && folhasExcluidas(lista).length ? ` <button class="btn sm pj-restaurar" title="Pôr de volta as folhas excluídas: ${B.esc(folhasExcluidas(lista).join(', '))}">↺ Restaurar folhas</button>` : ''}</span></h2>
     ${pode && folhas.length ? (() => {
       const f = folhas[fi], h = historico.get(id) || { antes: [], depois: [] }, pj = lista.projeto || {};
       const temLay = Object.keys((pj.layout || {})[f.tipo] || {}).length, temTxt = Object.keys(pj.textos || {}).length, temLig = !!(pj.processamento && pj.processamento.ctrls);
@@ -944,7 +968,7 @@ export function render(ctx, [id]) {
         + (f.tipo === 'lista' ? '' : `<div class="pj-arraste peq mut2">${B.ico('info')} <span class="cresce">${f.tipo === 'lotes' ? 'Arraste os painéis e a tabela para mudar o lugar (o ímã alinha; Alt arrasta solto) · toque num texto para escrever por cima · + Texto acrescenta um texto (com seta). As cores e os lotes vêm da Montagem → Painéis (placas misturadas).'
             : !tec ? 'Toque num texto para escrever por cima · + Texto acrescenta um texto (com seta) · arraste os textos para mudar o lugar (o ímã alinha; Alt arrasta solto).' : `Toque (ou botão direito) num painel, rack, aparelho ou na processadora para editar, duplicar ou excluir · arraste para mudar o lugar (o ímã alinha com os outros; Alt arrasta solto) · bolinha verde da porta até uma controladora/CVT liga o cabo · toque num texto para escrever por cima · + Texto acrescenta um texto (com seta).`}</span>
           <button class="btn sm pj-ima${localStorage.getItem('pj-ima') !== '0' ? ' on' : ''}" title="Ímã: ao arrastar, gruda alinhado nas bordas e no meio dos outros">🧲 Ímã ${localStorage.getItem('pj-ima') !== '0' ? 'ligado' : 'desligado'}</button>${temLay ? '<button class="btn sm pj-lay-auto">Lugares automáticos</button>' : ''}${temLig ? '<button class="btn sm pj-lig-auto">Ligações automáticas</button>' : ''}${temTxt ? '<button class="btn sm pj-txt-auto">Textos padrão</button>' : ''}</div>`);
-    })() : folhas.length ? `<div class="proj-prev pj-folha">${svgDaFolha(ctx, lista, folhas[fi])}</div>` : '<p class="muted">Ponha um painel com modelo e medida (L × A) — o desenho aparece aqui.</p>'}
+    })() : folhas.length ? `<div class="proj-prev pj-folha">${svgDaFolha(ctx, lista, folhas[fi])}</div>` : folhasExcluidas(lista).length ? `<p class="muted">Todas as folhas desta sala foram excluídas: ela não sai no PDF. A lista da sala continua igual.${pode ? ' Para trazer de volta: <b>↺ Restaurar folhas</b>.' : ''}</p>` : '<p class="muted">Ponha um painel com modelo e medida (L × A) — o desenho aparece aqui.</p>'}
     <div class="pj-resumo">
       <span><b>${pl1(ps.portas, 'porta', 'portas')}</b></span><span><b>${pl1(ps.circuitos, 'circuito', 'circuitos')}</b></span>
       <span><b>${pl1(ps.reguas, 'régua', 'réguas')}</b></span><span><b>${racksTxt}</b>${ps.racks.length && sc.racks !== 'tela' && ps.telas.length > 1 ? ' (da sala)' : ''}</span>

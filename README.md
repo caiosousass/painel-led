@@ -14,8 +14,8 @@ Dois cliques em **`Abrir Painel de LED.bat`** (na pasta `pixel-map`) → abre em
 
 Fundo **escuro, claro ou automático** (igual ao aparelho): botão de sol/lua no topo ou em Ajustes → Aparência; vale por aparelho.
 
-**Versão à vista** (igual ao Calculator): "Painel de LED · v97" no rodapé do menu (no celular, em *Mais*). O número
-sai do `sw.js` (`painel-led-v97`) — suba ele a cada publicação. Quando sai versão nova com o app aberto, aparece
+**Versão à vista** (igual ao Calculator): "Painel de LED · v98" no rodapé do menu (no celular, em *Mais*). O número
+sai do `sw.js` (`painel-led-v98`) — suba ele a cada publicação. Quando sai versão nova com o app aberto, aparece
 **Atualizar para vNN** no topo; abrir o app de novo já traz a nova (sem Ctrl+F5).
 
 Sem configurar nada roda em **modo local**: os dados ficam só naquele aparelho. Serve para testar. Para a
@@ -316,7 +316,10 @@ projeto, local, tipo de projeto, engenheiro(a) responsável, data, escala, OS, c
   de onde foi criada, sem bagunçar a ordem escolhida.
 - **Folhas do projeto: excluir e acrescentar** (nas *Folhas do PDF*):
   - **Excluir folha** (botão na barra da folha): Título, Lotes, AC, Sinal ou Lista saem do PDF; a numeração se refaz.
-    Para voltar: **+ Folha → Pôr de volta**. O projeto fica sempre com pelo menos uma folha de desenho.
+    **Qualquer folha pode sair, até todas** (ex.: num evento de 2 salas, uma fica só com a lista): excluir folha nunca
+    mexe na lista da sala, só no PDF. Para voltar: **↺ Restaurar folhas** (no projeto da sala e em cada sala do
+    projeto do evento; aparece quando há folha excluída) põe de volta Título, AC, Sinal e Lista de uma vez, sem perder o
+    que foi mexido nas outras folhas — ou **+ Folha → Pôr de volta**, uma por uma.
   - **+ Folha** (ao lado das abas): a folha nova entra **depois da que está aberta**, com a moldura e o carimbo da sala:
     - **Com imagem**: implantação, render ou foto do palco (JPG ou PNG; a imagem é guardada com a sala, reduzida a
       2000 px). Ocupa a área do desenho sem deformar; *Trocar imagem* na barra;

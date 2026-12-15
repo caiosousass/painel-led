@@ -3,7 +3,7 @@
  * sala; cada folha abre na sala dela para editar, ou sai do projeto (Excluir). "+ Folha" de cada sala abre a sala
  * já com a janela de acrescentar. */
 import { folhasDoEvento, folhasDaLista, svgDaFolha, NOME_FOLHA } from './projeto.js';
-import { abrirNaFolha, tirarFolha, ordenarFolhas } from './projsala.js';
+import { abrirNaFolha, tirarFolha, ordenarFolhas, folhasExcluidas, restaurarFolhas } from './projsala.js';
 import { editavel } from './lista.js';
 import { pdfDoEvento } from './evento.js';
 
@@ -31,8 +31,8 @@ export function render(ctx, [grupo]) {
   vivas.forEach(l => {
     const fs = ev.folhas.map((o, k) => [o, k]).filter(([o]) => o.lista === l && !o.fim);
     blocos.push(`<div class="card"><h2><span class="sala-tag">SALA</span>${B.esc(l.sala || 'Sem sala')} <span class="conta">${fs.length}</span>
-      <span class="dir">${pode(l) && fs.length > 1 ? `<button class="btn sm pe-ordem" data-id="${B.esc(l.id)}" title="Mudar a ordem das folhas desta sala">⇅ Ordem</button>` : ''}${pode(l) ? `<button class="btn sm pe-nova" data-id="${B.esc(l.id)}" title="Acrescentar uma folha nesta sala (em branco, com imagem ou cópia) — ou pôr de volta uma excluída">+ Folha</button>` : ''}<button class="btn sm" data-ir="projeto/${B.esc(l.id)}">Abrir o projeto da sala</button></span></h2>
-      ${fs.length ? `<div class="pe-grade pe-${tam}" data-id="${B.esc(l.id)}">${fs.map(([o, k]) => cartao(o, k, pode(l) && fs.length > 1)).join('')}</div>` : '<p class="muted">Sem folhas de desenho: ponha um painel com modelo e medida (L × A).</p>'}</div>`);
+      <span class="dir">${pode(l) && fs.length > 1 ? `<button class="btn sm pe-ordem" data-id="${B.esc(l.id)}" title="Mudar a ordem das folhas desta sala">⇅ Ordem</button>` : ''}${pode(l) ? `<button class="btn sm pe-nova" data-id="${B.esc(l.id)}" title="Acrescentar uma folha nesta sala (em branco, com imagem ou cópia) — ou pôr de volta uma excluída">+ Folha</button>` : ''}${pode(l) && folhasExcluidas(l).length ? `<button class="btn sm pe-restaurar" data-id="${B.esc(l.id)}" title="Pôr de volta as folhas excluídas: ${B.esc(folhasExcluidas(l).join(', '))}">↺ Restaurar folhas</button>` : ''}<button class="btn sm" data-ir="projeto/${B.esc(l.id)}">Abrir o projeto da sala</button></span></h2>
+      ${fs.length ? `<div class="pe-grade pe-${tam}" data-id="${B.esc(l.id)}">${fs.map(([o, k]) => cartao(o, k, pode(l) && fs.length > 1)).join('')}</div>` : folhasExcluidas(l).length ? `<p class="muted">As folhas de desenho desta sala foram excluídas. A lista dela continua igual (e vai no fim do PDF, se não foi excluída também).${pode(l) ? ' Para trazer de volta: <b>↺ Restaurar folhas</b>.' : ''}</p>` : '<p class="muted">Sem folhas de desenho: ponha um painel com modelo e medida (L × A).</p>'}</div>`);
   });
   const listas = ev.folhas.map((o, k) => [o, k]).filter(([o]) => o.fim);
   if (listas.length) blocos.push(`<div class="card"><h2>Listas de material <span class="conta">${listas.length}</span><span class="dir peq mut2">no fim do PDF</span></h2>
@@ -49,7 +49,7 @@ export function render(ctx, [grupo]) {
     ${[['p', 'Pequenas'], ['m', 'Médias'], ['g', 'Grandes']].map(([v, t]) => `<button class="btn sm pe-tam ${v === tam ? 'on' : ''}" data-tam="${v}">${t}</button>`).join('')}
     <span class="cresce"></span><span class="peq mut2">Toque numa folha para editar na sala dela · segure a alça ⠿ e arraste para mudar a ordem.</span>
   </div>
-  ${ev.folhas.length ? blocos.join('') : '<div class="card vazio">Nenhuma folha ainda: ponha painéis com modelo e medida nas salas.</div>'}`;
+  ${ev.folhas.length || vivas.some(l => folhasExcluidas(l).length) ? blocos.join('') : '<div class="card vazio">Nenhuma folha ainda: ponha painéis com modelo e medida nas salas.</div>'}`;
 }
 
 export function ligar(el, ctx, [grupo]) {
@@ -89,6 +89,12 @@ export function ligar(el, ctx, [grupo]) {
       ctx.atualizar();
     }
   }));
+  el.querySelectorAll('.pe-restaurar').forEach(b => {
+    b.onclick = () => {
+      const l = ctx.lista(b.dataset.id);
+      if (l) restaurarFolhas(ctx, l, async pj => { l.projeto = pj; await ctx.D.salvar('listas', l, { silencioso: true }); ctx.atualizar(); });
+    };
+  });
   el.querySelectorAll('.pe-ordem').forEach(b => {
     b.onclick = () => {
       const l = ctx.lista(b.dataset.id);
